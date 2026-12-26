@@ -62,6 +62,7 @@ object AppleLyricsProvider {
             throw failure
         }
         if (response.ttml.isBlank()) return null
+        com.music.bitchord.playback.smart.VersionShift.note(videoId, songId, response.ttml)
         return TtmlLyrics.parse(response.ttml, untimedToo = true).takeIf { it.isNotEmpty() }
     }
 }

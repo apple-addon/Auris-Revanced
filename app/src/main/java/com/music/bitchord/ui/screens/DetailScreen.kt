@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import com.music.bitchord.download.Downloads
+import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.music.bitchord.ui.theme.appleLine
@@ -267,7 +274,6 @@ private val SIDEWAYS_BUTTONS = 170.dp
  * which is item zero. The one place that has to know, so that opening the
  * search can carry the page up to it.
  */
-private const val SEARCH_ITEM_INDEX = 1
 
 /** The inset the header text and the action pills share. */
 private val HEADER_GUTTER: Dp get() = PAGE_GUTTER + 8.dp
@@ -365,6 +371,8 @@ fun DetailScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    /** Every song of this list, onto the phone. */
+    onDownload: (List<Song>) -> Unit = {},
     activeShelf: HomeShelf? = null,
     onActiveShelfChange: (HomeShelf?) -> Unit = {},
     /**
@@ -827,14 +835,14 @@ fun DetailScreen(
     val likes by com.music.bitchord.data.LikeState.overrides.collectAsStateWithLifecycle()
     var searching by rememberSaveable(page.browseId) { mutableStateOf(false) }
     var query by rememberSaveable(page.browseId) { mutableStateOf("") }
-    // Whether the field still owes the keyboard an appearance. Held here rather
-    // than in the field, which is a row in a lazy list: scrolled out of sight it
-    // is disposed, and a field that asks for focus every time it is composed
-    // would throw the keyboard back up each time it scrolled into view.
-    var focusSearch by remember(page.browseId) { mutableStateOf(false) }
-    val closeSearch = {
+    val pulledSearch = rememberPulledSearch(listState)
+    val pullScope = rememberCoroutineScope()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val closeSearch: () -> Unit = {
         searching = false
         query = ""
+        focusManager.clearFocus()
+        pullScope.launch { pulledSearch.putAway() }
     }
     // Back closes the search first — this handler is registered after the one
     // that pops the page, so it is the one that answers while it's enabled.
@@ -969,16 +977,6 @@ fun DetailScreen(
         if (isArtist) canvas = artistVideo?.takeIf { canvasEnabled }?.let { CanvasArtwork(url = it) }
     }
 
-    // Opening the search carries the page up to it, so the field lands just
-    // clear of the frosted bar with the tracks under it rather than at the foot
-    // of a screen still filled with artwork. Done as an effect rather than in
-    // the tap, so the row it scrolls to is already in the list by the time it
-    // runs.
-    val searchStop = with(LocalDensity.current) { topBarContentPadding().roundToPx() }
-    LaunchedEffect(searching) {
-        if (searching) listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
-    }
-
     // A whole-shelf page carries its shelf itself; an artist page's shelf is
     // opened over the page through [activeShelf].
     val pageShelf = page.sections.singleOrNull()
@@ -1067,7 +1065,7 @@ fun DetailScreen(
                     }
                 }
 
-                if (uberRelease) {
+                if (uberRelease && !searching) {
                     // Musicify's uber header is the 3:4 editorial image
                     // itself, full-bleed, not a mesh made from it.
                     UberReleaseBackdrop(
@@ -1104,9 +1102,20 @@ fun DetailScreen(
                     )
                 }
 
+                Column(Modifier.fillMaxSize()) {
+                if (appleSongLibrary) {
+                    AppleLibraryCategoryTitle(title = page.title, onAdd = null)
+                    AppleLibrarySearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        hint = stringResource(R.string.apple_library_search_in, page.title),
+                    )
+                }
+                // On every album and playlist there is something to search in.
+                val canSearch = !isArtist && !isAppleEditorial && !appleSongLibrary && rawSongs.isNotEmpty()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth().then(if (canSearch) Modifier.nestedScroll(pulledSearch) else Modifier),
                     // Both artist photos and release artwork run edge-to-edge up under
                     // the glass bar — the image is the top of the page, not a card on it.
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -1132,22 +1141,29 @@ fun DetailScreen(
                     ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt)
                 } else if (appleSongLibrary) {
                     // Library › Songs is a category page in Apple's app, not
-                    // a release: the large title, "Search in Songs" and the
-                    // two Play / Shuffle pills, the same as Albums.
+                    // a release: its title and "Search in Songs" stand over the
+                    // list, the two Play / Shuffle pills lead it.
                     Column {
-                        AppleLibraryCategoryTitle(title = page.title, onAdd = null)
-                        AppleLibrarySearchField(
-                            query = query,
-                            onQueryChange = { query = it },
-                            hint = stringResource(R.string.apple_library_search_in, page.title),
-                        )
                         AppleLibraryPlayPills(
                             onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
                             onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
                         )
                         Spacer(Modifier.height(16.dp))
                     }
-                } else if (page.appleCatalogue) {
+                } else WithPulledSearch(
+                    pull = pulledSearch,
+                    searching = searching && canSearch,
+                    field = {
+                        DetailSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            onClose = closeSearch,
+                            onFocused = { searching = true },
+                            searching = searching,
+                            palette = palette,
+                        )
+                    },
+                ) { if (page.appleCatalogue) {
                     AppleReleaseHeader(
                         page = page,
                         palette = palette,
@@ -1173,15 +1189,7 @@ fun DetailScreen(
                         // page does not jump when the tracks arrive.
                         onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
                         onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
-                        searching = searching,
-                        onSearch = {
-                            if (searching) {
-                                closeSearch()
-                            } else {
-                                searching = true
-                                focusSearch = true
-                            }
-                        },
+                        onDownload = onDownload,
                         onArtistClick = onArtistClick,
                         onCuratorClick = { browseId, name ->
                             onSectionItemClick(
@@ -1205,19 +1213,11 @@ fun DetailScreen(
                         songs = songs,
                         onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
                         onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
-                        searching = searching,
-                        onSearch = {
-                            if (searching) {
-                                closeSearch()
-                            } else {
-                                searching = true
-                                focusSearch = true
-                            }
-                        },
+                        onDownload = onDownload,
                         onArtistClick = onArtistClick,
                         onToggleLibrary = onToggleLibrary,
                     )
-                }
+                } }
             }
 
             if (isArtist && !nothingHere) {
@@ -1241,20 +1241,6 @@ fun DetailScreen(
                     KeepPlaylistWholeRow(
                         checked = autoDownloadSongs,
                         onCheckedChange = { onToggleAutoDownloadSongs() },
-                    )
-                }
-            }
-
-            if (searching) {
-                item(key = "search") {
-                    DetailSearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        onClose = closeSearch,
-                        autoFocus = focusSearch,
-                        onFocused = { focusSearch = false },
-                        palette = palette,
-                        type = page.type,
                     )
                 }
             }
@@ -1721,6 +1707,7 @@ fun DetailScreen(
                 }
             }
             if (isArtist) aboutItem()
+        }
         }
 
         // The end of an endless mix: the next page is asked for when the last
@@ -2512,28 +2499,24 @@ private fun AppleLibraryShelfCategory(
     val wideCards = posterGrid && rawItems.firstOrNull()?.browseId
         ?.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX) == true
     val perRow = if (wideCards) 2 else 3
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // They stay; only the list under them scrolls, as in Apple's library.
+    AppleLibraryCategoryTitle(
+        title = page.title,
+        onAdd = onAdd,
+        playlistProvider = collection,
+        onPlaylistProvider = onPlaylistProvider,
+    )
+    AppleLibrarySearchField(
+        query = query,
+        onQueryChange = { query = it },
+        hint = stringResource(R.string.apple_library_search_in, page.title),
+    )
     LazyColumn(
         state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
     ) {
-        item(key = "apple-library-category:title") {
-            AppleLibraryCategoryTitle(
-                title = page.title,
-                onAdd = onAdd,
-                playlistProvider = collection,
-                onPlaylistProvider = onPlaylistProvider,
-            )
-        }
-        item(key = "apple-library-category:search") {
-            AppleLibrarySearchField(
-                query = query,
-                onQueryChange = { query = it },
-                hint = stringResource(R.string.apple_library_search_in, page.title),
-            )
-        }
         if (onPlayAll != null && collection == "albums") {
             item(key = "apple-library-category:play") {
                 AppleLibraryPlayPills(
@@ -2640,6 +2623,7 @@ private fun AppleLibraryShelfCategory(
             }
         }
     }
+    }
 }
 
 /**
@@ -2721,8 +2705,7 @@ private fun AppleReleaseHeader(
     songs: List<Song>,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
-    searching: Boolean,
-    onSearch: () -> Unit,
+    onDownload: (List<Song>) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onCuratorClick: (String, String) -> Unit = { _, _ -> },
     onToggleLibrary: (() -> Unit)?,
@@ -3008,18 +2991,8 @@ private fun AppleReleaseHeader(
                             size = 48.dp,
                             lightFill = true,
                         )
-                        onSearch != null -> CircleIconButton(
-                            icon = if (searching) Icons.Rounded.Close else BitChordIcons.Search,
-                            contentDescription = if (searching) {
-                                stringResource(R.string.close_search)
-                            } else {
-                                stringResource(R.string.search_this_list)
-                            },
-                            palette = palette,
-                            onClick = onSearch,
-                            size = 48.dp,
-                            lightFill = true,
-                        )
+                        // Already the listener's own: Apple has the download here.
+                        else -> DownloadListButton(songs, palette, onDownload, size = 48.dp, lightFill = true)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -3187,7 +3160,7 @@ private fun AppleNotesPreview(
 
 /** The whole of Apple's notes, or of an artist's life, over the lower part of the page. */
 @Composable
-private fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: String, text: String) {
+internal fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: String, text: String) {
     com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { open }, { onOpen(true) }) {
         // Apple's sheet wears the app's theme: white by day, black by night.
         val sheet = LocalAppScheme.current ?: MaterialTheme.colorScheme
@@ -3579,8 +3552,7 @@ private fun ReleaseHeader(
     songs: List<Song>,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
-    searching: Boolean,
-    onSearch: () -> Unit,
+    onDownload: (List<Song>) -> Unit,
     onArtistClick: (String, String) -> Unit,
     onToggleLibrary: (() -> Unit)?,
 ) {
@@ -3704,20 +3676,7 @@ private fun ReleaseHeader(
                         // White on a white page is no button: dark there, as Apple's.
                         containerColor = palette.onBackground.copy(alpha = 1f),
                     )
-                    // Where the download circle used to be. Downloading a
-                    // release is a thing done once and then not thought about;
-                    // finding a track on a long playlist is a thing done while
-                    // reading the page, so it is the one that earns a button and
-                    // the download moved to the overflow beside it.
-                    CircleIconButton(
-                        icon = if (searching) Icons.Rounded.Close else BitChordIcons.Search,
-                        contentDescription = stringResource(
-                            if (searching) R.string.close_search else R.string.search_this_list,
-                        ),
-                        palette = palette,
-                        onClick = onSearch,
-                        size = circleSize,
-                    )
+                    DownloadListButton(songs, palette, onDownload, size = circleSize)
                 }
             }
         }
@@ -3764,48 +3723,51 @@ private fun KeepPlaylistWholeRow(
     }
 }
 
+/** Downloads every song of a list that is not on the phone yet; a tick once they all are. */
+@Composable
+private fun DownloadListButton(songs: List<Song>, palette: ArtworkPalette, onDownload: (List<Song>) -> Unit, size: Dp, lightFill: Boolean = false) {
+    val saved by Downloads.saved.collectAsStateWithLifecycle()
+    val active by Downloads.active.collectAsStateWithLifecycle()
+    val missing = remember(songs, saved) { songs.filter { it.localUri == null && it.radioKind == null && it.videoId !in saved } }
+    val coming = missing.any { it.videoId in active }
+    CircleIconButton(
+        icon = when {
+            coming -> Icons.Rounded.Downloading
+            missing.isEmpty() && songs.isNotEmpty() -> Icons.Rounded.DownloadDone
+            else -> Icons.Rounded.Download
+        },
+        contentDescription = stringResource(if (missing.isEmpty() && songs.isNotEmpty()) R.string.saved_to_downloads else R.string.download),
+        palette = palette,
+        onClick = { if (missing.isNotEmpty()) onDownload(missing) },
+        size = size,
+        lightFill = lightFill,
+    )
+}
+
 /**
- * The filter box, shown under the header while the search circle is lit.
+ * The search in a list, pulled out over its cover (see [PulledSearch]).
  *
  * Live rather than submit-on-enter, and for the same reason the Local Music
  * one is (see `LocalSearchField`): the list it narrows is already in memory, so
  * there is nothing for a submit action to wait for.
- *
- * Glass rather than a filled field — it is one of the header's controls that
- * happens to be typed into, and it sits close enough to the circles that a
- * Material text field beside them would read as a different app's furniture.
  */
 @Composable
 private fun DetailSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
-    autoFocus: Boolean,
     onFocused: () -> Unit,
+    /** The cross is there once a finger has been in the field. */
+    searching: Boolean,
     palette: ArtworkPalette,
-    type: BrowseType,
-    hint: String? = null,
 ) {
-    // Opened by a tap on a button, which is as clear a statement of intent as
-    // the keyboard is going to get — so it comes up with the field rather than
-    // making the tap land twice. Once only: see [autoFocus]'s owner.
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) {
-        if (autoFocus) {
-            focus.requestFocus()
-            onFocused()
-        }
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = HEADER_GUTTER)
-            .padding(bottom = 10.dp)
-            .height(46.dp)
-            .clip(PILL_SHAPE)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), PILL_SHAPE)
+            .height(PULLED_FIELD)
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.onBackground.copy(alpha = 0.12f))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3819,7 +3781,7 @@ private fun DetailSearchField(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = hint ?: stringResource(R.string.search_this_list),
+                    text = stringResource(R.string.search_this_list),
                     style = MaterialTheme.typography.bodyLarge,
                     color = palette.onBackgroundVariant,
                     maxLines = 1,
@@ -3834,10 +3796,10 @@ private fun DetailSearchField(
                 cursorBrush = SolidColor(palette.accent),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focus),
+                    .onFocusChanged { if (it.isFocused) onFocused() },
             )
         }
-        Box(
+        if (searching) Box(
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)

@@ -131,6 +131,10 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     /** The profile card at the top of the index. */
     onOpenAccounts: () -> Unit = {},
+    onOpenPlan: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
+    /** The card of the newer version, once one was found by hand. */
+    onShowUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** The category this page is showing, or null for the category index. */
     category: String? = null,
@@ -299,6 +303,7 @@ fun SettingsScreen(
     // belongs to. The index and each category are different lists, and an
     // offset that belonged to one of them means nothing in another.
     val scrollPage = openPage?.id ?: SETTINGS_INDEX_PAGE
+    val indexShown = openPage == null
     // The page Settings opened on, for as long as Settings stays open. Opened
     // afresh from elsewhere in the app, that page starts at its top, as
     // Apple's does: the remembered offset left the large title half under
@@ -349,9 +354,16 @@ fun SettingsScreen(
                 }
             }
             .verticalScroll(scrollState)
-            .padding(contentPadding),
+            .padding(
+                top = (
+                    contentPadding.calculateTopPadding() -
+                        if (indexShown) com.music.bitchord.ui.components.TopBarContentHeight + com.music.bitchord.ui.components.TopBarContentGap else 0.dp
+                    ).coerceAtLeast(0.dp),
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
     ) {
-        Text(
+        // The first page needs no large name: its search field stands beside the back button.
+        if (!indexShown) Text(
             text = openPage?.let { stringResource(it.titleRes) }
                 ?: stringResource(R.string.settings),
             style = MaterialTheme.typography.displayLarge,
@@ -364,13 +376,13 @@ fun SettingsScreen(
             onSubmit = {},
             placeholder = stringResource(R.string.settings_search_hint),
             startsAsPicture = true,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+            modifier = if (indexShown) {
+                Modifier.padding(start = 78.dp, end = 20.dp, top = 2.dp)
+            } else {
+                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
+            },
         )
 
-        // The catalogue switch lives on the Provider page with the other two
-        // axes. It used to be a card here, which made the index carry one
-        // provider choice while Appearance and Recommendations waited a page
-        // deeper — three answers to one question, split across two screens.
         if (openPage == null && !searchActive) {
             // The index: one row per category. Each opens a page of its own;
             // the search field above reaches into all of them at once.
@@ -385,6 +397,8 @@ fun SettingsScreen(
                 },
                 onSupport = onSupport,
                 onOpenAccounts = onOpenAccounts,
+                onOpenPlan = onOpenPlan,
+                onOpenMessages = onOpenMessages,
             )
         }
         // The category pages show each row's title alone; the line under it
@@ -408,13 +422,6 @@ fun SettingsScreen(
             DownloadsSettings(
                 search = search,
                 sheets = sheets,
-            )
-        }
-        if (shows(SettingsCategory.PROVIDER)) SettingsPlace(SettingsCategory.PROVIDER) {
-            ProviderSettings(
-                search = search,
-                sheets = sheets,
-                onSources = onSources,
             )
         }
         if (shows(SettingsCategory.APPEARANCE)) SettingsPlace(SettingsCategory.APPEARANCE) {
@@ -500,7 +507,7 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (searchQuery.isBlank() && openPage == null) {
-            InTurn { SettingsColophon() }
+            InTurn { SettingsColophon(onShowUpdate) }
         }
     }
     }
@@ -606,56 +613,6 @@ internal fun searchScrollFor(previous: String?, current: String): SearchScroll =
     previous == null || previous.isBlank() -> SearchScroll.STAY
     // A search was cleared: back to the page's own place.
     else -> SearchScroll.RESTORE
-}
-
-
-/** The version line under the index; a tap opens what Appix is, and who makes it, right below. */
-@Composable
-private fun SettingsColophon() {
-    // Asked here rather than by the screen, so the package manager is only
-    // consulted on the page that shows the answer.
-    val context = LocalContext.current
-    val version = remember(context) {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0"
-    }
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    AboutAppix(version, open) { open = !open }
-}
-
-@Composable
-internal fun AboutAppix(version: String, open: Boolean, onToggle: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
-    ) {
-        Text(
-            text = "Appix $version  ·  " + stringResource(R.string.about_appix),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .clip(GroupShape)
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        )
-        androidx.compose.animation.AnimatedVisibility(open) {
-            // The owner's own words, the same everywhere (2026-12-26).
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(horizontal = GROUP_INSET + 4.dp, vertical = 4.dp),
-            ) {
-                for (part in listOf(R.string.about_appix_what, R.string.about_appix_who, R.string.about_appix_account)) {
-                    Text(
-                        text = stringResource(part),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
 }
 
 
@@ -915,69 +872,11 @@ private fun SettingsEntries(entries: List<SettingsGroupScope.Entry>) {
     }
 }
 
-/**
- * The index: one row per category, each opening its own page.
- *
- * This is the map of the settings. The search field above reaches across every
- * category, so the index is only what is shown when nothing has been typed.
- */
-@Composable
-private fun SettingsCategoryIndex(
-    onOpen: (String) -> Unit,
-    onOpenAudiophiles: () -> Unit,
-    onSupport: () -> Unit,
-    onOpenAccounts: () -> Unit,
-) {
-    val unread by com.music.bitchord.data.support.SupportInbox.unread.collectAsStateWithLifecycle()
-    val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
-    ProfileCard(onOpen = onOpenAccounts)
-    LaunchedEffect(session?.subject) { if (session != null) com.music.bitchord.data.support.SupportInbox.load() }
-    SettingsGroup(topSpacing = 14.dp) {
-        SettingsPage.entries.forEachIndexed { index, page ->
-            InTurn {
-            if (index > 0) RowDivider()
-            SettingsRow(
-                icon = if (page == SettingsPage.GENERAL) Icons.Rounded.Settings else page.categories.first().icon,
-                title = stringResource(page.titleRes),
-                onClick = { onOpen(page.id) },
-                trailing = { Chevron() },
-            )
-            // Every audio page (outputs, Bit Perfect, sound, playback) has a
-            // place of its own on the index, straight under General.
-            if (page == SettingsPage.GENERAL) {
-                RowDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.GraphicEq,
-                    title = stringResource(R.string.settings_category_audiophiles),
-                    onClick = onOpenAudiophiles,
-                    trailing = { Chevron() },
-                )
-            }
-            }
-        }
-        InTurn {
-        RowDivider()
-        SettingsRow(
-            icon = Icons.AutoMirrored.Rounded.HelpOutline,
-            title = stringResource(R.string.support_and_help),
-            onClick = onSupport,
-            trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    UnreadCount(unread)
-                    Chevron()
-                }
-            },
-        )
-        }
-    }
-}
-
 /** The glyph shown beside a category on the index. */
 private val SettingsCategory.icon: ImageVector
     get() = when (this) {
         SettingsCategory.AUDIO -> Icons.Rounded.GraphicEq
         SettingsCategory.PLAYBACK -> Icons.Rounded.PlayArrow
-        SettingsCategory.PROVIDER -> Icons.Rounded.MusicNote
         SettingsCategory.DOWNLOADS -> Icons.Rounded.Download
         SettingsCategory.NOW_PLAYING -> Icons.Rounded.MusicNote
         SettingsCategory.HOME_LIBRARY -> Icons.Rounded.Home

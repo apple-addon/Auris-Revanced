@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.remember
+import com.music.bitchord.ui.components.MenuAnchor
+import com.music.bitchord.ui.components.AnchoredMenu
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Box
@@ -26,7 +31,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +76,6 @@ fun AccountsScreen(
     onConnectSpotify: () -> Unit,
     onOpenSpotifyToken: () -> Unit,
     onOpenAddonDashboard: () -> Unit,
-    onContact: () -> Unit,
     onSignOutApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -107,17 +110,14 @@ fun AccountsScreen(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
         )
 
-        // A card for each thing an account is for, still with no headings between them (2026-12-21, user):
-        // the listener and their membership, YouTube Music, and what else is connected.
+        // A line for each account, what can be done with it behind a tap (2026-12-27, user: a cluster of texts).
         SettingsGroup(topSpacing = 6.dp) {
-            AccountFace()
-            AccountDivider()
-            AppAccountRows(onOpenAddonDashboard = onOpenAddonDashboard, onSignOutApp = onSignOutApp)
+            AppAccountLines(onOpenAddonDashboard, onSignOutApp)
         }
 
-        SettingsGroup(topSpacing = 22.dp, footer = stringResource(R.string.account_profiles_help)) {
+        SettingsGroup(topSpacing = 12.dp) {
             accounts.forEach { account ->
-                GoogleAccountRows(
+                GoogleAccountLine(
                     account = account,
                     activeAccountId = activeAccountId,
                     activeProfileId = activeProfileId,
@@ -126,39 +126,38 @@ fun AccountsScreen(
                 )
                 AccountDivider()
             }
-            AccountRow(
+            AccountLine(
                 leading = { ServiceMark(Icons.Rounded.Add) },
-                // It says whose: it stood among all the services and was taken for any of them.
                 title = stringResource(R.string.add_youtube_account),
-                subtitle = stringResource(R.string.tap_to_sign_in_google),
                 onClick = onAddYoutubeAccount,
             )
         }
 
-        SettingsGroup(topSpacing = 22.dp) {
+        SettingsGroup(topSpacing = 12.dp) {
+            val spotifyMark: @Composable () -> Unit = { ServiceMark(composePainterResource(Res.drawable.spotify_logo)) }
             if (spotifyToken.isNotBlank()) {
-                AccountRow(
-                    leading = { ServiceMark(composePainterResource(Res.drawable.spotify_logo)) },
+                AccountLine(
+                    leading = spotifyMark,
                     title = stringResource(R.string.spotify),
-                    subtitle = stringResource(R.string.connected),
-                    trailing = {
-                        SignOut {
+                    value = stringResource(R.string.connected),
+                    menu = listOf(
+                        signOut {
                             clearSpotifyWebSession()
                             AppSettings.setSpotifySpdcToken("")
-                        }
-                    },
+                        },
+                    ),
                 )
             } else {
-                AccountRow(
-                    leading = { ServiceMark(composePainterResource(Res.drawable.spotify_logo)) },
+                AccountLine(
+                    leading = spotifyMark,
                     title = stringResource(R.string.spotify),
-                    subtitle = stringResource(R.string.tap_to_connect),
+                    value = stringResource(R.string.not_connected),
                     onClick = onConnectSpotify,
                 )
                 // For who knows what that is: Advanced > Show stats for nerds.
                 if (AppSettings.showNerdStats.collectAsStateWithLifecycle().value) {
                     AccountDivider()
-                    AccountRow(
+                    AccountLine(
                         leading = { ServiceMark(Icons.Rounded.Person) },
                         title = stringResource(R.string.spotify_use_spdc_token),
                         onClick = onOpenSpotifyToken,
@@ -166,29 +165,23 @@ fun AccountsScreen(
                 }
             }
             AccountDivider()
-            DiscordConnectionRow(
-                discordToken = discordToken,
-                discordUsername = discordUsername,
-                discordRpcEnabled = discordRpcEnabled,
+            AccountLine(
+                leading = { ServiceMark(ImageVector.vectorResource(R.drawable.ic_discord)) },
+                title = stringResource(R.string.discord),
+                value = when {
+                    discordToken.isBlank() -> stringResource(R.string.not_connected)
+                    !discordRpcEnabled -> stringResource(R.string.connected)
+                    else -> discordUsername.ifBlank { stringResource(R.string.connected) }
+                },
                 onClick = onOpenDiscord,
             )
         }
-
-        Spacer(Modifier.height(26.dp))
-        ContactMeButton(onContact, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(24.dp))
     }
 }
 
-/** The signed-in person at the top of Settings; a tap opens their accounts. */
+/** Who is signed in, in the middle of Settings' first page: their picture, name and Apple Music handle. */
 @Composable
-internal fun ProfileCard(onOpen: () -> Unit) {
-    SettingsGroup(topSpacing = 12.dp) { AccountFace(onOpen) }
-}
-
-/** Who is signed in: their picture, name and Apple Music handle. With [onOpen] it leads to the accounts. */
-@Composable
-private fun AccountFace(onOpen: (() -> Unit)? = null) {
+internal fun AccountFace(onOpen: () -> Unit) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -204,84 +197,74 @@ private fun AccountFace(onOpen: (() -> Unit)? = null) {
         // before the manifest was ready used to leave the card on its fallback.
         if (hasAppleAddon) AppleFace.refresh(context)
     }
+    // As it was last read: the page under "My plan" asks again.
+    val plan = remember(session?.subject) { com.music.bitchord.data.apple.AppleAddonDashboard.lastState() }
+    val ends = plan?.takeIf { it.active && it.expiry > 0L }?.let {
+        stringResource(R.string.addon_expires_at, android.text.format.DateUtils.formatDateTime(context, it.expiry * 1000L, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH))
+    }
+    val handle = appleFace?.handle?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: session?.email.orEmpty().takeIf { appleFace == null }
     AccountHeader(
         name = appleFace?.name?.takeIf { it.isNotBlank() }
             ?: session?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.accounts),
-        subtitle = if (hasAppleAddon) {
-            listOf(stringResource(R.string.provider_apple), appleFace?.handle?.takeIf { it.isNotBlank() }?.let { "@$it" }.orEmpty())
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
-        } else {
-            session?.email.orEmpty()
-        },
+        subtitle = listOfNotNull(handle, ends).filter { it.isNotBlank() }.joinToString(" · ")
+            .ifBlank { if (hasAppleAddon) stringResource(R.string.provider_apple) else "" },
         onClick = onOpen,
     )
 }
 
-/** How the person signed in to the app, and the addon dashboard. */
+/** How the person signed in to the app, and their plan. */
 @Composable
-private fun AppAccountRows(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -> Unit) {
+private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -> Unit) {
     val session by AppAuth.session.collectAsStateWithLifecycle()
-    val providerLabel = when (session?.provider) {
-        "discord" -> stringResource(R.string.discord)
-        else -> stringResource(R.string.google)
-    }
-    val loginSubtitle = listOf(providerLabel, session?.email.orEmpty())
-        .filter { it.isNotBlank() }
-        .joinToString(" · ")
-    AccountRow(
-        leading = {
-            ServiceMark(painterResource(if (session?.provider == "discord") R.drawable.ic_discord else R.drawable.google_logo))
-        },
-        title = stringResource(R.string.login_method),
-        subtitle = loginSubtitle,
-        trailing = { SignOut(onSignOutApp) },
+    val discord = session?.provider == "discord"
+    AccountLine(
+        leading = { ServiceMark(painterResource(if (discord) R.drawable.ic_discord else R.drawable.google_logo)) },
+        title = stringResource(R.string.app_sign_in),
+        value = session?.email.orEmpty().ifBlank { stringResource(if (discord) R.string.discord else R.string.google) },
+        menu = listOf(signOut(onSignOutApp)),
     )
     AccountDivider()
-    AccountRow(
+    AccountLine(
         leading = { ServiceMark(Icons.Rounded.MusicNote) },
-        title = stringResource(R.string.apple_addon_dashboard),
-        subtitle = stringResource(R.string.apple_addon_dashboard_summary),
+        title = stringResource(R.string.my_plan),
         onClick = onOpenAddonDashboard,
     )
 }
 
 @Composable
-private fun AccountHeader(name: String, subtitle: String, onClick: (() -> Unit)?) {
-    Row(
+private fun AccountHeader(name: String, subtitle: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 84.dp)
-            .padding(horizontal = ROW_INSET, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 60.dp)
+            .padding(top = 12.dp)
+            .clip(GroupShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
     ) {
         AppleAccountAvatar(size = 56.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotBlank()) Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
-        if (onClick != null) Chevron()
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        if (subtitle.isNotBlank()) Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 /** From a row's edge to its words, past the round mark; the lines between the rows begin there too. */
-private val MARK_SIZE = 38.dp
+private val MARK_SIZE = 34.dp
 private val MARK_GAP = 14.dp
 
 @Composable
@@ -300,64 +283,71 @@ private fun ServiceMark(content: @Composable () -> Unit) = Box(
 
 @Composable
 private fun ServiceMark(icon: ImageVector) = ServiceMark {
-    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(21.dp))
+    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(19.dp))
 }
 
 @Composable
 private fun ServiceMark(painter: androidx.compose.ui.graphics.painter.Painter) = ServiceMark {
-    Icon(painter, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
+    Icon(painter, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
 }
 
 @Composable
-private fun SignOut(onClick: () -> Unit) = TextButton(onClick = onClick) {
-    Text(text = stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
-}
+private fun signOut(onClick: () -> Unit) = AnchoredMenu.Option(
+    label = stringResource(R.string.sign_out),
+    icon = Icons.AutoMirrored.Rounded.Logout,
+    onClick = onClick,
+)
 
-/** One line of the accounts: a round mark or picture, two lines of words, and what can be done with it. */
+/**
+ * One line of the accounts: whose it is, how it stands, and behind a tap either where it leads or a small
+ * [menu] of what can be done with it.
+ */
 @Composable
-private fun AccountRow(
+private fun AccountLine(
     leading: @Composable () -> Unit,
     title: String,
-    subtitle: String = "",
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
+    value: String = "",
+    selected: Boolean = false,
+    menu: List<AnchoredMenu.Option> = emptyList(),
+    onClick: () -> Unit = {},
+) = MenuAnchor(menu) { open ->
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 68.dp)
-            .padding(start = ROW_INSET, end = if (trailing != null) 6.dp else ROW_INSET, top = 13.dp, bottom = 13.dp),
+            .clickable { if (menu.isEmpty()) onClick() else open() }
+            .heightIn(min = 60.dp)
+            .padding(horizontal = ROW_INSET, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
         Spacer(Modifier.width(MARK_GAP))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        if (trailing != null) trailing() else if (onClick != null) Chevron()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 14.dp, end = 6.dp),
+        )
+        if (selected) Icon(
+            imageVector = Icons.Rounded.Check,
+            contentDescription = stringResource(R.string.selected_account),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        ) else Chevron()
     }
 }
 
 @Composable
-private fun GoogleAccountRows(
+private fun GoogleAccountLine(
     account: GoogleAccountSession,
     activeAccountId: String?,
     activeProfileId: String?,
@@ -365,13 +355,26 @@ private fun GoogleAccountRows(
     onRemove: () -> Unit,
 ) {
     val active = account.accountId == activeAccountId
-    val primary = account.profiles.firstOrNull { it.profileId == activeProfileId }
-        ?: account.profiles.firstOrNull()
-    AccountRow(
+    val shown = account.profiles.firstOrNull { it.profileId == activeProfileId } ?: account.profiles.firstOrNull()
+    val personal = stringResource(R.string.personal)
+    val useThis = stringResource(R.string.use_account)
+    val profiles = when {
+        // A Google account can have several faces on YouTube, each with its own library.
+        account.profiles.size > 1 -> account.profiles.map { profile ->
+            AnchoredMenu.Option(
+                label = profile.name.ifBlank { personal },
+                icon = Icons.Rounded.Person,
+                selected = active && profile.profileId == activeProfileId,
+            ) { onSelect(profile.profileId) }
+        }
+        !active && shown != null -> listOf(AnchoredMenu.Option(useThis, Icons.Rounded.Check) { onSelect(shown.profileId) })
+        else -> emptyList()
+    }
+    AccountLine(
         leading = {
-            if (!primary?.avatar.isNullOrBlank()) {
+            if (!shown?.avatar.isNullOrBlank()) {
                 AsyncImage(
-                    model = primary?.avatar,
+                    model = shown?.avatar,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(MARK_SIZE).clip(CircleShape),
@@ -380,84 +383,9 @@ private fun GoogleAccountRows(
                 ServiceMark(Icons.Rounded.Person)
             }
         },
-        title = account.name.ifBlank { primary?.name.orEmpty() }
-            .ifBlank { account.email.ifBlank { stringResource(R.string.accounts) } },
-        subtitle = listOf(stringResource(R.string.provider_youtube_name), account.email.ifBlank { primary?.handle.orEmpty() })
-            // A line each: beside the tick and Sign out they broke in the middle.
-            .filter { it.isNotBlank() }
-            .joinToString("\n"),
-        onClick = { primary?.let { onSelect(it.profileId) } },
-        trailing = {
-            if (active) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = stringResource(R.string.selected_account),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            SignOut(onRemove)
-        },
-    )
-    if (account.profiles.size > 1) {
-        AccountDivider()
-        account.profiles.forEach { profile ->
-            val selected = active && profile.profileId == activeProfileId
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(profile.profileId) }
-                    .padding(start = ROW_INSET + MARK_SIZE + MARK_GAP, end = 16.dp, top = 11.dp, bottom = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = profile.name.ifBlank { stringResource(R.string.personal) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (profile.handle.isNotBlank()) {
-                        Text(
-                            text = profile.handle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = stringResource(R.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscordConnectionRow(
-    discordToken: String,
-    discordUsername: String,
-    discordRpcEnabled: Boolean,
-    onClick: () -> Unit,
-) {
-    AccountRow(
-        leading = { ServiceMark(ImageVector.vectorResource(R.drawable.ic_discord)) },
-        // Named in full: the sign-in row above can carry the same Discord mark.
-        title = stringResource(R.string.discord) + " · " + stringResource(R.string.rich_presence),
-        subtitle = when {
-            discordToken.isBlank() -> stringResource(R.string.tap_to_sign_in_discord)
-            !discordRpcEnabled -> stringResource(R.string.connected_presence_off)
-            discordUsername.isNotBlank() -> stringResource(R.string.sharing_as, discordUsername)
-            else -> stringResource(R.string.sharing_listens)
-        },
-        onClick = onClick,
+        title = stringResource(R.string.provider_youtube_name),
+        value = account.name.ifBlank { shown?.name.orEmpty() }.ifBlank { account.email.ifBlank { shown?.handle.orEmpty() } },
+        selected = active,
+        menu = profiles + signOut(onRemove),
     )
 }

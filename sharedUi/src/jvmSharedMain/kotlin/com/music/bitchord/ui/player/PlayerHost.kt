@@ -317,6 +317,9 @@ interface PlayerSettingsSource {
      */
     val outputLyricsDelayMs: StateFlow<Int>
         get() = NO_OUTPUT_DELAY
+    /** How much later than in the release its lyrics are timed to a line is sung in the version that plays. */
+    val versionShiftMs: StateFlow<Int>
+        get() = NO_OUTPUT_DELAY
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     val preferUsbDac: StateFlow<Boolean>

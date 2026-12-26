@@ -110,21 +110,9 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_use_spdc_token">Use an sp_dc token instead</string>
     <string name="spotify_empty_tracks">This playlist has no tracks</string>
-    <string name="home_provider_youtube">YouTube Music</string>
-    <string name="settings_category_provider">Providers</string>
     <string name="provider_apple_addon_needed">You need the Apple addon added and enabled to use this option. Click here to get the Apple addon if you already have an active Apple Music subscription.</string>
     <string name="provider_apple_addon_needed_link">Click here</string>
-    <string name="provider_more_header">More</string>
-    <string name="provider_axis_ui">Appearance</string>
-    <string name="provider_axis_ui_subtitle">Which service\'s design the screens wear, and whose Home, New and Radio pages they show.</string>
-    <string name="provider_axis_recommendation">Recommendations</string>
-    <string name="provider_axis_recommendation_subtitle">Which service picks the songs Autoplay adds after your queue. Nothing else changes.</string>
-    <string name="provider_axis_source">Source</string>
-    <string name="provider_axis_source_subtitle">Where songs, metadata, lyrics and artwork come from — and which catalogue id a track is known by.</string>
     <string name="provider_apple">Apple Music</string>
-    <string name="provider_youtube_subtitle">YouTube Music\'s own catalogue and its feed for Home, Flow and Autoplay.</string>
-    <string name="provider_spotify_subtitle">Spotify\'s own catalogue and its own discovery. Needs a Spotify sign-in.</string>
-    <string name="provider_apple_subtitle">Apple Music\'s own catalogue, discovery and library, through your Apple Music addon.</string>
     <string name="apple_home_empty">Apple Music returned nothing to show</string>
     <string name="apple_radio_empty">Apple Music returned no stations</string>
     <string name="apple_radio_unplayable">This station cannot be played right now</string>
@@ -134,9 +122,6 @@
     <string name="system_log_subtitle">A detailed report of what the app did, what it cost and what the system said — send it when something is wrong</string>
     <string name="system_log_copy">Copy</string>
     <string name="system_log_share">Share</string>
-    <string name="system_log_with_system">Without the system log</string>
-    <string name="system_log_without_system">With the system log</string>
-    <string name="system_log_working">Gathering the report…</string>
     <string name="apple_only_catalogue_nothing">None of these are in Apple Music</string>
     <plurals name="apple_only_catalogue_dropped">
         <item quantity="one">%d track is not in Apple Music and was left out</item>
@@ -341,7 +326,6 @@
     <string name="search_languages">Search languages</string>
     <string name="no_languages_match">No languages match</string>
     <string name="connect_account_first">Connect an account first</string>
-    <string name="connected_presence_off">Connected, presence off</string>
     <string name="copy_log">Copy log</string>
     <string name="couldnt_find">Couldn\'t find %1$s</string>
     <string name="couldnt_open_link">Couldn\'t open that link</string>
@@ -541,8 +525,6 @@
     <string name="search_this_list">Search this list</string>
     <string name="second_button">Second button</string>
     <string name="share">Share</string>
-    <string name="sharing_as">Sharing as @%1$s</string>
-    <string name="sharing_listens">Sharing your listens</string>
     <string name="show_what_playing">Show what I am playing</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sources_no_lossless">No enabled source can provide lossless audio. Add an addon to play lossless files without transcoding.</string>
@@ -571,7 +553,6 @@
     <string name="status_online">Online</string>
     <string name="status_online_detail">Green dot</string>
     <string name="subscribers">%1$s subscribers</string>
-    <string name="tap_to_connect">Tap to connect</string>
     <string name="tap_to_sign_in_discord">Tap to sign in with Discord</string>
     <string name="token">Token</string>
     <string name="turn_off_timer">Turn off timer</string>
@@ -708,7 +689,6 @@
     <string name="swipe_adds_to_queue">When disabled, swiping adds the song to the end of the queue</string>
     <string name="import_backup_warning">This replaces this device’s settings and listening history with the contents of the file. Export the current data first if you want to keep it.</string>
     <string name="youtube_music_account">YouTube Music account</string>
-    <string name="tap_to_sign_in_google">Tap to sign in with Google</string>
     <string name="export_succeeded">Exported settings and %1$s</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="import_succeeded">Imported %1$s from v%2$s</string>
@@ -731,7 +711,6 @@
     <string name="add_youtube_account">Add YouTube Music account</string>
     <string name="provider_youtube_name">YouTube Music</string>
     <string name="selected_account">Selected account</string>
-    <string name="account_profiles_help">A Google account can have Personal and Brand profiles. Each has its own library, likes and history.</string>
     <string name="choose_profile">Choose a profile</string>
     <string name="use_this_profile">Use this profile</string>
     <string name="switch_profile_hint">Switch using the avatar, then use this profile.</string>
@@ -1051,7 +1030,6 @@
     <string name="bottom_bar_look_subtitle">The glass of the bottom bar and the mini player, and what marks the open tab</string>
     <string name="bottom_bar_crystal">Crystal</string>
     <string name="bottom_bar_drop">Water drop</string>
-    <string name="bottom_bar_liquid">Liquid drop</string>
     <string name="bottom_bar_classic">Classic</string>
     <string name="bottom_bar_tone">Bar colour</string>
     <string name="bottom_bar_tone_subtitle">Automatic follows the app and the open page. Works with every bottom bar above.</string>
@@ -1080,9 +1058,7 @@
     <string name="welcome_to_appix">Welcome to Appix</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="sign_in_with_discord">Sign in with Discord</string>
-    <string name="login_method">Login method</string>
     <string name="apple_addon_dashboard">Apple Addon Dashboard</string>
-    <string name="apple_addon_dashboard_summary">Membership, Apple Music link and billing</string>
     <string name="google" translatable="false">Google</string>
     <string name="offline_page_message">No internet connection - Offline mode enabled</string>
     <string name="offline_page_turn_off">Turn off offline mode</string>
@@ -1924,7 +1900,6 @@
     <string name="ui_rotate">Rotate</string>
     <string name="ui_forward_x_seconds">Forward %1$d seconds</string>
     <string name="ui_back_x_seconds">Back %1$d seconds</string>
-    <string name="ui_show_the_introduction_again">Show the introduction again</string>
     <string name="ui_saved_videos">Saved Videos</string>
     <string name="ui_extras">Extras</string>
     <string name="ui_all">All</string>
@@ -2194,4 +2169,18 @@
     <string name="sound_bt_choose_48">Choose 48 kHz for these earbuds in the phone\'s Bluetooth or developer settings. Most songs are 44.1 or 48 kHz, so nothing is lost.</string>
     <string name="apple_music_ended">Apple Music has ended</string>
     <string name="apple_music_ended_text">Your Apple Music subscription ended on %1$s. Songs play again as soon as you renew it with Apple. Your Appix membership goes on.</string>
+    <string name="my_plan">My plan</string>
+    <string name="messages">Messages</string>
+    <string name="up_to_date">You\'re up to date</string>
+    <string name="update_not_checked">Couldn\'t check for updates. Try again when you\'re online.</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="appearance_player">Player</string>
+    <string name="system_log_share_dev">Share to dev</string>
+    <string name="system_log_sent">Sent. Thank you.</string>
+    <string name="system_log_not_sent">Couldn\'t send it. Check your connection.</string>
+    <string name="use_account">Use this account</string>
+    <string name="app_sign_in">Appix</string>
+    <string name="cover_choose_photo">Choose photo</string>
+    <string name="cover_take_photo">Take photo</string>
+    <string name="cover_page">Playlist cover %1$d of %2$d</string>
 </resources>

@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.onboarding.OnboardingState
 
 /** The Advanced category. */
 @Composable
@@ -36,13 +35,6 @@ internal fun AdvancedSettings(
     val context = LocalContext.current
     val saveScope = rememberCoroutineScope()
     SearchableSettingsGroup(search, SettingsCategory.ADVANCED, header = "Troubleshooting") {
-        // The way back into the first-run flow, for anybody who wants to
-        // see it again — a tester, or a listener showing somebody what the
-        // app does on the first launch. It forgets the flow has been seen
-        // and then asks the activity to raise it: settings cannot show a
-        // full-screen flow itself, and the activity is the thing that owns
-        // the composition it would sit on.
-        val replayContext = LocalContext.current
         val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
         row(showNerdStatsTitle, "debug", "bitrate", "codec") {
             SettingsRow(
@@ -133,18 +125,6 @@ internal fun AdvancedSettings(
         }
         if (showSystemLog) {
             SystemLogSheet(onDismiss = { showSystemLog = false })
-        }
-        val replayOnboardingTitle = uiText("Show the introduction again")
-        row(replayOnboardingTitle, "debug", "onboarding", "setup", "first run") {
-            SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = replayOnboardingTitle,
-                subtitle = "Show the first-run flow again",
-                onClick = {
-                    OnboardingState.reset(replayContext)
-                    OnboardingState.requestReplay()
-                },
-            )
         }
     }
 }

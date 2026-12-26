@@ -37,6 +37,8 @@ class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
+    /** The Classic bar's own pace, as before 2026-12-24: it swells, crosses, and goes flat once it is there. */
+    private val classic: Boolean = false,
     val canDrag: (Offset) -> Boolean = { true },
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
@@ -44,7 +46,7 @@ class DampedDragAnimation(
 ) {
     // A tap's way across: the glass is in its new slot, and flat again, before the page has finished
     // changing. It used to swell, cross and only then start to go down, about 0.8 s in all (2026-12-24).
-    private val valueAnimationSpec = spring(1f, 1600f, visibilityThreshold)
+    private val valueAnimationSpec = spring(1f, if (classic) 1000f else 1600f, visibilityThreshold)
     private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
     private val tapPressSpec = spring(1f, 2500f, 0.001f)
@@ -130,9 +132,9 @@ class DampedDragAnimation(
     /** Flat again, from however far it had swollen. */
     private fun CoroutineScope.settle() {
         launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-        launch { pressProgressAnimation.animateTo(0f, settleSpec) }
-        launch { scaleXAnimation.animateTo(initialScale, settleSpec) }
-        launch { scaleYAnimation.animateTo(initialScale, settleSpec) }
+        launch { pressProgressAnimation.animateTo(0f, if (classic) pressProgressAnimationSpec else settleSpec) }
+        launch { scaleXAnimation.animateTo(initialScale, if (classic) scaleXAnimationSpec else settleSpec) }
+        launch { scaleYAnimation.animateTo(initialScale, if (classic) scaleYAnimationSpec else settleSpec) }
     }
 
     /**
@@ -167,9 +169,9 @@ class DampedDragAnimation(
                 val way = abs(targetValue - valueAnimation.value)
                 if (way > SETTLE_FROM) {
                     pressJob = animationScope.launch {
-                        launch { pressProgressAnimation.animateTo(1f, tapPressSpec) }
-                        launch { scaleXAnimation.animateTo(pressedScale, tapPressSpec) }
-                        launch { scaleYAnimation.animateTo(pressedScale, tapPressSpec) }
+                        launch { pressProgressAnimation.animateTo(1f, if (classic) pressProgressAnimationSpec else tapPressSpec) }
+                        launch { scaleXAnimation.animateTo(pressedScale, if (classic) scaleXAnimationSpec else tapPressSpec) }
+                        launch { scaleYAnimation.animateTo(pressedScale, if (classic) scaleYAnimationSpec else tapPressSpec) }
                     }
                 }
                 var settling = false
@@ -181,7 +183,7 @@ class DampedDragAnimation(
                 }
                 try {
                     valueAnimation.animateTo(targetValue, valueAnimationSpec) {
-                        if (abs(targetValue - this.value) <= way * SETTLE_FROM) settleOnce()
+                        if (!classic && abs(targetValue - this.value) <= way * SETTLE_FROM) settleOnce()
                     }
                 } finally {
                     settleOnce()

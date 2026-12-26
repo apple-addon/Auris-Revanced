@@ -227,7 +227,6 @@ fun BrowseActionsSheet(
     /** Saves a real image as this playlist's Auris cover. */
     onChangeCover: (() -> Unit)? = null,
     /** Returns the playlist to Apple's own artwork in Auris. */
-    onResetCover: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     /**
      * Removes the files this release was downloaded as, when it was downloaded
@@ -278,7 +277,7 @@ fun BrowseActionsSheet(
                 target, onPlayNext, onAddToQueue, Modifier, onPlay, onShuffle, onOpen, onDownloadAll,
                 onAddToPlaylist, isPinned, onTogglePin, onShare, onSort, isSavedVideo, onToggleSavedVideo,
                 musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
-                onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
+                onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
                 { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
                 { confirmingLocalDelete = it }, confirmingDeleteDownload, { confirmingDeleteDownload = it },
                 palette,
@@ -289,7 +288,7 @@ fun BrowseActionsSheet(
             target, onPlayNext, onAddToQueue, modifier, onPlay, onShuffle, onOpen, onDownloadAll,
             onAddToPlaylist, isPinned, onTogglePin, onShare, onSort, isSavedVideo, onToggleSavedVideo,
             musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
-            onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
+            onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
             { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
             { confirmingLocalDelete = it }, confirmingDeleteDownload, { confirmingDeleteDownload = it },
             null,
@@ -320,7 +319,6 @@ private fun BrowseActionsBody(
     onReorder: (() -> Unit)?,
     onCollaborate: (() -> Unit)?,
     onChangeCover: (() -> Unit)?,
-    onResetCover: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onDeleteDownload: (() -> Unit)?,
     menu: Boolean,
@@ -465,9 +463,6 @@ private fun BrowseActionsBody(
             }
             onChangeCover?.let {
                 ActionRow(Icons.Rounded.Image, uiText("Change cover"), onClick = it)
-            }
-            onResetCover?.let {
-                ActionRow(Icons.Rounded.RestartAlt, uiText("Reset cover"), onClick = it)
             }
             if (onRename != null) {
                 ActionRow(Icons.Rounded.Edit, stringResource(R.string.rename)) {

@@ -1124,6 +1124,8 @@ data class UserPlaylist(
     val title: String,
     val subtitle: String,
     val thumbnailUrl: String?,
+    /** See [ShelfItem.mosaicArtworkUrls]. */
+    val mosaicArtworkUrls: List<String> = emptyList(),
 ) {
     val browseId: String get() = "VL$playlistId"
 }

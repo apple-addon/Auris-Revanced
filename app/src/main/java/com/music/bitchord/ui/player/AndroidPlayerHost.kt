@@ -102,6 +102,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val textGlow get() = AppSettings.textGlow
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val outputLyricsDelayMs get() = com.music.bitchord.playback.ActiveOutputProfile.lyricsDelayMs
+        override val versionShiftMs get() = com.music.bitchord.playback.smart.VersionShift.lyrics
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val preferUsbDac get() = AppSettings.preferUsbDac

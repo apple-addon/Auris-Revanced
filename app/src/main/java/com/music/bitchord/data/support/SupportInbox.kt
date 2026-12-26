@@ -70,6 +70,11 @@ internal object SupportInbox {
         call(PATH, Request.Builder().post(body.toString().toRequestBody(JSON))) != null
     }
 
+    /** The system log, to our own inbox. Its last pages, where the fault is: the inbox takes 12,000 characters. */
+    suspend fun sendLog(text: String): Boolean = send("System log\n" + text.takeLast(LOG_LIMIT), crash = true)
+
+    private const val LOG_LIMIT = 11_900
+
     private fun call(path: String, request: Request.Builder): String? = runCatching {
         val token = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return null
         val call = Http.client.newCall(

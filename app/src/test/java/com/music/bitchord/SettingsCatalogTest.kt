@@ -112,8 +112,7 @@ class SettingsCatalogTest {
     @Test
     fun `the known settings are all present`() {
         val required = listOf(
-            "provider.apple_player_theme",
-            "provider.apple_page_palette", "provider.recommendation",
+            "appearance.player_theme", "appearance.square_cover_colours", "appearance.page_colours",
             "audio.source", "audio.offline_mode", "audio.wifi", "audio.mobile_data",
             "audio.bit_perfect", "audio.prefer_usb_dac",
             "audio.loudness_normalization", "audio.loudness_off_on_speaker",
@@ -143,7 +142,7 @@ class SettingsCatalogTest {
             "storage.clear_image_cache", "storage.local_music_folder", "storage.use_all_audio_folders",
             "storage.filter_non_music_audio",
             "data.replay", "data.export", "data.import",
-            "language.app_language", "advanced.nerd_stats", "advanced.replay_onboarding",
+            "language.app_language", "advanced.nerd_stats", "advanced.system_log",
         )
         val missing = required.filterNot { SettingsCatalog.contains(it) }
         assertEquals("these settings are not in the catalogue: $missing", emptyList<String>(), missing)

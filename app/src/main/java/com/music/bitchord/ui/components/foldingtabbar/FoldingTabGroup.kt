@@ -125,7 +125,7 @@ internal fun FoldingTabGroup(
         modifier.onSizeChanged { widthPx.floatValue = it.width.toFloat() },
         contentAlignment = Alignment.CenterStart,
     ) {
-        val drag = rememberTabDrag(selectedTabIndex, onTabSelected, tabsCount) { widthPx.floatValue }
+        val drag = rememberTabDrag(selectedTabIndex, onTabSelected, tabsCount, classic = true) { widthPx.floatValue }
         val dampedDragAnimation = drag.slot
         val tabWidth = drag.tabWidth
         val panelOffset by drag.panelOffset
@@ -402,6 +402,8 @@ internal fun rememberTabDrag(
     selectedTabIndex: () -> Int,
     onTabSelected: (Int) -> Unit,
     tabsCount: Int,
+    /** See [DampedDragAnimation]. */
+    classic: Boolean = false,
     /** The group's width in pixels. */
     width: () -> Float,
 ): TabDrag {
@@ -432,6 +434,7 @@ internal fun rememberTabDrag(
             visibilityThreshold = 0.001f,
             initialScale = 1f,
             pressedScale = RAISED_SCALE,
+            classic = classic,
             onDragStarted = { held.value = true },
             onDragStopped = {
                 held.value = false

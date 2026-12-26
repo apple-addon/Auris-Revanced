@@ -3329,6 +3329,21 @@ object AudioCache {
         renditionDataSource(uri, Rendition(cacheKey, contentLength = 0L, cachedPrefix = 0L))
 
     /**
+     * A short look into [uri]'s file: what is on the phone is read there, the rest is fetched and not kept. What
+     * a player is just loading cannot be read yet: its cache file is closed only every few megabytes.
+     */
+    fun lookInto(uri: Uri): MediaDataSource = CacheMediaDataSource(
+        CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstreamFactory ?: NoUpstream)
+            .setCacheWriteDataSinkFactory(null)
+            .setCacheKeyFactory(keyFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            .createDataSource(),
+        uri,
+    )
+
+    /**
      * Never fetches. For a fully cached rendition nothing should reach this; for
      * a partially cached one, throwing is how a read past the cached prefix
      * becomes an end-of-stream instead of a download.

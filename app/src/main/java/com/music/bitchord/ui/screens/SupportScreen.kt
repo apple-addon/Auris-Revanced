@@ -94,6 +94,8 @@ internal object SupportPages {
     const val FROM_SETTINGS = "settings"
     const val FROM_ACCOUNTS = "accounts"
     const val FROM_DASHBOARD = "addon_dashboard"
+    /** Settings' own "Messages": back goes to Settings, not to a page nobody opened. */
+    const val FROM_TOP = "top"
 
     fun isSupport(sub: String?): Boolean =
         sub != null && (sub.startsWith(CONTACT) || sub.startsWith(MESSAGE) || sub.startsWith(HELP))
@@ -106,6 +108,7 @@ internal object SupportPages {
 
     /** What Back shows after [sub]; null is the Settings or Accounts page itself. */
     fun back(sub: String?): String? = when {
+        sub == MESSAGE + FROM_TOP -> null
         sub?.startsWith(MESSAGE) == true || sub?.startsWith(HELP) == true -> CONTACT + sub.substringAfter(':')
         sub == CONTACT + FROM_DASHBOARD -> FROM_DASHBOARD
         else -> null

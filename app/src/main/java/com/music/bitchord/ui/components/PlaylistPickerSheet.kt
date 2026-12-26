@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
@@ -280,10 +281,20 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
             .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
+        // The cover of the library itself, four songs' covers where Apple has none for the playlist.
+        AppleCollectionArtwork(
+            item = remember(playlist) {
+                ShelfItem(
+                    title = playlist.title,
+                    subtitle = playlist.subtitle,
+                    thumbnailUrl = playlist.thumbnailUrl,
+                    videoId = null,
+                    browseId = null,
+                    mosaicArtworkUrls = playlist.mosaicArtworkUrls,
+                )
+            },
+            artPx = ROW_ART_PX,
             contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(7.dp))

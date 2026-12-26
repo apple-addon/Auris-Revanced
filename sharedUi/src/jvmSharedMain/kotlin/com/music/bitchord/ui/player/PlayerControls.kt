@@ -560,26 +560,26 @@ internal fun PlaybackQualityLabel(
     // A tap switches the rendition (Dolby Atmos <-> lossless) where there is
     // another one; a hold opens the Audio Pipeline. No stats card any more.
     val openPipeline = LocalOpenAudioPipeline.current
-    // The music plays on while the other rendition loads, so the badge itself
-    // says the tap was taken: dimmed until it names the new one.
-    var switching by remember(song.videoId, nerdStats?.isDolbyAtmos) { mutableStateOf(false) }
-    LaunchedEffect(switching) {
-        if (switching) {
+    // The tap is answered at once: the label names what was asked for, with a small mark that turns until it is
+    // heard; the music plays on meanwhile. A second tap takes it back.
+    var asked by remember(song.videoId, nerdStats?.isDolbyAtmos) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(asked) {
+        if (asked != null) {
             delay(SWITCHING_HINT_MS)
-            switching = false
+            asked = null
         }
     }
-    val badgeAlpha by animateFloatAsState(if (switching) 0.45f else 1f, label = "rendition")
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Row(
-            modifier = Modifier.graphicsLayer { alpha = badgeAlpha }.combinedClickable(
+            modifier = Modifier.combinedClickable(
                 enabled = renditionSwitchable || openPipeline != null,
                 onClick = {
                     // The badge states what is playing; the tap asks for the
                     // other mix of the same recording, at the same position.
                     if (renditionSwitchable) {
-                        switching = true
-                        switchRendition?.invoke(nerdStats?.isDolbyAtmos != true)
+                        val dolbyNow = nerdStats?.isDolbyAtmos == true
+                        asked = if (asked == null) !dolbyNow else null
+                        switchRendition?.invoke(asked ?: dolbyNow)
                     }
                 },
                 onLongClick = openPipeline,
@@ -593,9 +593,16 @@ internal fun PlaybackQualityLabel(
                     effectiveQuality == AudioQuality.DOLBY,
                 effectiveQuality = effectiveQuality,
                 nerdStats = nerdStats,
+                askedDolby = asked,
                 modifier = Modifier,
             )
-            if (renditionSwitchable) {
+            if (asked != null) {
+                CircularProgressIndicator(
+                    color = LocalPlayerAccent.current ?: LocalPlayerInk.current.value,
+                    strokeWidth = 1.2.dp,
+                    modifier = Modifier.padding(start = 6.dp).size(9.dp),
+                )
+            } else if (renditionSwitchable) {
                 Text(
                     text = "\u203A",
                     style = MaterialTheme.typography.labelMedium,
@@ -607,7 +614,7 @@ internal fun PlaybackQualityLabel(
     }
 }
 
-/** The longest the badge stays dimmed for a switch that never lands. */
+/** The longest the label stands for a version that never comes. */
 private const val SWITCHING_HINT_MS = 11_000L
 
 
@@ -2217,6 +2224,8 @@ private fun LosslessOrStats(
     losslessRequested: Boolean,
     effectiveQuality: AudioQuality,
     nerdStats: NerdStats.Snapshot?,
+    /** The version a tap has asked for, Dolby Atmos or lossless, while the other one still plays. */
+    askedDolby: Boolean?,
     modifier: Modifier = Modifier,
 ) {
     // Three switches, because the three read as three different claims: "we
@@ -2240,7 +2249,7 @@ private fun LosslessOrStats(
         // saying nothing at all.
         // Drawn as Apple's player draws it: the solid double-D, "Dolby" bold
         // and "Atmos" regular, in the caption colour and with no shimmer.
-        nerdStats?.isDolbyAtmos == true -> {
+        askedDolby ?: (nerdStats?.isDolbyAtmos == true) -> {
             val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
             com.music.bitchord.ui.components.AppleAudioBadge(
                 kind = com.music.bitchord.ui.components.AppleAudioBadgeKind.DOLBY_ATMOS,
@@ -2251,6 +2260,12 @@ private fun LosslessOrStats(
                 modifier = modifier,
             )
         }
+        askedDolby == false -> LosslessLabel(
+            text = stringResource(Res.string.lossless),
+            iconPainter = painterResource(Res.drawable.ic_lossless),
+            animated = false,
+            modifier = modifier,
+        )
         // Still resolving — either the player itself is buffering, or a
         // module is still racing YouTube for this track in the background
         // (see [NerdStats.racingLossless]) even though YouTube already won

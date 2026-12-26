@@ -39,8 +39,9 @@ class SearchPresentationTest {
             filter = SearchFilter.ALL,
             topResults = listOf(artist, album, topSong),
         )
-        assertEquals(listOf("Top Results", "Songs", "Albums", "Artists"), presentation.sections.map { it.title })
-        assertEquals(listOf(artist, album, topSong), presentation.sections[0].rows)
+        // One list of every kind, as Apple's; what it does not name itself comes after, once.
+        assertEquals(listOf("Top Results"), presentation.sections.map { it.title })
+        assertEquals(listOf(artist, album, topSong, track), presentation.sections[0].rows)
         // A top song outside the song list can still be played.
         assertEquals(listOf("track", "top-only"), presentation.tracks.map(Song::videoId))
     }

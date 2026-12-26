@@ -74,9 +74,11 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    suspend fun check(context: Context) = withContext(Dispatchers.IO) {
+    /** False only when nobody could be asked: no connection. */
+    suspend fun check(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val answer = ReleaseFeed.ask() ?: return@withContext false
         runCatching {
-            val body = (ReleaseFeed.ask() as? ReleaseFeed.Release)?.body ?: return@runCatching
+            val body = (answer as? ReleaseFeed.Release)?.body ?: return@runCatching
             val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
@@ -98,6 +100,7 @@ object AppUpdateChecker {
                 )
             }
         }
+        true
     }
 
     /**

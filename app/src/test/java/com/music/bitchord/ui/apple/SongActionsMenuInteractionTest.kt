@@ -91,7 +91,7 @@ class SongActionsMenuInteractionTest {
     private val saveCoverArt get() = label(R.string.save_cover_art)
     private val copyLog get() = label(R.string.copy_log)
     private val lyricsOffset get() = label(R.string.lyrics_offset)
-    private val yourReplay get() = label(R.string.your_replay)
+    private val more get() = label(R.string.more)
     private val revertToOriginal get() = label(R.string.revert_to_original)
     private val removeFromPlaylist get() = label(R.string.remove_from_playlist)
     private val sleepTimer get() = label(R.string.sleep_timer)
@@ -107,7 +107,6 @@ class SongActionsMenuInteractionTest {
         var saveCoverArt = 0
         var copyLog = 0
         var lyricsOffset = 0
-        var replay = 0
         var revert = 0
         var albumId: String? = null
         var artistId: String? = null
@@ -135,7 +134,6 @@ class SongActionsMenuInteractionTest {
         signedIn: Boolean = true,
         likeStatus: LikeStatus = LikeStatus.INDIFFERENT,
         resolvingLinks: Boolean = false,
-        showSleepTimer: Boolean = false,
         withPlayerRows: Boolean = false,
     ) {
         compose.setContent {
@@ -147,12 +145,11 @@ class SongActionsMenuInteractionTest {
                         likeStatus = likeStatus,
                         presentation = SongActionsPresentation.Menu,
                         resolvingLinks = resolvingLinks,
-                        showSleepTimer = showSleepTimer,
+                        fromPlayer = withPlayerRows,
                         // Always supplied: null hides a row, and the point is to
                         // have every optional row on screen at once.
                         onRollbackToOriginal = if (withPlayerRows) ({ ran.revert++ }) else null,
                         onLyricsOffset = if (withPlayerRows) ({ ran.lyricsOffset++ }) else null,
-                        onOpenReplay = if (withPlayerRows) ({ ran.replay++ }) else null,
                         onSaveArtwork = { ran.saveCoverArt++ },
                         onCopyLog = if (withPlayerRows) ({ ran.copyLog++ }) else null,
                         onPlayNext = { ran.playNext++ },
@@ -214,15 +211,15 @@ class SongActionsMenuInteractionTest {
         compose.waitForIdle()
 
         compose.onNodeWithText(revertToOriginal).performClick()
+        compose.onNodeWithText(more).performClick()
+        compose.waitForIdle()
         compose.onNodeWithText(lyricsOffset).performClick()
-        compose.onNodeWithText(yourReplay).performClick()
         compose.onNodeWithText(saveCoverArt).performClick()
         compose.onNodeWithText(copyLog).performClick()
         compose.waitForIdle()
 
         assertEquals(1, ran.revert)
         assertEquals(1, ran.lyricsOffset)
-        assertEquals(1, ran.replay)
         assertEquals(1, ran.saveCoverArt)
         assertEquals(1, ran.copyLog)
     }
@@ -383,7 +380,7 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(removeFromPlaylist).assertDoesNotExist()
         compose.onNodeWithText(sleepTimer).assertDoesNotExist()
         compose.onNodeWithText(lyricsOffset).assertDoesNotExist()
-        compose.onNodeWithText(yourReplay).assertDoesNotExist()
+        compose.onNodeWithText(more).assertDoesNotExist()
         compose.onNodeWithText(copyLog).assertDoesNotExist()
     }
 
@@ -394,25 +391,17 @@ class SongActionsMenuInteractionTest {
      */
     @Test
     fun everyRowIsComposedAndVisible() {
-        setMenu(withPlayerRows = true, showSleepTimer = true)
+        setMenu(withPlayerRows = true)
         compose.waitForIdle()
 
-        listOf(
-            revertToOriginal,
-            like,
-            dislike,
-            addToPlaylist,
-            download,
-            playNext,
-            addToQueue,
-            openAlbum,
-            openArtist,
-            sleepTimer,
-            lyricsOffset,
-            yourReplay,
-            saveCoverArt,
-            copyLog,
-        ).forEach { row ->
+        listOf(revertToOriginal, addToPlaylist, download, openAlbum, openArtist, dislike, more).forEach { row ->
+            compose.onNodeWithText(row).assertIsDisplayed()
+        }
+        // Said by the player itself, or of no use to the song that plays (2026-12-26, user).
+        listOf(like, playNext, addToQueue).forEach { row -> compose.onNodeWithText(row).assertDoesNotExist() }
+        compose.onNodeWithText(more).performClick()
+        compose.waitForIdle()
+        listOf(sleepTimer, lyricsOffset, saveCoverArt, copyLog).forEach { row ->
             compose.onNodeWithText(row).assertIsDisplayed()
         }
     }

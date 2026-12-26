@@ -172,16 +172,18 @@ enum class BottomBarLook {
     CRYSTAL,
     /** A drop of water, the light in its foot, and the crystal's reflection on top. */
     DROP,
-    /** The same drop without the reflection. */
-    LIQUID,
     /** The bar as it was before: a flat patch that lifts out over the bar's edges on its way to another tab. */
     CLASSIC,
     ;
 
     companion object {
         /** "MATTE" was [CLASSIC]'s name while "Black matte" stood in this menu; black is a [BottomBarTone] now. */
-        fun of(stored: String?): BottomBarLook =
-            entries.firstOrNull { it.name == stored } ?: if (stored == "MATTE") CLASSIC else CRYSTAL
+        fun of(stored: String?): BottomBarLook = when (stored) {
+            "MATTE" -> CLASSIC
+            // "Liquid drop", the drop without its reflection, was taken out on 2026-12-26.
+            "LIQUID" -> DROP
+            else -> entries.firstOrNull { it.name == stored } ?: CRYSTAL
+        }
     }
 }
 

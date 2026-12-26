@@ -1,5 +1,16 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -90,9 +101,6 @@ val TopBarContentHeight = 52.dp
 val TopBarContentGap = 12.dp
 
 
-/** Between a filling accessory and the actions pill. */
-private val ACCESSORY_GAP = 8.dp
-
 /**
  * How far down the window the bar actually ends: the status bar inset it is
  * pinned under, plus its own height.
@@ -178,11 +186,12 @@ fun FrostedTopBar(
     // the caller would recompose the whole app on each one.
     pullFraction: () -> Float = { 0f },
     /**
-     * A page control filling the bar from the leading gutter to [actions], on
-     * no surface of its own — the Search tab's field, which brings its own.
-     * Root tabs have no back button there for it to collide with.
+     * Whose buttons these are. The old ones go with their page and the new ones come up together, each in its
+     * place already: they used to push each other aside while the pages changed (2026-12-26, user).
      */
-    accessory: (@Composable () -> Unit)? = null,
+    page: Any? = null,
+    /** Whether the buttons, the back one too, are out of the way of the page; see [TopBarScroll]. */
+    away: () -> Boolean = { false },
     /** Whether the page has any [actions]: the ring goes with its page then, whole. Asked in a scope of its own. */
     actionsShown: @Composable () -> Boolean = { true },
     /** Every button in a circle of its own, as on Apple's albums and playlists, instead of one ring around them all. */
@@ -212,9 +221,20 @@ fun FrostedTopBar(
                 } else Modifier,
             ),
     ) {
+        val still = com.music.bitchord.ui.motion.rememberMotionMode() == com.music.bitchord.data.settings.MotionMode.OFF
+        val gone = animateFloatAsState(
+            targetValue = if (away()) 1f else 0f,
+            animationSpec = if (still) snap() else tween(AWAY_MS, easing = FastOutSlowInEasing),
+            label = "topBarAway",
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                // Out over the top edge, so that a finger does not find them there either.
+                .graphicsLayer {
+                    translationY = -size.height * gone.value
+                    alpha = 1f - gone.value
+                }
                 .padding(top = topWindowInset() + topButtonsDrop())
                 .height(TopBarContentHeight),
         ) {
@@ -235,25 +255,30 @@ fun FrostedTopBar(
             }
             // No wordmark at the leading end: the root tabs carry it above
             // their large heading instead (LargePageTitle in :sharedUi).
-            // The accessory takes everything from the leading gutter up to the
-            // actions, which keep their own width at the trailing end.
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = BAR_GUTTER) else Modifier)
-                    // Same outer edge as the navbar; PILL_INSET below is
-                    // internal padding around the icons, not extra margin.
-                    .padding(end = BAR_GUTTER),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedContent(
+                targetState = page,
+                contentAlignment = Alignment.CenterEnd,
+                transitionSpec = {
+                    val comes = if (still) EnterTransition.None else fadeIn(tween(CONTROL_COMES_MS, delayMillis = CONTROL_WAITS_MS))
+                    val goes = if (still) ExitTransition.None else fadeOut(tween(CONTROL_GOES_MS))
+                    comes togetherWith goes using null
+                },
+                label = "topBarPage",
+                // Same outer edge as the navbar; PILL_INSET below is
+                // internal padding around the icons, not extra margin.
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = BAR_GUTTER),
             ) {
-                if (accessory != null) {
-                    Box(Modifier.weight(1f)) { accessory() }
-                    Spacer(Modifier.width(ACCESSORY_GAP))
+                // Those of the page that goes stay as they were until they are gone.
+                val leaves = transition.targetState == EnterExitState.PostExit
+                val was = remember { booleanArrayOf(false, false) }
+                if (!leaves) {
+                    was[0] = actionsShown()
+                    was[1] = buttonsApart
                 }
-                val shown = actionsShown()
+                val shown = was[0]
                 WithItsPage(shown) {
-                    CompositionLocalProvider(LocalTopBarLeaving provides !shown) {
-                        ArtworkPageActions(hazeState = backButtonHazeState, apart = buttonsApart, content = actions)
+                    CompositionLocalProvider(LocalTopBarLeaving provides (leaves || !shown)) {
+                        ArtworkPageActions(hazeState = backButtonHazeState, apart = was[1], content = actions)
                     }
                 }
             }
@@ -307,9 +332,44 @@ internal fun TopBarSlot(shown: Boolean, content: @Composable () -> Unit) {
 private val LocalOwnCircle = compositionLocalOf<(@Composable () -> Modifier)?> { null }
 
 private const val CONTROL_GOES_MS = 80
-private const val CONTROL_WAITS_MS = 40
+private const val CONTROL_WAITS_MS = 60
 private const val CONTROL_COMES_MS = 120
 private const val SLOT_MS = 200
+private const val AWAY_MS = 240
+
+/**
+ * Sends the floating buttons off while a page is scrolled down, and brings them back a little way up: they lay
+ * over the covers of every page (2026-12-26, user). By what the page really moved, like the bar below.
+ */
+@Stable
+class TopBarScroll internal constructor(private val awayAfter: Float, private val backAfter: Float) : NestedScrollConnection {
+    var away by mutableStateOf(false)
+        private set
+    private var way = 0f
+
+    /** Another page, or its very top. */
+    fun back() {
+        away = false
+        way = 0f
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (available.y > 0f && source == NestedScrollSource.UserInput) back()
+        val moved = consumed.y
+        if (moved == 0f) return Offset.Zero
+        if (way * moved < 0f) way = 0f
+        way += moved
+        if (way <= -awayAfter) away = true else if (way >= backAfter) away = false
+        return Offset.Zero
+    }
+}
+
+@Composable
+internal fun rememberTopBarScroll(): TopBarScroll = with(LocalDensity.current) {
+    val far = 28.dp.toPx()
+    val near = 10.dp.toPx()
+    remember(far, near) { TopBarScroll(far, near) }
+}
 
 /** Circular floating back affordance, material-matched to the navbar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -489,9 +549,9 @@ private const val INBOX_CHECK_MS = 5 * 60_000L
 
 /** The three dots beside the profile button: the open page's own menu. Nothing when it has none. */
 @Composable
-internal fun TopBarPageMenuButton(offered: Boolean) {
+internal fun TopBarPageMenuButton(offered: Boolean, certain: Boolean = false) {
     val menu = PageMenu.current
-    TopBarSlot(offered && menu != null) {
+    TopBarSlot(offered && (menu != null || certain)) {
         // Kept while the button goes with its page.
         val last = remember { arrayOf(PageMenu.options) }
         PageMenu.options.takeIf { it.isNotEmpty() || menu != null }?.let { last[0] = it }

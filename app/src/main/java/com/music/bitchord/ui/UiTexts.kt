@@ -267,7 +267,6 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Off" to R.string.motion_off,
     "Forward %1\$d seconds" to R.string.ui_forward_x_seconds,
     "Back %1\$d seconds" to R.string.ui_back_x_seconds,
-    "Show the introduction again" to R.string.ui_show_the_introduction_again,
     "Saved Videos" to R.string.ui_saved_videos,
     "Artist" to R.string.widget_preview_artist,
     "Couldn't open that file for writing" to R.string.backup_no_write,

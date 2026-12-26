@@ -158,7 +158,7 @@ fun rememberDrawerMotion(): DrawerMotion {
     LaunchedEffect(leaving) { if (leaving) motion.leave { presence?.gone() } else motion.stay() }
     // Until it is half way down it can still be caught.
     val low by remember { derivedStateOf { motion.shown() < 0.5f } }
-    WindowLetsTouchesThrough(leaving && low)
+    presence.WindowLetsTouchesThrough(leaving && low)
     motion.gone = leaving && low
     return motion
 }

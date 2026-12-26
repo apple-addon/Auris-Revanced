@@ -239,7 +239,7 @@ fun PawsEqScreen(
             val opening = rememberPawsParts(Unit, whole = !slideOn)
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
-            com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
+            com.music.bitchord.ui.motion.LetWindowThrough(leaving)
             Box(
                 Modifier
                     .fillMaxSize()

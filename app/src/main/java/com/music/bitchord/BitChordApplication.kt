@@ -94,6 +94,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // in between, so each init finds its file ready or nearly so.
         prefetchPreferences()
         // The covers of the first screen, decoded beside the start; see FirstCovers.
+        // A log that was being shared when the app was closed.
+        backgroundScope().launch { com.music.bitchord.diagnostics.LogFile.clear(this@BitChordApplication) }
         backgroundScope().launch {
             com.music.bitchord.ui.FirstCovers.prepare(this@BitChordApplication, SingletonImageLoader.get(this@BitChordApplication))
         }
@@ -527,7 +529,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             "bitchord_liked", // LikedCache
             "audio_cache_state", // AudioCache
             "presence", // AndroidPresence's install id
-            "bitchord_onboarding", // OnboardingState, in MainActivity's first composition
             "innertubex_player_config", // AndroidStreamHooks, on the startup thread
         )
     }

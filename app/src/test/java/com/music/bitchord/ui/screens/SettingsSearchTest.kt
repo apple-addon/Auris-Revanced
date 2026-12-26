@@ -36,23 +36,4 @@ class SettingsSearchTest {
         search.matches("Support", "donate")
         assertFalse(search.foundNothing)
     }
-
-    @Test
-    fun `the source row answers to the words people search for`() {
-        // The catalogue switch sits on the Provider page now, so a service
-        // name typed into the settings search has to reach it there.
-        listOf(
-            "apple", "apple music", "provider", "catalogue", "library",
-            "Apple Music", "recommendation", "autoplay",
-        ).forEach { query ->
-            val search = SettingsSearch(query)
-            assertTrue(query, search.matches("Apple Music", *PROVIDER_SOURCE_KEYWORDS))
-        }
-    }
-
-    @Test
-    fun `the source row keeps out of unrelated searches`() {
-        val search = SettingsSearch("equalizer")
-        assertFalse(search.matches("Source", *PROVIDER_SOURCE_KEYWORDS))
-    }
 }

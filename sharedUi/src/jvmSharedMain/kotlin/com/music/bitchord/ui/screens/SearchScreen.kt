@@ -1,5 +1,17 @@
 package com.music.bitchord.ui.screens
 
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -452,7 +464,13 @@ fun SearchScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = answered() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .graphicsLayer { alpha = answered() }
+                .then(
+                    if (results != null && !suggesting && !searchingLibrary) Modifier.swipesTabs(filter, availableFilters, onFilterChange) else Modifier,
+                ),
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
             if (results != null && !searchingLibrary && !suggesting && !showTypeahead) {
@@ -593,7 +611,8 @@ fun SearchScreen(
                         }
                     }
                     presentation.sections.forEach { section ->
-                        section.title?.let { title ->
+                        // The tab says it already.
+                        section.title?.takeIf { presentation.sections.size > 1 }?.let { title ->
                             item(key = "search-section:$title") {
                                 Text(
                                     text = appleTitle(title),
@@ -638,7 +657,7 @@ fun SearchScreen(
                                         onSongClick(tracks, at.coerceAtLeast(0))
                                     },
                                     onLongPress = { onSongLongPress(row.song) },
-                                    onSwipeToQueue = { onSongSwipe(row.song) },
+                                    // A swipe goes to the next tab here, as in Apple's search.
                                     isCurrent = row.song.isPlayingAmong(tracks, currentSong),
                                     isPlaying = isPlaying && row.song.isPlayingAmong(tracks, currentSong),
                                     searchPlayingStyle = true,
@@ -809,7 +828,7 @@ internal fun searchPresentation(
                 topResults.forEach { row ->
                     if (row is SearchResult.Track && tracks.none { it.videoId == row.song.videoId }) tracks += row.song
                 }
-                return@let listOf(SearchSection("Top Results", topResults)) + catalogue
+                return@let listOf(SearchSection("Top Results", mixedResults(topResults, catalogue)))
             }
             val exact = exactTopResult(rows, topResult, query)
             if (exact == null) catalogue else listOf(SearchSection("Top Results", listOf(exact))) + catalogue
@@ -818,6 +837,28 @@ internal fun searchPresentation(
         listOf(SearchSection(null, rows))
     }
     return SearchPresentation(tracks = tracks, topResult = topResult, sections = sections)
+}
+
+/**
+ * Apple's Top Results are one list of every kind. Its own rows lead; after them the rest of each kind in turn,
+ * three songs to one of the others, so that nothing found is missing from the page.
+ */
+private fun mixedResults(top: List<SearchResult>, sections: List<SearchSection>): List<SearchResult> {
+    fun SearchResult.id() = when (this) {
+        is SearchResult.TopTrack -> song.videoId
+        is SearchResult.Track -> song.videoId
+        is SearchResult.Browse -> item.browseId
+    }
+    val seen = top.mapTo(HashSet()) { it.id() }
+    val rest = sections.map { section -> section.title to section.rows.filter { it.id() !in seen }.toMutableList() }
+    return buildList {
+        addAll(top)
+        while (rest.any { it.second.isNotEmpty() }) {
+            rest.forEach { (kind, rows) ->
+                repeat(if (kind == "Songs") 3 else 1) { if (rows.isNotEmpty()) rows.removeAt(0).let { if (seen.add(it.id())) add(it) } }
+            }
+        }
+    }
 }
 
 /**
@@ -1739,3 +1780,51 @@ private fun genreBrush(name: String): Brush {
     return Brush.linearGradient(listOf(first, second))
 }
 
+/** A finger drawn sideways over the results goes to the tab beside; the list follows it and the new one comes after it. */
+@Composable
+private fun Modifier.swipesTabs(filter: SearchFilter, tabs: List<SearchFilter>, onFilterChange: (SearchFilter) -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val at = remember { Animatable(0f) }
+    val still = rememberMotionMode() == MotionMode.OFF
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val now by rememberUpdatedState(filter)
+    val all by rememberUpdatedState(tabs)
+    val change by rememberUpdatedState(onFilterChange)
+    fun beside(way: Float): SearchFilter? = all.getOrNull(all.indexOf(now) + if (way < 0f) forward else -forward)
+    return this
+        .pointerInput(still) {
+            val speed = VelocityTracker()
+            var drawn = 0f
+            fun leave() {
+                val flick = speed.calculateVelocity().x
+                val way = if (abs(flick) > 500.dp.toPx() && flick * drawn > 0f) flick else drawn
+                val next = beside(way).takeIf { abs(drawn) > size.width * 0.28f || way == flick && abs(drawn) > 24.dp.toPx() }
+                scope.launch {
+                    if (next == null) return@launch run { at.animateTo(0f, spring(1f, 600f)) }
+                    val out = if (way < 0f) -size.width.toFloat() else size.width.toFloat()
+                    if (!still) at.animateTo(out, tween(140, easing = LinearEasing))
+                    change(next)
+                    if (still) at.snapTo(0f) else {
+                        at.snapTo(-out * 0.3f)
+                        at.animateTo(0f, spring(1f, 500f))
+                    }
+                }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = { drawn = 0f; speed.resetTracking() },
+                onDragEnd = ::leave,
+                onDragCancel = { scope.launch { at.animateTo(0f, spring(1f, 600f)) } },
+            ) { touch, by ->
+                touch.consume()
+                speed.addPosition(touch.uptimeMillis, touch.position)
+                drawn += by
+                // Nothing there: it gives a little and comes back.
+                val shown = if (beside(drawn) == null) drawn * 0.2f else drawn
+                scope.launch { at.snapTo(shown) }
+            }
+        }
+        .graphicsLayer {
+            translationX = at.value
+            if (size.width > 0f) alpha *= 1f - (abs(at.value) / size.width).coerceIn(0f, 1f) * 0.7f
+        }
+}

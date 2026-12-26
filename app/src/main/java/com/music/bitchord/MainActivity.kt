@@ -186,8 +186,6 @@ import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchHistoryEntity
-import com.music.bitchord.ui.onboarding.OnboardingState
-import com.music.bitchord.ui.onboarding.SetupWizard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
@@ -493,24 +491,6 @@ open class MainActivity : AppCompatActivity() {
             val appForeground = rememberIsForeground()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
-            // The first-run entry flow is hidden. It remains reachable from
-            // Settings > Advanced > Replay onboarding, which raises the same
-            // sheet through [OnboardingState.replay].
-            var showOnboarding by remember { mutableStateOf(false) }
-            var onboardingReveal by remember { mutableFloatStateOf(0f) }
-            val replayOnboarding by OnboardingState.replay.collectAsStateWithLifecycle()
-            LaunchedEffect(replayOnboarding) {
-                if (replayOnboarding) {
-                    onboardingReveal = 0f
-                    showOnboarding = true
-                    OnboardingState.replayHandled()
-                }
-            }
-            // Leaving the flow leaves the app the size it was, however it was
-            // left: a finished flow, a skipped one, or a back press.
-            LaunchedEffect(showOnboarding) {
-                if (!showOnboarding) onboardingReveal = 0f
-            }
             val composeView = LocalView.current
             LaunchedEffect(composeView) {
                 val memory = android.app.ActivityManager.MemoryInfo().also {
@@ -637,34 +617,12 @@ open class MainActivity : AppCompatActivity() {
                     // the listener who finishes it lands on a home that is
                     // ready rather than on a spinner they have just earned.
                     //
-                    // The app behind is scaled and rounded as the sheet rises —
-                    // the same gesture the player makes over the library — and
-                    // the two read the one progress value, so they cannot move
-                    // apart.
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val p = onboardingReveal
-                                val scale = 1f - 0.06f * p
-                                scaleX = scale
-                                scaleY = scale
-                                translationY = -size.height * 0.02f * p
-                                clip = true
-                                shape = RoundedCornerShape((30f * p).dp)
-                            },
-                    ) {
+                    Box(Modifier.fillMaxSize()) {
                         BitChordApp(
                             darkTheme = darkTheme,
                             windowWidth = windowWidth,
                             windowHeight = windowHeight,
                             appBackdrop = appBackdrop,
-                        )
-                    }
-                    if (showOnboarding) {
-                        SetupWizard(
-                            onFinished = { showOnboarding = false },
-                            onReveal = { onboardingReveal = it },
                         )
                     }
                 }
@@ -1440,6 +1398,7 @@ private fun BitChordApp(
         queueNoticeId += 1
         queueNotice = QueueActionNotice(queueNoticeId, message)
     }
+    LaunchedEffect(Unit) { com.music.bitchord.ui.components.AppNotice.said.collect { showQueueNotice(it) } }
     LaunchedEffect(queueNotice?.id) {
         val shown = queueNotice ?: return@LaunchedEffect
         delay(3_000)
@@ -3726,6 +3685,8 @@ private fun BitChordApp(
         // rather than inside the bar because the page's scroll is what drives it,
         // and the page is a sibling of the bar rather than a child.
         val navBarScroll = rememberFloatingTabBarScrollConnection()
+        // The buttons above get out of the way of what is read, on every page alike.
+        val topBarScroll = com.music.bitchord.ui.components.rememberTopBarScroll()
         // Another page: the bar is whole again, unless the page is one left scrolled
         // down. Folded in Settings, it stayed folded over a Home that stood at its top.
         LaunchedEffect(
@@ -3737,6 +3698,7 @@ private fun BitChordApp(
                 else -> scrolled
             }
             if (!deep) navBarScroll.expand()
+            topBarScroll.back()
         }
         // Once the bar has opened and settled, the pages take its height again:
         // what changed under it while it was folded (a mini player gone) lands
@@ -3937,7 +3899,7 @@ private fun BitChordApp(
             enabled = nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" &&
                 !sheets.showDiscord,
         ) {
-            com.music.bitchord.ui.screens.PlanPayment.leaving { nav.settingsSubScreen = null }
+            com.music.bitchord.ui.screens.PlanPayment.leaving { nav.closePlan() }
         }
         BackHandler(
             enabled = nav.showAccounts && nav.settingsSubScreen == "addon_plans" &&
@@ -4387,7 +4349,7 @@ private fun BitChordApp(
                     openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
                 },
                 resolvingLinks = looking || (fromPlayer && sheets.linksLoading),
-                showSleepTimer = fromPlayer,
+                fromPlayer = fromPlayer,
                 // Offered for a playing track that something other than
                 // YouTube is actually serving — a module's copy, or an
                 // upgrade that won the race.
@@ -4420,14 +4382,8 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                // The way back, and for a pinned track the only one: it is
-                // held off the automatic search on purpose, so nothing but
-                // this will ever offer it a better copy again. Also shown
-                // for a track whose upgrade failed and was reverted, which
-                // is likewise sitting on YouTube's own stream with nothing
-                // due to look at it again — [QualityUpgrade.refuseUpgrades]
-                // takes a broken track off the automatic path for the rest
-                // of the session, and `askByHand` is what clears that.
+                // Only for a file on the phone (2026-12-26, user): a stream looks for a better copy by itself. And for
+                // a song the listener has sent back to YouTube's own upload: nothing else brings that one back.
                 onUpgradeQuality = if (fromPlayer && !song.isRadio &&
                     // A video is never upgraded — the quality search refuses
                     // a video outright, so the row would be a button that
@@ -4437,26 +4393,8 @@ private fun BitChordApp(
                     controller?.currentMediaItem?.mediaId == song.videoId &&
                     (
                         song.videoId in pinnedToOriginal ||
-                            playingYouTubesOwn(song.videoId, controller) ||
-                            // Nothing is known to be serving this track other
-                            // than YouTube, and nothing is known to be serving
-                            // it at all: either way there is no revert to
-                            // offer, and a manual bump is the action that
-                            // still makes sense.
-                            !playingASubstitute(song.videoId, controller) ||
-                            // A finished download sits on the disk; offer the
-                            // same manual bump to a better copy that a stream
-                            // gets, even though Wi-Fi auto-upgrades run in the
-                            // background.
-                            //
-                            // Asked of the download record rather than of
-                            // `song.localUri`: the player carries the uri only
-                            // when the item was built from a row that knew
-                            // about the file, and a track opened from the
-                            // player — or one that was queued before the
-                            // download finished — arrives without it. The
-                            // record is what says the file is on the device,
-                            // and it is pruned when the file goes away.
+                            // The record, not only `song.localUri`: a song queued before its download was
+                            // finished arrives without that.
                             song.localUri != null || song.videoId in savedDownloads
                         )
                 ) {
@@ -4549,17 +4487,6 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                onOpenReplay = if (fromPlayer) {
-                    {
-                        sheets.songMenu.song = null
-                        // Whatever page the player covers would lie over Replay.
-                        closeOverTabs(nav, sheets)
-                        nav.replayLandingPage = ReplayStoryPage.INTRO
-                        nav.showReplay = true
-                    }
-                } else {
-                    null
-                },
                 onOpenListenTogether = if (fromPlayer) {
                     {
                         sheets.songMenu.song = null
@@ -4635,6 +4562,7 @@ private fun BitChordApp(
             // one when what it captures changes.
             openByName = { id, name, subtitle, type, artwork -> openByName(id, name, subtitle, type, artwork) },
             uploadToWebDav = { songs -> uploadToWebDav(songs) },
+            download = startDownload,
         )
         // Everything the page needs, as one value — see [PageInputs].
         val pageInputs = PageInputs(
@@ -4818,6 +4746,7 @@ private fun BitChordApp(
                                 Modifier
                             },
                         )
+                        .nestedScroll(topBarScroll)
                 ) {
                 val tabsPresent = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0
                 KeptTabPages(
@@ -5103,7 +5032,7 @@ private fun BitChordApp(
                                 } else if (nav.settingsSubScreen == "addon_plans") {
                                     com.music.bitchord.ui.screens.PlanPayment.leaving { nav.settingsSubScreen = "addon_dashboard" }
                                 } else if (nav.settingsSubScreen == "addon_dashboard") {
-                                    com.music.bitchord.ui.screens.PlanPayment.leaving { nav.settingsSubScreen = null }
+                                    com.music.bitchord.ui.screens.PlanPayment.leaving { nav.closePlan() }
                                 } else {
                                     nav.showAccounts = false
                                     nav.settingsSubScreen = null
@@ -5145,7 +5074,14 @@ private fun BitChordApp(
                         modifier = Modifier.align(Alignment.TopCenter),
                         // Search owns one page field below the large page title.
                         // The top bar carries no second field.
-                        accessory = null,
+                        // Pages with other buttons change them whole; the tabs share the one ring.
+                        page = when {
+                            nav.showSettings || nav.showAccounts || nav.showListenTogether -> "settings"
+                            detail == null -> "tab"
+                            detail.isAppleRelease() -> "release"
+                            else -> detail.type.name + detail.browseId.substringBeforeLast(':')
+                        },
+                        away = { topBarScroll.away && com.music.bitchord.ui.components.Arranging.session == null },
                         buttonsApart = detail?.isAppleRelease() == true && !nav.showSettings && !nav.showAccounts && !nav.showListenTogether,
                         actionsShown = {
                             // Apple's rooms have a back button and nothing else, and so do
@@ -5406,7 +5342,11 @@ private fun BitChordApp(
                             // Gone with the page it belongs to: the leaving page
                             // offers its menu until its slide is over, and the dots
                             // stood beside the next page's buttons until then.
-                            com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory && !nothingThere)
+                            com.music.bitchord.ui.components.TopBarPageMenuButton(
+                                offered = ofPages && detail != null && !appleNonSongCategory && !nothingThere,
+                                // These always have one: its place is taken from the first moment, not when the page has loaded.
+                                certain = detail?.isAppleRelease() == true || detail?.type == BrowseType.ARTIST && detail.appleCatalogue,
+                            )
                             com.music.bitchord.ui.components.TopBarSlot(ofPages && detail?.isAppleRelease() != true) {
                                 TopBarAccountButton(
                                     account = accountState.value,
@@ -6259,8 +6199,10 @@ private fun RootPage(
             onAddYoutubeAccount = { sheets.webSession = WebSessionMode.SIGN_IN },
             onConnectSpotify = { sheets.showSpotifyLogin = true },
             onOpenSpotifyToken = { sheets.showSpotifyCanvasAuth = true },
-            onOpenAddonDashboard = { nav.settingsSubScreen = "addon_dashboard" },
-            onContact = { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.CONTACT + com.music.bitchord.ui.screens.SupportPages.FROM_ACCOUNTS },
+            onOpenAddonDashboard = {
+                nav.planFromSettings = false
+                nav.settingsSubScreen = "addon_dashboard"
+            },
             onSignOutApp = {
                 AppAuth.signOut(context)
                 nav.showAccounts = false
@@ -6468,6 +6410,15 @@ private fun RootPage(
                 nav.settingsSubScreen = null
                 nav.showAccounts = true
             },
+            onOpenPlan = {
+                nav.planFromSettings = true
+                nav.settingsSubScreen = "addon_dashboard"
+                nav.showAccounts = true
+            },
+            onOpenMessages = {
+                nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP
+            },
+            onShowUpdate = { sheets.showUpdateDialog = true },
             onImportPlaylists = {
                 nav.showSettings = false
                 viewModel.openPlaylistImport()
@@ -6733,6 +6684,18 @@ private fun RootPage(
             currentSong = player.song,
             isPlaying = player.isPlaying,
             listState = pageDetailListState,
+            onDownload = { songs ->
+                pageActions.download(
+                    songs,
+                    DownloadTarget(
+                        id = page.browseId,
+                        title = page.title,
+                        subtitle = page.subtitle,
+                        thumbnailUrl = page.thumbnailUrl,
+                        playlist = page.type == BrowseType.PLAYLIST,
+                    ),
+                )
+            },
             activeShelf = sheets.detailActiveShelf,
             onActiveShelfChange = { shelf ->
                 if (shelf != null && shelf.roomId.isNotBlank()) {
@@ -7707,6 +7670,7 @@ private data class PageActions(
     val setReplayPeriod: (com.music.bitchord.data.stats.ReplayPeriod) -> Unit,
     val openByName: (browseId: String?, name: String, subtitle: String?, type: BrowseType, artwork: String?) -> Unit,
     val uploadToWebDav: (songs: List<Song>) -> Unit,
+    val download: (List<Song>, DownloadTarget?) -> Unit,
 )
 
 /**
@@ -7765,28 +7729,15 @@ private fun RootOverlays(
     tracks: TrackListActions,
 ) {
     val context = LocalContext.current
-    var coverPlaylistId by remember { mutableStateOf<String?>(null) }
-    val coverPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
-    ) { uri ->
-        val playlistId = coverPlaylistId
-        coverPlaylistId = null
-        if (uri != null && playlistId != null) {
-            scope.launch {
-                val upload = withContext(Dispatchers.IO) {
-                    coverImageUpload(context, uri)
-                }
-                if (upload != null) {
-                    viewModel.setApplePlaylistCover(playlistId, upload.first, upload.second)
-                } else {
-                    Toast.makeText(
-                        context,
-                        uiText(context, "That image could not be read, or is over 30 MB"),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
+    var coverOf by remember { mutableStateOf<com.music.bitchord.ui.screens.CoverOf?>(null) }
+    coverOf?.let { of ->
+        com.music.bitchord.ui.screens.PlaylistCoverSheet(
+            of = of,
+            onDismiss = { coverOf = null },
+            onSave = { viewModel.setApplePlaylistCover(of.playlistId, it, "image/jpeg") },
+            onReset = { viewModel.resetApplePlaylistCover(of.playlistId) },
+            onUnreadable = { showQueueNotice(uiText(context, "That image could not be read, or is over 30 MB")) },
+        )
     }
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
@@ -8538,14 +8489,7 @@ private fun RootOverlays(
             onChangeCover = appleEditablePlaylist?.let { id ->
                 {
                     sheets.browseMenu.target = null
-                    coverPlaylistId = id
-                    coverPicker.launch("image/*")
-                }
-            },
-            onResetCover = appleEditablePlaylist?.let { id ->
-                {
-                    sheets.browseMenu.target = null
-                    viewModel.resetApplePlaylistCover(id)
+                    coverOf = com.music.bitchord.ui.screens.CoverOf(id, target.title, target.thumbnailUrl, target.mosaicArtworkUrls)
                 }
             },
             onPlayNext = act(tracks.playNext),
@@ -9424,6 +9368,16 @@ internal class RootNav {
     /** Counts the openings of an audio editor: one asked for while the last is still closing is a new one. */
     var editorTurn by androidx.compose.runtime.mutableIntStateOf(0)
     var showAccounts by mutableStateOf(false)
+
+    /** "My plan" was opened from Settings' first page: back leads there, not to an Accounts page nobody opened. */
+    var planFromSettings by mutableStateOf(false)
+
+    fun closePlan() {
+        settingsSubScreen = null
+        if (planFromSettings) showAccounts = false
+        planFromSettings = false
+    }
+
     var showSources by mutableStateOf(false)
     var showListenTogether by mutableStateOf(false)
     var lastSearchTab by mutableIntStateOf(TAB_HOME)
@@ -9889,23 +9843,6 @@ private fun String?.isDeviceFolder(): Boolean =
     this != null && startsWith("local:") && !startsWith(Downloads.PLAYLIST_PREFIX)
 
 /**
- * Whether [videoId] is the track playing, and is known to be playing YouTube's
- * own copy — which decides whether the player menu leads with "Revert to
- * original" or with "Upgrade quality".
- *
- * See [QualityUpgrade.isKnownToBePlayingYouTubesOwn] for why "known" is doing
- * real work here: an unresolved track playing off the disk cache answers false,
- * and keeps the revert on offer.
- */
-private fun playingYouTubesOwn(videoId: String, controller: MediaController?): Boolean {
-    val item = controller?.currentMediaItem?.takeIf { it.mediaId == videoId } ?: return false
-    return QualityUpgrade.isKnownToBePlayingYouTubesOwn(
-        videoId,
-        item.localConfiguration?.uri?.let(QualityUpgrade::cacheTag),
-    )
-}
-
-/**
  * Whether [videoId] is the track playing, and is known to be playing a copy
  * that is not YouTube's own — a module's idea of the song, or an upgrade that
  * won the race for it.
@@ -9918,7 +9855,7 @@ private fun playingYouTubesOwn(videoId: String, controller: MediaController?): B
  * the listener ever asking for an upgrade. The menu read that as "there is
  * an undo here" and offered an undo for something that had never been done.
  *
- * Between this and [playingYouTubesOwn] the menu can say what is actually
+ * With this the menu can say what is actually
  * serving the track. A track neither can vouch for is one where the manual
  * "Upgrade quality" is the action that still makes sense.
  */
@@ -10095,42 +10032,6 @@ private const val VIDEO_UPGRADE_POLL_MS = 150L
  * eligible originals byte-for-byte. The 30 MB guard matches the addon/nginx
  * limit so a clear toast replaces a 413 or an out-of-memory decode.
  */
-private const val MAX_COVER_BYTES = 30_000_000
-
-private fun coverImageUpload(context: Context, uri: Uri): Pair<ByteArray, String>? = runCatching {
-    val declared = context.contentResolver.getType(uri)?.lowercase().orEmpty()
-    // Android's own decoder can turn HEIC/HEIF into a full-resolution PNG on
-    // API 28+, so the upload works even when the server has no HEIF plugin.
-    if (declared in setOf("image/heic", "image/heif") &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-    ) {
-        val bitmap = ImageDecoder.decodeBitmap(
-            ImageDecoder.createSource(context.contentResolver, uri),
-        )
-        val out = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-        bitmap.recycle()
-        val bytes = out.toByteArray()
-        if (bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return null
-        return bytes to "image/png"
-    }
-    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        ?: return null
-    if (bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return null
-    val mime = when {
-        declared in setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif") ->
-            declared
-        bytes.size >= 3 && bytes[0] == 0xFF.toByte() &&
-            bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte() -> "image/jpeg"
-        bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(
-            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
-        ) -> "image/png"
-        bytes.size >= 12 && bytes.copyOfRange(0, 4).decodeToString() == "RIFF" &&
-            bytes.copyOfRange(8, 12).decodeToString() == "WEBP" -> "image/webp"
-        else -> "application/octet-stream"
-    }
-    bytes to mime
-}.getOrNull()
 
 /**
  * A transition spec that always answers with the composition's latest

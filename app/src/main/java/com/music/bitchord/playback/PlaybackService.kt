@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.playback.smart.VersionShift
 import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.account.playsThrough
 import com.music.bitchord.ui.appText
@@ -968,6 +969,10 @@ class PlaybackService : MediaLibraryService() {
      * is Dolby Atmos (E-AC-3 JOC).
      */
     private var activeTrackIsDolbyAtmos = false
+        set(value) {
+            field = value
+            com.music.bitchord.playback.smart.VersionShift.nowPlaying(player?.currentMediaItem?.mediaId, value)
+        }
 
     private var activeLane: OutputLane = outputLaneA
         set(value) {
@@ -3048,15 +3053,18 @@ class PlaybackService : MediaLibraryService() {
         at: SwapPoint,
         upgradedItem: MediaItem,
         upgradedUri: String,
-        /** Asked for by hand: how long the measured shift may keep the listener waiting. */
-        measureMs: Long = UPGRADE_FADE_ALIGNMENT_TIMEOUT_MS,
+        /** A switch by hand between a song's versions: how far apart they are, being found out. */
+        shift: Deferred<VersionShift.Found>? = null,
+        guessMs: Long = 0L,
     ): UpgradeSwap {
         // The caller's direct swap reads this when the fade falls back, and a
         // figure left from the previous upgrade would land the new one seconds
         // off — including on every path that declines the fade below.
         upgradeFadeOffsetMs = 0L
         // Opt-in, off by default. See the confirmation in Settings.
-        if (!AppSettings.seamlessQualityUpgrade.value) return UpgradeSwap.Fallback
+        // A tap on the player's label is asked for: it blends always, and quickly, since somebody waits for it.
+        val byHand = shift != null
+        if (!byHand && !AppSettings.seamlessQualityUpgrade.value) return UpgradeSwap.Fallback
         // Bit-perfect promises no stage alters the samples, and a blend of two
         // decoders is the largest alteration this app can make. The proved
         // stream still goes in; it just goes in on the direct swap.
@@ -3091,12 +3099,13 @@ class PlaybackService : MediaLibraryService() {
         // timestamps — see [measureUpgradeAlignment]. Started here, while the
         // standby opens, so the seconds it takes are spent concurrently with
         // the prepare rather than in front of the fade.
-        val alignmentJob = if (AppSettings.smartVersionAlignment.value) {
+        val alignmentJob = if (!byHand && AppSettings.smartVersionAlignment.value) {
             scope.async(Dispatchers.IO) { measureUpgradeAlignment(at, upgradedUri, startPosition) }
         } else {
             null
         }
-        var offsetMs = 0L
+        var offsetMs = guessMs
+        var sure = true
 
         // Held from the first touch of the standby rather than from the fade:
         // preparing takes seconds, and a crossfade or a version switch
@@ -3113,7 +3122,7 @@ class PlaybackService : MediaLibraryService() {
             // line in [smoothSwapCurrentTrackVersion].
             standby.setPlaybackSpeed(playbackSpeedForCurrentEngine())
             standby.volume = 0f
-            standby.setMediaItems(items, index, startPosition)
+            standby.setMediaItems(items, index, (startPosition + guessMs).coerceAtLeast(0L))
             standby.playWhenReady = false
             standby.prepare()
 
@@ -3159,7 +3168,13 @@ class PlaybackService : MediaLibraryService() {
             // copies decides where it has to sit. Awaited here rather than
             // before the prepare so the decode and the open run at the same
             // time; the original plays through both.
-            offsetMs = awaitUpgradeAlignment(mediaId, alignmentJob, measureMs)
+            if (shift != null) {
+                val found = withTimeoutOrNull(SWITCH_SHIFT_MS) { shift.await() }
+                offsetMs = found?.ms ?: guessMs
+                sure = found?.sure ?: (VersionShift.named(mediaId) != null)
+            } else {
+                offsetMs = awaitUpgradeAlignment(mediaId, alignmentJob, UPGRADE_FADE_ALIGNMENT_TIMEOUT_MS)
+            }
             // Published for the direct swap the caller may still have to make:
             // a pause during any wait below falls back to it, and the listener
             // must resume at the same *content*, not the same timestamp.
@@ -3209,7 +3224,7 @@ class PlaybackService : MediaLibraryService() {
                     standby.duration,
                 )
                 val buffered = standby.bufferedPosition
-                if (buffered < 0 || buffered >= liveTarget + UPGRADE_FADE_BUFFER_AHEAD_MS) break
+                if (buffered < 0 || buffered >= liveTarget + (if (byHand) SWITCH_AHEAD_MS else UPGRADE_FADE_BUFFER_AHEAD_MS)) break
                 if (SystemClock.elapsedRealtime() >= alignBy) {
                     TrackLog.d(
                         "BitChord",
@@ -3278,7 +3293,7 @@ class PlaybackService : MediaLibraryService() {
             // Prove it is advancing samples, not merely flagged playing for the
             // tick before the seek's load task reports BUFFERING.
             val probeAt = standby.currentPosition
-            delay(120)
+            delay(if (byHand) 50 else 120)
             if (!standby.isProducingAudio() || standby.currentPosition <= probeAt) {
                 if (!active.isPlaying) return UpgradeSwap.Fallback
                 TrackLog.d(
@@ -3304,7 +3319,9 @@ class PlaybackService : MediaLibraryService() {
                 )
                 return UpgradeSwap.Abandoned
             }
-            val fadeMs = if (remaining == Long.MAX_VALUE) {
+            val fadeMs = if (byHand) {
+                if (sure) SWITCH_BLEND_MS else SWITCH_DIP_MS
+            } else if (remaining == Long.MAX_VALUE) {
                 UPGRADE_CROSSFADE_MS
             } else {
                 minOf(UPGRADE_CROSSFADE_MS, remaining - 1_000L).coerceAtLeast(400L)
@@ -3406,8 +3423,9 @@ class PlaybackService : MediaLibraryService() {
                         return UpgradeSwap.Fallback
                     }
                 }
-                val inGain = sin(progress * (PI / 2.0)).toFloat()
-                val outGain = cos(progress * (PI / 2.0)).toFloat()
+                // Not known to be level: the one goes before the other comes, or a word is heard twice.
+                val inGain = sin((if (sure) progress else (2 * progress - 1).coerceAtLeast(0f)) * (PI / 2.0)).toFloat()
+                val outGain = cos((if (sure) progress else (2 * progress).coerceAtMost(1f)) * (PI / 2.0)).toFloat()
                 standby.volume = inGain * duckGain
                 active.volume = outGain * duckGain
                 // The same headroom a crossfade takes, and for the same
@@ -3416,7 +3434,7 @@ class PlaybackService : MediaLibraryService() {
                 blendTrimA.setBlendTrim(trim)
                 blendTrimB.setBlendTrim(trim)
                 if (progress >= 1f && activeRunning && standbyRunning) break
-                delay(16)
+                delay(if (byHand) 8 else 16)
             }
             if (!currentCoroutineContext().isActive) return UpgradeSwap.Abandoned
 
@@ -5763,6 +5781,10 @@ class PlaybackService : MediaLibraryService() {
      */
     private var renditionSwitchInFlight = false
 
+    /** The switch under way and where it goes: a tap for the version that still plays takes it back. */
+    private var renditionJob: Job? = null
+    private var renditionTarget = ""
+
     /**
      * The lossless address a track had before it was switched to Atmos, by
      * media id. Switching back returns to it: the bytes are cached under that
@@ -6015,7 +6037,10 @@ class PlaybackService : MediaLibraryService() {
      * @param rendition one of `atmos`, `hires` or `lossless`.
      */
     private fun switchCurrentRendition(rendition: String) {
-        if (renditionSwitchInFlight) return
+        if (renditionSwitchInFlight) {
+            if ((rendition == "atmos") != (renditionTarget == "atmos")) renditionJob?.cancel()
+            return
+        }
         val active = player ?: return
         // The standby pair is shared with the quality fade and version swaps.
         if (upgradeFadeActive || versionSwapJob?.isActive == true) return
@@ -6050,29 +6075,40 @@ class PlaybackService : MediaLibraryService() {
         StreamChoice.forget(mediaId)
         QualityUpgrade.forget(mediaId, keepHandAsk = true)
         renditionSwitchInFlight = true
-        scope.launch(Dispatchers.Main) {
+        renditionTarget = target
+        val asked = SystemClock.elapsedRealtime()
+        val toDolby = target == "atmos"
+        // In a party everybody is at one number, whichever version each of them hears.
+        val guess = if (ListenTogether.state.value.inParty) 0L else VersionShift.expected(mediaId, toDolby)
+        renditionJob = scope.launch(Dispatchers.Main) {
+            // Beside the other player's start, not after it.
+            val shift = async(Dispatchers.IO) { renditionShift(mediaId, uri, switchedUri, active, toDolby, guess) }
             try {
                 val now = swapPointFor(mediaId)
                 if (now == null) {
-                    swapRenditionDirect(switched)
+                    swapRenditionDirect(switched, guess)
                     return@launch
                 }
-                when (crossfadeUpgradeIn(mediaId, now, switched, switchedUri.toString(), RENDITION_MEASURE_MS)) {
-                    UpgradeSwap.Crossfaded, UpgradeSwap.Failed -> Unit
+                when (val how = crossfadeUpgradeIn(mediaId, now, switched, switchedUri.toString(), shift, guess)) {
+                    UpgradeSwap.Crossfaded ->
+                        TrackLog.d("BitChord", "$target: $how ${SystemClock.elapsedRealtime() - asked}ms after the tap", about = mediaId)
                     // Abandoned as well: this was asked for by hand, and a blend that would
                     // not line up is no reason to leave the tap without an answer.
-                    UpgradeSwap.Fallback, UpgradeSwap.Abandoned -> {
+                    // Failed too: a phone that cannot open a second decoder beside the first can still change over.
+                    UpgradeSwap.Fallback, UpgradeSwap.Abandoned, UpgradeSwap.Failed -> {
                         readyRendition(active, item, switched)
                         // The queue may have moved on, or the track been
                         // replaced, while the other rendition loaded.
                         if (player === active && active.currentMediaItem?.mediaId == mediaId &&
                             active.currentMediaItem?.localConfiguration?.uri == uri
                         ) {
-                            swapRenditionDirect(switched)
+                            swapRenditionSoftly(switched, withTimeoutOrNull(SWITCH_SHIFT_MS) { shift.await() }?.ms ?: guess)
+                            TrackLog.d("BitChord", "$target: cut ${SystemClock.elapsedRealtime() - asked}ms after the tap", about = mediaId)
                         }
                     }
                 }
             } finally {
+                shift.cancel()
                 renditionSwitchInFlight = false
             }
         }
@@ -6109,13 +6145,61 @@ class PlaybackService : MediaLibraryService() {
         delay(AUDITION_RELEASE_MS)
     }
 
-    /** The direct half of [switchCurrentRendition]: same position, no fade. */
-    private fun swapRenditionDirect(item: MediaItem) {
+    /** Where the listener is in the other version of the song, from Apple's word and a second and a half of both. */
+    private suspend fun renditionShift(
+        mediaId: String,
+        from: Uri,
+        to: Uri,
+        active: ExoPlayer,
+        toDolby: Boolean,
+        guess: Long,
+    ): VersionShift.Found {
+        if (ListenTogether.state.value.inParty) return VersionShift.Found(0L, sure = false)
+        if (VersionShift.heard(mediaId) != null) return VersionShift.Found(guess, sure = true)
+        val guessed = VersionShift.Found(guess, sure = VersionShift.named(mediaId) != null)
+        val at = withContext(Dispatchers.Main) { active.takeIf { it.isPlaying }?.currentPosition } ?: return guessed
+        val (own, other) = AudioCache.lookInto(from) to AudioCache.lookInto(to)
+        return try {
+            VersionShift.listen(mediaId, own, other, at, toDolby) ?: guessed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w("BitChord", "the two versions were not compared: ${e.message}", about = mediaId)
+            guessed
+        } finally {
+            runCatching { own.close() }
+            runCatching { other.close() }
+        }
+    }
+
+    /** [swapRenditionDirect] between two short fades, where the two versions could not run side by side. */
+    private suspend fun swapRenditionSoftly(item: MediaItem, shiftMs: Long) {
+        val active = player ?: return
+        // Bit Perfect lets nothing touch a sample, and what stands still makes no sound to fade.
+        if (AppSettings.bitPerfect.value || !active.isPlaying) return swapRenditionDirect(item, shiftMs)
+        try {
+            for (step in 9 downTo 0) {
+                active.volume = duckGain * step / 10f
+                delay(10)
+            }
+            swapRenditionDirect(item, shiftMs)
+            withTimeoutOrNull(UPGRADE_FADE_START_MS) { while (!active.isProducingAudio()) delay(10) }
+            for (step in 1..10) {
+                active.volume = duckGain * step / 10f
+                delay(12)
+            }
+        } finally {
+            active.volume = duckGain
+        }
+    }
+
+    /** The direct half of [switchCurrentRendition]: the same place in the song, no fade. */
+    private fun swapRenditionDirect(item: MediaItem, shiftMs: Long = 0L) {
         val active = player ?: return
         val index = active.currentMediaItemIndex
         if (index !in 0 until active.mediaItemCount) return
         if (active.currentMediaItem?.mediaId != item.mediaId) return
-        val at = active.currentPosition
+        val at = (active.currentPosition + shiftMs).coerceAtLeast(0L)
         swappingMediaId = item.mediaId
         swapCutAt = SystemClock.elapsedRealtime()
         active.replaceMediaItem(index, item)
@@ -12660,11 +12744,13 @@ class PlaybackService : MediaLibraryService() {
         /** What must be loaded past the listener: the release and the swap use some of it. */
         const val RENDITION_AHEAD_MS = 3_000L
 
-        /**
-         * Two renditions of one Apple song begin together, so the measurement is only a check. It
-         * could keep a tap on the quality badge without an answer for 25 seconds.
-         */
-        const val RENDITION_MEASURE_MS = 700L
+        /** After the other version is ready to play: how long the look for the same spot may still take. */
+        const val SWITCH_SHIFT_MS = 500L
+        /** What must be loaded of it past the listener; it goes on loading while it plays. */
+        const val SWITCH_AHEAD_MS = 1_200L
+        /** Two versions at the same spot, one over the other; and one after the other where the spot is a guess. */
+        const val SWITCH_BLEND_MS = 160L
+        const val SWITCH_DIP_MS = 260L
 
         /**
          * How long the second look waits for the playing track to report its

@@ -62,8 +62,8 @@ private val Capsule = RoundedCornerShape(percent = 50)
 private val BarEdge = 4.dp
 
 /**
- * The open bar's tabs with a piece of glass round the chosen one, inside the bar: "Crystal", "Water drop" or
- * "Liquid drop" under Appearance > Bottom bar (2026-12-24, user: no lens out of the bar, not under a finger either).
+ * The open bar's tabs with a piece of glass round the chosen one, inside the bar: "Crystal" or
+ * "Water drop" under Appearance > Bottom bar (2026-12-24, user: no lens out of the bar, not under a finger either).
  * Icons and names grow and turn red as the glass reaches them. [content]'s cells are drawn in one colour of
  * [plainAlpha]; the glass gives them [accentColor].
  */

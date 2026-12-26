@@ -289,6 +289,87 @@ internal fun AppearanceSettings(
             )
         }
     }
+    PlayerLookSettings(search)
+}
+
+/** How the player and Apple's pages are coloured; under Motion & display (2026-12-27, they had a page of their own). */
+@Composable
+private fun PlayerLookSettings(search: SettingsSearch) {
+    val applePlayerTheme by AppSettings.applePlayerTheme.collectAsStateWithLifecycle()
+    val squareCoverClipColours by AppSettings.squareCoverClipColours.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    // Usable while the listener has the Appix addon; without it there is no Apple catalogue to tint.
+    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
+    val looksReady = member != com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = stringResource(R.string.appearance_player)) {
+        val playerThemeTitle = stringResource(R.string.provider_apple_player_theme)
+        row(playerThemeTitle, "player", "theme", "apple", "auris", "colours", "background") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = playerThemeTitle,
+                subtitle = stringResource(R.string.provider_apple_player_theme_subtitle),
+                enabled = looksReady,
+                trailing = {
+                    SettingsSwitch(
+                        checked = applePlayerTheme && looksReady,
+                        enabled = looksReady,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setApplePlayerTheme(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    if (looksReady) AppSettings.setApplePlayerTheme(!applePlayerTheme)
+                },
+            )
+        }
+
+        // Nothing to choose while the player wears Appix's own mesh.
+        val squareColoursReady = looksReady && applePlayerTheme
+        val squareColoursTitle = stringResource(R.string.provider_square_cover_colours)
+        row(squareColoursTitle, "player", "square", "cover", "full screen", "colours", "background", "gradient") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = squareColoursTitle,
+                subtitle = stringResource(R.string.provider_square_cover_colours_subtitle),
+                enabled = squareColoursReady,
+                trailing = {
+                    SettingsSwitch(
+                        checked = squareCoverClipColours && squareColoursReady,
+                        enabled = squareColoursReady,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setSquareCoverClipColours(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    if (squareColoursReady) AppSettings.setSquareCoverClipColours(!squareCoverClipColours)
+                },
+            )
+        }
+
+        val pagePaletteTitle = stringResource(R.string.provider_apple_page_palette)
+        row(pagePaletteTitle, "page", "palette", "colours", "mesh", "apple", "auris") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = pagePaletteTitle,
+                subtitle = stringResource(R.string.provider_apple_page_palette_subtitle),
+                enabled = looksReady,
+                trailing = {
+                    SettingsSwitch(
+                        checked = applePagePalette && looksReady,
+                        enabled = looksReady,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setApplePagePalette(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    if (looksReady) AppSettings.setApplePagePalette(!applePagePalette)
+                },
+            )
+        }
+    }
 }
 
 /** The last group of the Appearance page, under Performance and Language, on the user's word. */
@@ -314,7 +395,6 @@ private val BottomBarLook.title: Int
     get() = when (this) {
         BottomBarLook.CRYSTAL -> R.string.bottom_bar_crystal
         BottomBarLook.DROP -> R.string.bottom_bar_drop
-        BottomBarLook.LIQUID -> R.string.bottom_bar_liquid
         BottomBarLook.CLASSIC -> R.string.bottom_bar_classic
     }
 

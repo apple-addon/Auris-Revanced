@@ -85,7 +85,7 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window?.setWindowAnimations(0)
         }
-        com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
+        com.music.bitchord.ui.motion.LetWindowThrough(leaving)
         Surface(
             modifier = Modifier
                 .fillMaxSize()

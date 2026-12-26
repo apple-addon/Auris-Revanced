@@ -147,10 +147,11 @@ class TabMarkerMotionTest {
     }
 
     @Test
-    fun theMenuHoldsTheThreeLooksAndTheOldBarLast() {
-        assertEquals(listOf("CRYSTAL", "DROP", "LIQUID", "CLASSIC"), BottomBarLook.entries.map { it.name })
+    fun theMenuHoldsTheTwoLooksAndTheOldBarLast() {
+        assertEquals(listOf("CRYSTAL", "DROP", "CLASSIC"), BottomBarLook.entries.map { it.name })
         for (look in BottomBarLook.entries) assertEquals(look, BottomBarLook.of(look.name))
         assertEquals("what was called Black matte is the old bar", BottomBarLook.CLASSIC, BottomBarLook.of("MATTE"))
+        assertEquals("Liquid drop is gone, its nearest stays", BottomBarLook.DROP, BottomBarLook.of("LIQUID"))
         assertEquals(BottomBarLook.CRYSTAL, BottomBarLook.of(null))
     }
 

@@ -19,13 +19,14 @@ class TabGlassTimingTest {
     private val clock = BroadcastFrameClock()
     private var at = 0L
 
-    private fun TestScope.glass(scope: CoroutineScope) = DampedDragAnimation(
+    private fun TestScope.glass(scope: CoroutineScope, classic: Boolean = false) = DampedDragAnimation(
         animationScope = scope,
         initialValue = 0f,
         valueRange = 0f..4f,
         visibilityThreshold = 0.001f,
         initialScale = 1f,
         pressedScale = 78f / 56f,
+        classic = classic,
         onDragStarted = {},
         onDragStopped = {},
         onDrag = { _, _ -> },
@@ -64,6 +65,21 @@ class TabGlassTimingTest {
         assertEquals(1f, glass.value, 0.02f)
         assertEquals(0f, glass.pressProgress, 0.05f)
         assertEquals(1f, glass.scaleY, 0.02f)
+        scope.cancel()
+    }
+
+    /** The Classic bar has the pace it had before 24 December (user, 2026-12-26). */
+    @Test
+    fun theClassicOvalIsStillOutWhenTheQuickOneIsFlat() = runTest {
+        val scope = CoroutineScope(coroutineContext + clock + Job())
+        val glass = glass(scope, classic = true)
+        glass.animateToValue(4f)
+        play(250)
+        assertTrue("still raised, ${glass.pressProgress}", glass.pressProgress > 0.5f)
+        play(900)
+        assertEquals(4f, glass.value, 0.01f)
+        assertEquals("flat", 0f, glass.pressProgress, 0.02f)
+        assertEquals("its own size", 1f, glass.scaleX, 0.02f)
         scope.cancel()
     }
 }

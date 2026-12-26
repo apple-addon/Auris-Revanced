@@ -171,7 +171,9 @@ object TrackLog {
     fun recentLines(limit: Int = 600): List<String> {
         val take = limit.coerceAtLeast(1)
         synchronized(lines) {
-            return lines.takeLast(take).map { line ->
+            // Nothing of the day before: it says nothing about what is wrong now.
+            val since = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            return lines.filter { it.at >= since }.takeLast(take).map { line ->
                 val at = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US)
                     .format(java.util.Date(line.at))
                 val track = line.track?.let { " [$it]" } ?: ""

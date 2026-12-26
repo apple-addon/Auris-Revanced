@@ -48,7 +48,6 @@ internal class SettingsSheets {
      * the axis it is for, and a flag per axis would be three ways of asking
      * the same question.
      */
-    var pickingProviderAxis by mutableStateOf<ProviderAxis?>(null)
     var confirmImport by mutableStateOf(false)
     var confirmClearSongCache by mutableStateOf(false)
     var showBlockedArtists by mutableStateOf(false)
@@ -131,33 +130,6 @@ internal fun SettingsDialogs(
                 onSelect = { quality ->
                     AppSettings.setDownloadQuality(quality)
                     sheets.pickingDownloadQuality = false
-                },
-            )
-        }
-    }
-
-    sheets.pickingProviderAxis?.let { axis ->
-        val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
-        // Apple is offered only when there is an Apple Music manifest to read
-        // it through.
-        // ...and, for Recommendations, only in a combination that has Apple
-        // in it (Spotify + Apple, Apple Music).
-        val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
-        val appleAvailable = axes.source == com.music.bitchord.data.settings.MusicProvider.APPLE &&
-            appleAccess != AppleManifestLocator.Access.NONE
-        ModalBottomSheet(
-            onDismissRequest = { sheets.pickingProviderAxis = null },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) {
-            ProviderAxisSheet(
-                axis = axis,
-                selected = axes.on(axis),
-                appleAvailable = appleAvailable,
-                onSelect = { provider ->
-                    // Only Recommendations is chosen here; the look and the
-                    // catalogue come from the provider combination.
-                    AppSettings.setRecommendationProvider(provider)
-                    sheets.pickingProviderAxis = null
                 },
             )
         }

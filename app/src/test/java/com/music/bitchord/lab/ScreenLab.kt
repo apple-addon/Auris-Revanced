@@ -1,5 +1,8 @@
 package com.music.bitchord.lab
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.padding
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampProcessingState
@@ -119,11 +122,6 @@ import com.music.bitchord.ui.screens.DetailScreen
 import com.music.bitchord.ui.screens.AudiophileAudioScreen
 import com.music.bitchord.ui.screens.AppleAddonDashboardScreen
 import com.music.bitchord.ui.screens.AddonPlansScreen
-import com.music.bitchord.ui.onboarding.SoundStep
-import com.music.bitchord.ui.onboarding.SignInState
-import com.music.bitchord.ui.onboarding.OnbPillButton
-import com.music.bitchord.ui.onboarding.DoneStep
-import com.music.bitchord.ui.onboarding.AccountStep
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.model.DetailPage
 import org.junit.Assume.assumeTrue
@@ -213,7 +211,33 @@ class ScreenLab {
                     song = songs[1], signedIn = true, likeStatus = LikeStatus.INDIFFERENT, canFavourite = true, appleAccount = true,
                     onPlayNext = {}, onAddToQueue = {}, onDownload = {}, onToggleLike = {}, onToggleDislike = {}, onTogglePin = {},
                     onViewCredits = {}, onShare = {}, onAddToPlaylist = {}, onAddToFolder = {}, onOpenAlbum = {}, onOpenArtist = {},
-                    onRemoveFromHistory = {}, showSleepTimer = true,
+                    onRemoveFromHistory = {},
+                )
+            }
+        },
+        "covers" to {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val shades = com.music.bitchord.ui.components.PlaylistCovers.shades(listOf(0xFF8A2B5E, 0xFFE0A030, 0xFF203060, 0xFFB04040).map { it.toInt() })
+            Column {
+                (0 until 8).chunked(2).forEach { row ->
+                    Row {
+                        row.forEach { which ->
+                            androidx.compose.foundation.Image(
+                                com.music.bitchord.ui.components.PlaylistCovers.draw(context, which, shades, if (which == 3) "Songs for the long drive home at night" else "Night Drive", 400).asImageBitmap(),
+                                contentDescription = null, modifier = Modifier.padding(6.dp).size(180.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        "playermenu" to {
+            Sheet {
+                SongActionsSheet(
+                    song = songs[1], signedIn = true, likeStatus = LikeStatus.INDIFFERENT, canFavourite = true, appleAccount = true,
+                    onPlayNext = {}, onAddToQueue = {}, onDownload = {}, onToggleLike = {}, onToggleDislike = {}, onTogglePin = {},
+                    onViewCredits = {}, onShare = {}, onAddToPlaylist = {}, onAddToFolder = {}, onOpenAlbum = {}, onOpenArtist = {},
+                    onOpenListenTogether = {}, onLyricsOffset = {}, onSaveArtwork = {}, fromPlayer = true,
                 )
             }
         },
@@ -250,11 +274,6 @@ class ScreenLab {
         "sources" to { SourcesScreen(PaddingValues(top = 60.dp), {}, {}, {}) },
         "party" to { PartyLanding(null, true, {}, {}) },
         "sound" to { AudiophileAudioScreen(contentPadding = PaddingValues(top = 60.dp), onExit = {}) },
-        "setup_sound" to Dark {
-            SoundStep(AudioQuality.LOSSLESS, AudioQuality.LOW, DownloadQuality.LOSSLESS, 0, {}, {}, {}, {}) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) }
-        },
-        "setup_account" to Dark { AccountStep(SignInState(false, null, false), {}, {}) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
-        "setup_done" to Dark { DoneStep(AudioQuality.LOSSLESS, true) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
         "album" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", songs[1].title, songs[1].artist, null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.", appleCatalogue = true)) },
         "album_apple" to { Album(sleeve(disc = null)) },
         "album_discs" to { Album(sleeve(disc = 2)) },
@@ -278,7 +297,7 @@ class ScreenLab {
             AccountGate { }
         },
         "dashboard_member" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
-        "about" to { com.music.bitchord.ui.screens.AboutAppix("1.0", open = true) {} },
+        "about" to { com.music.bitchord.ui.screens.AboutAppix("1.0", onVersion = {}, onAbout = {}) },
         "dashboard_ended" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"apple_ended_at":1798000000,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
         "dashboard_new" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":false,"purchases_open":false}""") },
         "dashboard_link" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 2 * 86400},"days_left":2,"renewal_due":true,"plan_days":30,"plan":"own","apple_linked":false,"manifest_url":"https://music.alac.in/a/example/manifest.json"}""") },
@@ -378,17 +397,18 @@ class ScreenLab {
         "replay" to { Replay(summary) },
         "replay_empty" to { Replay(null) },
         "set_general" to { Settings(com.music.bitchord.ui.screens.SettingsPage.GENERAL.id) },
-        "set_provider" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PROVIDER.id) },
         "set_appearance" to { Settings(com.music.bitchord.ui.screens.SettingsPage.APPEARANCE.id) },
         "set_playback" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PLAYBACK.id) },
-        "set_now_playing" to { Settings(com.music.bitchord.ui.screens.SettingsPage.NOW_PLAYING.id) },
         "set_home_library" to { Settings(com.music.bitchord.ui.screens.SettingsPage.HOME_LIBRARY.id) },
         "set_storage" to { Settings(com.music.bitchord.ui.screens.SettingsPage.STORAGE.id) },
         "set_advanced" to { Settings(com.music.bitchord.ui.screens.SettingsPage.ADVANCED.id) },
         "sheet_quality" to { Sheet { com.music.bitchord.ui.screens.QualitySheet(com.music.bitchord.ui.screens.QualityTarget.entries.first(), com.music.bitchord.data.settings.AudioQuality.entries.last()) {} } },
         "sheet_download_quality" to { Sheet { com.music.bitchord.ui.screens.DownloadQualitySheet(com.music.bitchord.data.settings.DownloadQuality.entries.last()) {} } },
         "sheet_crossfade" to { Sheet { com.music.bitchord.ui.screens.CrossfadeModeSheet(com.music.bitchord.data.settings.CrossfadeMode.entries.first()) {} } },
-        "sheet_provider" to { Sheet { com.music.bitchord.ui.screens.ProviderAxisSheet(com.music.bitchord.data.settings.ProviderAxis.entries.first(), com.music.bitchord.data.settings.MusicProvider.APPLE, {}) } },
+        "sheet_cover" to {
+            com.music.bitchord.ui.screens.PlaylistCoverSheet(com.music.bitchord.ui.screens.CoverOf("p.1", "Night Drive", null, emptyList()), {}, {}, {}, {})
+        },
+        "sheet_log" to { com.music.bitchord.ui.screens.SystemLogSheet {} },
         "sheet_colours" to { Sheet { com.music.bitchord.ui.screens.PlayerColorsSheet {} } },
         "sheet_font" to { Sheet { com.music.bitchord.ui.screens.FontSheet {} } },
         "sheet_blocked" to { Sheet { com.music.bitchord.ui.screens.BlockedArtistsSheet {} } },

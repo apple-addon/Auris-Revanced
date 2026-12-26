@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Arrangement
 import com.music.bitchord.ui.uiText
 import com.music.bitchord.R
 
@@ -113,8 +117,8 @@ import java.util.Locale
  * identity the file doesn't carry, so those rows drop out regardless of
  * [signedIn].
  *
- * [showSleepTimer] is the player's extra: a sleep timer isn't a property of some
- * row in a list, so it only appears where it means something.
+ * [fromPlayer] is the menu of the song that plays: short enough to need no scrolling, with what belongs to the
+ * listening (sleep timer, lyrics offset) and without what makes no sense there (play next, the star beside it).
  *
  * [onDownload] is only the *start* of a download — cancelling one and deleting
  * a saved file are answered here, because neither needs anything the caller
@@ -178,7 +182,7 @@ fun SongActionsSheet(
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
-    showSleepTimer: Boolean = false,
+    fromPlayer: Boolean = false,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
      * Offered for any player item that has one behind it — a substituted copy
@@ -219,13 +223,6 @@ fun SongActionsSheet(
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
-     * Opens the Sing vocal-level sheet. Player-only: it acts on the track
-     * coming out of the speakers right now, not on the song as a library
-     * entry.
-     */
-    /** Opens Replay. Player-only, for the same reason as the copy-log row. */
-    onOpenReplay: (() -> Unit)? = null,
-    /**
      * Opens Listen Together — the member list when there is a party, the
      * create/join page otherwise. Player-only.
      */
@@ -252,6 +249,7 @@ fun SongActionsSheet(
     presentation: SongActionsPresentation = SongActionsPresentation.Sheet,
 ) {
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var showingMore by remember { mutableStateOf(false) }
     val menu = presentation == SongActionsPresentation.Menu
     val glass = presentation == SongActionsPresentation.Glass
     // Read from the thumbnail the row that opened this sheet was already
@@ -287,7 +285,7 @@ fun SongActionsSheet(
     val versionRow = remember(song.videoId) { onToggleAudioVersion != null }
     val toggleVersion = onToggleAudioVersion.takeIf { versionRow }
 
-    val rows: @Composable ColumnScope.() -> Unit = {
+    val recording: @Composable ColumnScope.() -> Unit = {
         // Leads the list whenever it's available: which recording is playing
         // is the one question that has to be answered before any of the rows
         // below mean anything — there is no point rating, queueing or
@@ -332,6 +330,33 @@ fun SongActionsSheet(
             }
             GroupSeparator(palette)
         }
+    }
+
+    val links: @Composable ColumnScope.() -> Unit = {
+        when (val id = song.albumId) {
+            null -> if (resolvingLinks) {
+                LoadingActionRow(Icons.Rounded.Album, stringResource(R.string.open_album), palette)
+            }
+            else -> ActionRow(
+                Icons.Rounded.Album,
+                stringResource(R.string.open_album),
+                accent = palette.accent,
+            ) { onOpenAlbum(id) }
+        }
+        when (val id = song.artistId) {
+            null -> if (resolvingLinks) {
+                LoadingActionRow(Icons.Rounded.Person, stringResource(R.string.open_artist), palette)
+            }
+            else -> ActionRow(
+                Icons.Rounded.Person,
+                stringResource(R.string.open_artist),
+                accent = palette.accent,
+            ) { onOpenArtist(id) }
+        }
+    }
+
+    val rows: @Composable ColumnScope.() -> Unit = {
+        recording()
 
         // Apple's order: the star, then Add to Playlist, then the rest.
         //
@@ -348,15 +373,7 @@ fun SongActionsSheet(
                 onClick = onToggleLike,
             )
         }
-        if (accountWrites) {
-            ActionRow(
-                icon = if (disliked) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
-                label = if (disliked) stringResource(R.string.undo_dislike) else stringResource(R.string.dislike),
-                tint = if (disliked) palette.accent else null,
-                accent = palette.accent,
-                onClick = onToggleDislike,
-            )
-        }
+        if (accountWrites) SuggestLessRow(disliked, palette, onToggleDislike)
         // Add to Playlist: one row, opening the choice of where (Apple Music,
         // Spotify, YouTube Music or the device's own playlists).
         onAddToFolder?.let {
@@ -438,48 +455,37 @@ fun SongActionsSheet(
                 onClick = onAddToQueue,
             )
         }
-        when (val id = song.albumId) {
-            null -> if (resolvingLinks) {
-                LoadingActionRow(Icons.Rounded.Album, stringResource(R.string.open_album), palette)
+        links()
+        // The row's own art is a thumbnail, so this fetches
+        // the largest rendition first — see ArtworkDownload. Hidden only
+        // when there is no art to save.
+        if (song.thumbnailUrl != null) {
+            onSaveArtwork?.let {
+                ActionRow(Icons.Rounded.Image, stringResource(R.string.save_cover_art), accent = palette.accent, onClick = it)
             }
-            else -> ActionRow(
-                Icons.Rounded.Album,
-                stringResource(R.string.open_album),
-                accent = palette.accent,
-            ) { onOpenAlbum(id) }
         }
-        when (val id = song.artistId) {
-            null -> if (resolvingLinks) {
-                LoadingActionRow(Icons.Rounded.Person, stringResource(R.string.open_artist), palette)
+    }
+
+    val ink = when {
+        glass -> palette.onBackground
+        menu -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    val playerRows: @Composable ColumnScope.() -> Unit = {
+        recording()
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            onAddToFolder?.let { ActionTile(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_to_folder), ink, it) }
+            if (song.radioKind == null) downloadLook(song, palette, isOffline, onDownload, onDownloadDeleted)?.let { look ->
+                ActionTile(look.icon, look.value ?: look.label, look.tint ?: ink, look.onClick)
             }
-            else -> ActionRow(
-                Icons.Rounded.Person,
-                stringResource(R.string.open_artist),
-                accent = palette.accent,
-            ) { onOpenArtist(id) }
+            onShare?.let { ActionTile(Icons.Rounded.Share, stringResource(R.string.share), ink, it) }
         }
-        if (showSleepTimer) {
-            ActionRow(
-                icon = Icons.Rounded.Bedtime,
-                label = stringResource(R.string.sleep_timer),
-                value = sleepTimerStatus(),
-                accent = palette.accent,
-            ) { pickingSleepTimer = true }
-        }
-        // Deliberately outside the online-only block below. Local files and
-        // completed downloads use the same player lyric clock (including
-        // embedded synced lyrics), so they need this control just as much as
-        // streamed songs do.
-        onLyricsOffset?.let {
-            ActionRow(
-                icon = Icons.Rounded.Tune,
-                label = stringResource(R.string.lyrics_offset),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-        // Listen Together and Replay are player-only: they are about
-        // the listening session in progress, not the song as a library entry.
+        GroupSeparator(palette)
+        links()
+        onViewCredits?.let { ActionRow(Icons.Rounded.Info, uiText("View credits"), accent = palette.accent, onClick = it) }
         onOpenListenTogether?.let {
             ActionRow(
                 icon = Icons.Rounded.Groups,
@@ -489,33 +495,44 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        onOpenReplay?.let {
-            ActionRow(
-                icon = Icons.Rounded.History,
-                label = stringResource(R.string.your_replay),
-                accent = palette.accent,
-                onClick = it,
-            )
+        if (signedIn && !isOffline && song.radioKind == null) SuggestLessRow(disliked, palette, onToggleDislike)
+        // A timer that runs is told here, where the menu opens, not only a page further.
+        ActionRow(
+            icon = Icons.Rounded.MoreHoriz,
+            label = stringResource(R.string.more),
+            value = sleepTimerStatus(),
+            accent = palette.accent,
+        ) { showingMore = true }
+    }
+    val moreRows: @Composable ColumnScope.() -> Unit = {
+        MenuPageHeading(stringResource(R.string.more), ink) { showingMore = false }
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        ActionRow(
+            icon = Icons.Rounded.Bedtime,
+            label = stringResource(R.string.sleep_timer),
+            value = sleepTimerStatus(),
+            accent = palette.accent,
+        ) { pickingSleepTimer = true }
+        onTogglePin?.let {
+            ActionRow(Icons.Rounded.PushPin, stringResource(if (isPinned) R.string.unpin else R.string.pin), accent = palette.accent, onClick = it)
         }
-        // The row's own art is a thumbnail, so this fetches
-        // the largest rendition first — see ArtworkDownload. Hidden only
-        // when there is no art to save.
-        if (song.thumbnailUrl != null) {
-            onSaveArtwork?.let {
-                ActionRow(Icons.Rounded.Image, stringResource(R.string.save_cover_art), accent = palette.accent, onClick = it)
-            }
+        // For local files and downloads too: they have the same lyrics.
+        onLyricsOffset?.let { ActionRow(Icons.Rounded.Tune, stringResource(R.string.lyrics_offset), accent = palette.accent, onClick = it) }
+        if (song.thumbnailUrl != null) onSaveArtwork?.let {
+            ActionRow(Icons.Rounded.Image, stringResource(R.string.save_cover_art), accent = palette.accent, onClick = it)
         }
-        // Last, and only from the player: it is about the track playing right
-        // now rather than about the song as a thing in a library, and it is
-        // the one row here nobody reaches for by accident.
-        onCopyLog?.let {
-            ActionRow(Icons.Rounded.BugReport, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
-        }
+        WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
+        onCopyLog?.let { ActionRow(Icons.Rounded.BugReport, stringResource(R.string.copy_log), accent = palette.accent, onClick = it) }
+    }
+    val shown: @Composable ColumnScope.() -> Unit = when {
+        !fromPlayer -> rows
+        showingMore -> moreRows
+        else -> playerRows
     }
 
     if (menu) {
         CompositionLocalProvider(LocalActionRowStyle provides ActionRowStyle.Menu) {
-            Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = rows)
+            Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = shown)
         }
         return
     }
@@ -546,7 +563,7 @@ fun SongActionsSheet(
                         mutedInk = palette.onBackgroundVariant,
                     )
                 } else {
-                    rows()
+                    shown()
                 }
             }
         }
@@ -561,7 +578,7 @@ fun SongActionsSheet(
 
         SheetTrackHeader(song, subtitleColor = palette.onBackgroundVariant)
         HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
-        rows()
+        shown()
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -726,6 +743,29 @@ private fun DownloadRow(
     onDownload: () -> Unit,
     onDeleted: () -> Unit,
 ) {
+    val look = downloadLook(song, palette, isOffline, onDownload, onDeleted) ?: return
+    ActionRow(look.icon, look.label, look.value, look.tint, look.accent, onClick = look.onClick)
+}
+
+/** How the download of a song stands, and what a tap does about it. */
+private class DownloadLook(
+    val icon: ImageVector,
+    val label: String,
+    val value: String? = null,
+    val tint: Color? = null,
+    val accent: Color,
+    val onClick: () -> Unit,
+)
+
+/** Null for a file of the device's own: there is nothing to fetch. */
+@Composable
+private fun downloadLook(
+    song: Song,
+    palette: ArtworkPalette,
+    isOffline: Boolean,
+    onDownload: () -> Unit,
+    onDeleted: () -> Unit,
+): DownloadLook? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val active by Downloads.active.collectAsStateWithLifecycle()
@@ -751,15 +791,15 @@ private fun DownloadRow(
         onDispose { Downloads.dismissFailure(song.videoId) }
     }
 
-    when (val state = active[song.videoId]) {
-        is DownloadState.Queued -> ActionRow(
+    return when (val state = active[song.videoId]) {
+        is DownloadState.Queued -> DownloadLook(
             icon = Icons.Rounded.Downloading,
             label = stringResource(R.string.queued),
             value = stringResource(R.string.cancel),
             accent = palette.accent,
         ) { Downloads.cancel(song.videoId) }
 
-        is DownloadState.Running -> ActionRow(
+        is DownloadState.Running -> DownloadLook(
             icon = Icons.Rounded.Downloading,
             label = stringResource(R.string.download_notification_title),
             // Indeterminate until the first response names a length; a
@@ -769,7 +809,7 @@ private fun DownloadRow(
             accent = palette.accent,
         ) { Downloads.cancel(song.videoId) }
 
-        is DownloadState.Failed -> ActionRow(
+        is DownloadState.Failed -> DownloadLook(
             icon = Icons.Rounded.ErrorOutline,
             label = state.reason,
             value = stringResource(R.string.retry),
@@ -781,7 +821,7 @@ private fun DownloadRow(
         )
 
         null -> if (file != null) {
-            ActionRow(
+            DownloadLook(
                 icon = Icons.Rounded.DownloadDone,
                 label = stringResource(R.string.saved_to_downloads),
                 value = stringResource(R.string.delete),
@@ -794,13 +834,61 @@ private fun DownloadRow(
                 }
             }
         } else if (!isOffline) {
-            ActionRow(
+            DownloadLook(
                 icon = Icons.Rounded.Download,
                 label = stringResource(R.string.download),
                 accent = palette.accent,
                 onClick = onDownload,
             )
+        } else {
+            null
         }
+    }
+}
+
+/** One of the three things the player's menu leads with. */
+@Composable
+private fun RowScope.ActionTile(icon: ImageVector, label: String, ink: Color, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(ink.copy(alpha = 0.08f))
+            .clickable(onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = ink,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SuggestLessRow(chosen: Boolean, palette: ArtworkPalette, onClick: () -> Unit) = ActionRow(
+    icon = if (chosen) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+    label = stringResource(if (chosen) R.string.undo_dislike else R.string.dislike),
+    tint = if (chosen) palette.accent else null,
+    accent = palette.accent,
+    onClick = onClick,
+)
+
+/** A page further inside the menu, and the way back. */
+@Composable
+private fun MenuPageHeading(title: String, ink: Color, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back), tint = ink)
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
     }
 }
 

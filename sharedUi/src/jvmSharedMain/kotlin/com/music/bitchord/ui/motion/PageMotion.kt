@@ -302,11 +302,15 @@ private fun Modifier.zoomed(
 ): Modifier = graphicsLayer {
     val at = place()
     val pulled = pull().coerceIn(0f, 1f)
-    val solid = fade.strength(at, held = at < 0f && uncovered())
+    val swiped = uncovered()
+    val solid = fade.strength(at, held = at != 0f && swiped)
     if (at == 0f && pulled == 0f) return@graphicsLayer
     alpha = solid
     // Gone already: spared drawing the screen twice.
     if (solid <= 0f) return@graphicsLayer
+    // The page a Back swipe has pulled aside goes off to the side, whole: the one behind it is seen already, and
+    // fading out over it left the two to be read through each other (2026-12-26).
+    if (at > 0f && swiped) translationX = this.size.width * at
     val size = PageZoom.scale(at, tier) * (1f - PageZoom.PULL_SHRINK * pulled)
     scaleX = size
     scaleY = size

@@ -109,18 +109,7 @@
     <string name="spotify">Spotify</string>
     <string name="spotify_use_spdc_token">اس کے بجائے sp_dc ٹوکن استعمال کریں</string>
     <string name="spotify_empty_tracks">اس پلے لسٹ میں کوئی ٹریک نہیں</string>
-    <string name="home_provider_youtube">YouTube Music</string>
-    <string name="settings_category_provider">فراہم کنندگان</string>
-    <string name="provider_axis_ui">ظاہری شکل</string>
-    <string name="provider_axis_ui_subtitle">اسکرینیں کس کیٹلاگ کا ڈیزائن اپناتی ہیں۔ صرف بیرونی شکل۔</string>
-    <string name="provider_axis_recommendation">تجاویز</string>
-    <string name="provider_axis_recommendation_subtitle">کون سا الگورتھم ہوم، Flow اور Autoplay بناتا ہے۔ کیا تجویز کیا جاتا ہے، یہ نہیں کہ وہ کہاں سے آتا ہے۔</string>
-    <string name="provider_axis_source">ذریعہ</string>
-    <string name="provider_axis_source_subtitle">گانے، میٹا ڈیٹا، بول اور آرٹ ورک کہاں سے آتے ہیں — اور ٹریک کس کیٹلاگ آئی ڈی سے پہچانا جاتا ہے۔</string>
     <string name="provider_apple">Apple Music</string>
-    <string name="provider_youtube_subtitle">YouTube Music کا اپنا کیٹلاگ اور ہوم، Flow اور Autoplay کے لیے اس کی فیڈ۔</string>
-    <string name="provider_spotify_subtitle">Spotify کا اپنا کیٹلاگ اور اپنی دریافت۔ Spotify سائن ان درکار ہے۔</string>
-    <string name="provider_apple_subtitle">Apple Music کا اپنا کیٹلاگ، دریافت اور لائبریری، آپ کے Apple Music ایڈآن کے ذریعے۔</string>
     <string name="apple_home_empty">Apple Music نے دکھانے کے لیے کچھ نہیں بھیجا</string>
     <string name="apple_radio_empty">Apple Music نے کوئی اسٹیشن نہیں بھیجا</string>
     <string name="apple_radio_unplayable">یہ اسٹیشن ابھی نہیں چلایا جا سکتا</string>
@@ -130,9 +119,6 @@
     <string name="system_log_subtitle">ایپ نے کیا کیا، اس پر کتنا خرچ آیا اور سسٹم نے کیا کہا اس کی تفصیلی رپورٹ — کچھ غلط ہو تو اسے بھیجیں</string>
     <string name="system_log_copy">کاپی کریں</string>
     <string name="system_log_share">شیئر کریں</string>
-    <string name="system_log_with_system">سسٹم لاگ کے بغیر</string>
-    <string name="system_log_without_system">سسٹم لاگ کے ساتھ</string>
-    <string name="system_log_working">رپورٹ تیار ہو رہی ہے…</string>
     <string name="apple_only_catalogue_nothing">ان میں سے کوئی بھی Apple Music میں نہیں</string>
     <plurals name="apple_only_catalogue_dropped">
         <item quantity="one">%d ٹریک Apple Music میں نہیں ہے اس لیے چھوڑ دیا گیا</item>
@@ -336,7 +322,6 @@
     <string name="search_languages">زبانیں تلاش کریں</string>
     <string name="no_languages_match">کوئی زبان نہیں ملتی</string>
     <string name="connect_account_first">پہلے اکاؤنٹ منسلک کریں</string>
-    <string name="connected_presence_off">منسلک، پریزنس بند</string>
     <string name="copy_log">لاگ کاپی کریں</string>
     <string name="couldnt_find">%1$s نہیں ملا</string>
     <string name="couldnt_open_link">یہ لنک نہیں کھل سکا</string>
@@ -534,8 +519,6 @@
     <string name="search_this_list">اس فہرست میں تلاش کریں</string>
     <string name="second_button">دوسرا بٹن</string>
     <string name="share">شیئر کریں</string>
-    <string name="sharing_as">بطور @%1$s شیئر ہو رہا ہے</string>
-    <string name="sharing_listens">آپ کی سماعتیں شیئر ہو رہی ہیں</string>
     <string name="show_what_playing">دکھائیں کہ میں کیا چلا رہا ہوں</string>
     <string name="sleep_timer">سلیپ ٹائمر</string>
     <string name="sources_no_lossless">کوئی فعال ذریعہ لاس لیس آڈیو فراہم نہیں کر سکتا۔ ٹرانس کوڈنگ کے بغیر لاس لیس فائلیں چلانے کے لیے ایڈآن شامل کریں۔</string>
@@ -564,7 +547,6 @@
     <string name="status_online">آن لائن</string>
     <string name="status_online_detail">سبز نقطہ</string>
     <string name="subscribers">%1$s سبسکرائبرز</string>
-    <string name="tap_to_connect">منسلک کرنے کے لیے ٹیپ کریں</string>
     <string name="tap_to_sign_in_discord">Discord سے سائن ان کرنے کے لیے ٹیپ کریں</string>
     <string name="token">ٹوکن</string>
     <string name="turn_off_timer">ٹائمر بند کریں</string>
@@ -701,7 +683,6 @@
     <string name="swipe_adds_to_queue">بند ہونے پر، سوائپ کرنے سے گانا قطار کے آخر میں شامل ہوتا ہے</string>
     <string name="import_backup_warning">یہ اس ڈیوائس کی ترتیبات اور سننے کی تاریخ کو فائل کے مواد سے بدل دیتا ہے۔ اگر موجودہ ڈیٹا رکھنا چاہتے ہیں تو پہلے اسے ایکسپورٹ کریں۔</string>
     <string name="youtube_music_account">YouTube Music اکاؤنٹ</string>
-    <string name="tap_to_sign_in_google">Google سے سائن ان کرنے کے لیے ٹیپ کریں</string>
     <string name="export_succeeded">ترتیبات اور %1$s ایکسپورٹ ہو گئے</string>
     <string name="export_failed">ایکسپورٹ ناکام: %1$s</string>
     <string name="import_succeeded">v%2$s سے %1$s امپورٹ ہو گیا</string>
@@ -724,7 +705,6 @@
     <string name="add_youtube_account">YouTube Music اکاؤنٹ شامل کریں</string>
     <string name="provider_youtube_name">YouTube Music</string>
     <string name="selected_account">منتخب اکاؤنٹ</string>
-    <string name="account_profiles_help">ایک Google اکاؤنٹ میں ذاتی اور برانڈ پروفائلز ہو سکتے ہیں۔ ہر ایک کی اپنی لائبریری، پسند اور تاریخ ہوتی ہے۔</string>
     <string name="choose_profile">پروفائل منتخب کریں</string>
     <string name="use_this_profile">یہ پروفائل استعمال کریں</string>
     <string name="switch_profile_hint">اوتار سے تبدیل کریں، پھر یہ پروفائل استعمال کریں۔</string>
@@ -959,7 +939,6 @@
     <string name="bottom_bar_look_subtitle">نیچے کی بار اور منی پلیئر کا شیشہ، اور کھلے ٹیب کا نشان</string>
     <string name="bottom_bar_crystal">کرسٹل</string>
     <string name="bottom_bar_drop">پانی کی بوند</string>
-    <string name="bottom_bar_liquid">بہتی بوند</string>
     <string name="bottom_bar_classic">کلاسک</string>
     <string name="bottom_bar_tone">بار کا رنگ</string>
     <string name="bottom_bar_tone_subtitle">خودکار میں رنگ ایپ اور کھلے صفحے کے ساتھ بدلتا ہے۔ اوپر کی ہر بوٹم بار کے ساتھ کام کرتا ہے۔</string>
@@ -986,16 +965,13 @@
     <string name="notes_more">مزید</string>
     <string name="provider_apple_addon_needed">یہ اختیار استعمال کرنے کے لیے Apple ایڈآن شامل اور فعال ہونا چاہیے۔ اگر آپ کے پاس پہلے سے Apple Music کی فعال رکنیت ہے تو Apple ایڈآن حاصل کرنے کے لیے یہاں کلک کریں۔</string>
     <string name="provider_apple_addon_needed_link">یہاں کلک کریں</string>
-    <string name="provider_more_header">مزید</string>
     <string name="no_source_enabled">کوئی میوزک سورس آن نہیں ہے۔ سیٹنگز &gt; عمومی &gt; سورسز پر جائیں۔</string>
     <string name="refresh">تازہ کریں</string>
     <string name="login_to_continue">جاری رکھنے کے لیے سائن ان کریں</string>
-    <string name="login_method">لاگ ان کا طریقہ</string>
     <string name="welcome_to_appix">Appix میں خوش آمدید</string>
     <string name="sign_in_with_google">Google سے سائن ان کریں</string>
     <string name="sign_in_with_discord">Discord سے سائن ان کریں</string>
     <string name="apple_addon_dashboard">Apple ایڈآن ڈیش بورڈ</string>
-    <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک اور بلنگ</string>
     <string name="offline_page_message">انٹرنیٹ کنکشن نہیں ہے - آف لائن موڈ آن ہے</string>
     <string name="offline_page_turn_off">آف لائن موڈ بند کریں</string>
     <string name="offline_connect_first">آف لائن موڈ بند کرنے کے لیے انٹرنیٹ سے منسلک ہوں</string>
@@ -1836,7 +1812,6 @@
     <string name="ui_rotate">گھمائیں</string>
     <string name="ui_forward_x_seconds">%1$d سیکنڈ آگے</string>
     <string name="ui_back_x_seconds">%1$d سیکنڈ پیچھے</string>
-    <string name="ui_show_the_introduction_again">ابتدائی تعارف دوبارہ دکھائیں</string>
     <string name="ui_saved_videos">محفوظ ویڈیوز</string>
     <string name="ui_extras">ایکسٹراز</string>
     <string name="ui_all">سبھی</string>
@@ -2106,4 +2081,18 @@
     <string name="sound_bt_choose_48">فون کی Bluetooth یا ڈویلپر سیٹنگز میں ان ایئربڈز کے لیے 48 kHz چنیں۔ زیادہ تر گانے 44.1 یا 48 kHz کے ہوتے ہیں، اس لیے کچھ کم نہیں ہوتا۔</string>
     <string name="apple_music_ended">Apple Music ختم ہو گیا</string>
     <string name="apple_music_ended_text">آپ کی Apple Music سبسکرپشن %1$s کو ختم ہو گئی۔ Apple کے ساتھ اسے رینیو کرتے ہی گانے پھر چلیں گے۔ آپ کی Appix رکنیت جاری ہے۔</string>
+    <string name="my_plan">میرا پلان</string>
+    <string name="messages">پیغامات</string>
+    <string name="up_to_date">آپ کی ایپ اپ ٹو ڈیٹ ہے</string>
+    <string name="update_not_checked">اپ ڈیٹ چیک نہیں ہو سکی۔ آن لائن ہونے پر دوبارہ کوشش کریں۔</string>
+    <string name="update_checking">اپ ڈیٹ چیک ہو رہی ہے…</string>
+    <string name="appearance_player">پلیئر</string>
+    <string name="system_log_share_dev">ڈیولپر کو بھیجیں</string>
+    <string name="system_log_sent">بھیج دیا گیا۔ شکریہ۔</string>
+    <string name="system_log_not_sent">بھیجا نہیں جا سکا۔ اپنا کنکشن چیک کریں۔</string>
+    <string name="use_account">یہ اکاؤنٹ استعمال کریں</string>
+    <string name="app_sign_in">Appix</string>
+    <string name="cover_choose_photo">تصویر منتخب کریں</string>
+    <string name="cover_take_photo">تصویر لیں</string>
+    <string name="cover_page">پلے لسٹ کور %2$d میں سے %1$d</string>
 </resources>

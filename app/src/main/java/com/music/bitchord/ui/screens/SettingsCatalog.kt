@@ -28,7 +28,6 @@ enum class SettingsCategory(
 ) {
     AUDIO("audio", R.string.settings_category_audio),
     PLAYBACK("playback", R.string.settings_category_playback),
-    PROVIDER("provider", R.string.settings_category_provider),
     DOWNLOADS("downloads", R.string.settings_category_downloads),
     NOW_PLAYING("now_playing", R.string.settings_category_now_playing),
     HOME_LIBRARY("home_library", R.string.settings_category_home_library),
@@ -63,13 +62,11 @@ enum class SettingsPage(
     val categories: List<SettingsCategory>,
 ) {
     GENERAL(R.string.settings_category_general, listOf(SettingsCategory.AUDIO, SettingsCategory.DOWNLOADS)),
-    PROVIDER(R.string.settings_category_provider, listOf(SettingsCategory.PROVIDER)),
     APPEARANCE(
         R.string.settings_category_appearance,
         listOf(SettingsCategory.APPEARANCE, SettingsCategory.PERFORMANCE, SettingsCategory.LANGUAGE),
     ),
-    PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK)),
-    NOW_PLAYING(R.string.settings_category_now_playing, listOf(SettingsCategory.NOW_PLAYING)),
+    PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK, SettingsCategory.NOW_PLAYING)),
     HOME_LIBRARY(
         R.string.settings_category_home_library,
         listOf(SettingsCategory.HOME_LIBRARY),
@@ -115,11 +112,6 @@ object SettingsCatalog {
             "audio.seamless_quality_upgrades",
             "audio.auto_upgrade_local_storage",
             "audio.equalizer",
-        ),
-        SettingsCategory.PROVIDER to listOf(
-            "provider.recommendation",
-            "provider.apple_player_theme",
-            "provider.apple_page_palette",
         ),
         SettingsCategory.PLAYBACK to listOf(
             "playback.prefer_music_only",
@@ -176,6 +168,9 @@ object SettingsCatalog {
             "appearance.bottom_bar_tone",
             "appearance.liquid_glass_haptics",
             "appearance.hide_status_bar",
+            "appearance.player_theme",
+            "appearance.square_cover_colours",
+            "appearance.page_colours",
             "appearance.app_icon",
         ),
         SettingsCategory.PERFORMANCE to listOf(
@@ -201,7 +196,7 @@ object SettingsCatalog {
         ),
         SettingsCategory.ADVANCED to listOf(
             "advanced.nerd_stats",
-            "advanced.replay_onboarding",
+            "advanced.system_log",
         ),
     )
 

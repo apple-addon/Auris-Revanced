@@ -23,22 +23,18 @@ object SystemLog {
 
     /**
      * The whole report, as text.
-     *
-     * [includeSystemLog] adds the device's own log for this app, which is
-     * where the platform says what it thought of what the app asked it to do.
+     * With the device's own log for this app, which is where the platform says what it thought of what the app asked it to do.
      */
-    suspend fun build(context: Context, includeSystemLog: Boolean = true): String =
+    suspend fun build(context: Context): String =
         withContext(Dispatchers.IO) {
             val parts = mutableListOf<String>()
             parts += header(context)
             parts += "── app log ──────────────────────────────────────────────"
             parts += TrackLog.recentLines(APP_LOG_LINES)
             runCatching { parts += com.music.bitchord.perf.PerfMonitor.report(context) }
-            if (includeSystemLog) {
-                parts += "── system log ──────────────────────────────────────────"
-                parts += systemLog()
-            }
-            parts.joinToString("\n")
+            parts += "── system log ──────────────────────────────────────────"
+            parts += systemLog()
+            LogPrivacy.hide(parts.joinToString("\n"))
         }
 
     /** The build, the device and the app's own version line. */

@@ -26,6 +26,9 @@ class OverlayPresence internal constructor() {
     var leaving by mutableStateOf(false)
         internal set
     internal var animated = 0
+
+    /** The window it is raised from: a card there leaves alone what else stands in that window. */
+    internal var from: Any? = null
     internal var onGone: () -> Unit = {}
     internal var onCaught: () -> Unit = {}
 
@@ -46,6 +49,7 @@ private const val LEAVE_LIMIT_MS = 1_200L
 @Composable
 fun <T : Any> KeepWhileLeaving(value: T?, restore: (T) -> Unit = {}, content: @Composable (T) -> Unit) {
     val presence = remember { OverlayPresence() }
+    presence.from = currentWindow()
     var kept by remember { mutableStateOf(value) }
     if (value != null) kept = value
     presence.leaving = value == null && kept != null
@@ -72,10 +76,21 @@ internal fun OverlayPresence?.Animated() {
 
 /**
  * Where this stands in a window of its own, lets touches through that window while [through]: a card on
- * its way out took the next tap, meant for the page under it. The app's own window is left alone.
+ * its way out took the next tap, meant for the page under it. The app's own window is left alone, and so is
+ * one that stays when the card has gone: the equalizer was dead after its presets closed (2026-12-26).
  */
 @Composable
-expect fun WindowLetsTouchesThrough(through: Boolean)
+internal fun OverlayPresence?.WindowLetsTouchesThrough(through: Boolean) {
+    LetWindowThrough(through && this != null && from !== currentWindow())
+}
+
+/** Whatever tells one window from another. */
+@Composable
+internal expect fun currentWindow(): Any?
+
+/** Takes the window this stands in out of the way of the fingers while [through], and puts it back after. */
+@Composable
+expect fun LetWindowThrough(through: Boolean)
 
 /** [letsTouchesThrough] from the moment whatever this belongs to is on its way out. */
 @Composable
@@ -93,7 +108,7 @@ fun rememberPopMotion(): PagePlace {
     val tier = LocalPageTier.current
     presence.Animated()
     val leaving = presence?.leaving == true
-    WindowLetsTouchesThrough(leaving)
+    presence.WindowLetsTouchesThrough(leaving)
     LaunchedEffect(leaving) {
         if (leaving) place.go(open = false, mode, tier) { presence?.gone() } else place.go(open = true, mode, tier)
     }

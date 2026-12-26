@@ -469,7 +469,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val rows = if (handle == null) {
                 emptyList()
             } else {
-                com.music.bitchord.data.apple.AppleSources.library(handle, "playlists")
+                com.music.bitchord.data.apple.AppleSources.libraryAll(handle, "playlists")
                     .getOrDefault(emptyList())
                     .map { item ->
                         UserPlaylist(
@@ -477,6 +477,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             title = item.title,
                             subtitle = item.artist.ifBlank { item.album },
                             thumbnailUrl = item.artworkURL,
+                            mosaicArtworkUrls = item.mosaicArtworkURLs,
                         )
                     }
             }

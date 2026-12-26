@@ -207,7 +207,6 @@
     <string name="buttons">बटन</string>
     <string name="clear_name">नाम साफ़ करें</string>
     <string name="connect_account_first">पहले कोई खाता कनेक्ट करें</string>
-    <string name="connected_presence_off">कनेक्टेड, प्रेज़ेंस बंद</string>
     <string name="copy_log">लॉग कॉपी करें</string>
     <string name="couldnt_find">%1$s नहीं मिला</string>
     <string name="couldnt_open_link">वह लिंक नहीं खोला जा सका</string>
@@ -347,8 +346,6 @@
     <string name="search_this_list">इस लिस्ट में खोजें</string>
     <string name="second_button">दूसरा बटन</string>
     <string name="share">शेयर करें</string>
-    <string name="sharing_as">@%1$s के रूप में शेयर हो रहा है</string>
-    <string name="sharing_listens">आपकी सुनी चीज़ें शेयर हो रही हैं</string>
     <string name="show_what_playing">मैं क्या चला रहा हूं, यह दिखाएं</string>
     <string name="sleep_timer">स्लीप टाइमर</string>
     <string name="sources_no_lossless">कोई भी चालू स्रोत लॉसलेस ऑडियो नहीं दे सकता। बिना ट्रांसकोडिंग लॉसलेस फ़ाइलें चलाने के लिए कोई ऐडऑन जोड़ें।</string>
@@ -377,7 +374,6 @@
     <string name="status_online">ऑनलाइन</string>
     <string name="status_online_detail">हरा डॉट</string>
     <string name="subscribers">%1$s सब्सक्राइबर</string>
-    <string name="tap_to_connect">कनेक्ट करने के लिए टैप करें</string>
     <string name="tap_to_sign_in_discord">Discord से साइन इन करने के लिए टैप करें</string>
     <string name="token">टोकन</string>
     <string name="turn_off_timer">टाइमर बंद करें</string>
@@ -509,7 +505,6 @@
     <string name="swipe_adds_to_queue">बंद होने पर, स्वाइप करने से गाना कतार के आखिर में जुड़ जाता है</string>
     <string name="import_backup_warning">इससे इस डिवाइस की सेटिंग्स और सुनने का इतिहास फ़ाइल की सामग्री से बदल जाता है। अगर मौजूदा डेटा रखना चाहते हैं तो पहले उसे एक्सपोर्ट करें।</string>
     <string name="youtube_music_account">YouTube Music खाता</string>
-    <string name="tap_to_sign_in_google">Google से साइन इन करने के लिए टैप करें</string>
     <string name="export_succeeded">सेटिंग्स और %1$s एक्सपोर्ट किए गए</string>
     <string name="export_failed">एक्सपोर्ट विफल: %1$s</string>
     <string name="import_succeeded">v%2$s से %1$s इंपोर्ट किया गया</string>
@@ -616,7 +611,6 @@
         <item quantity="other">%1$d ट्रैक</item>
     </plurals>
 
-    <string name="account_profiles_help">Google खाते में व्यक्तिगत और ब्रांड प्रोफ़ाइल हो सकती हैं। प्रत्येक की अपनी लाइब्रेरी और इतिहास होता है।</string>
 
     <string name="accounts">खाते</string>
 
@@ -1020,7 +1014,6 @@
     <string name="bottom_bar_look_subtitle">नीचे के बार और मिनी प्लेयर का ग्लास, और खुले टैब का निशान</string>
     <string name="bottom_bar_crystal">क्रिस्टल</string>
     <string name="bottom_bar_drop">पानी की बूँद</string>
-    <string name="bottom_bar_liquid">बहती बूँद</string>
     <string name="bottom_bar_classic">क्लासिक</string>
     <string name="bottom_bar_tone">बार का रंग</string>
     <string name="bottom_bar_tone_subtitle">स्वचालित में रंग ऐप और खुले पेज के साथ बदलता है। ऊपर के हर बॉटम बार के साथ काम करता है।</string>
@@ -1042,7 +1035,6 @@
     <string name="settings_category_language">भाषा</string>
     <string name="settings_category_advanced">उन्नत</string>
     <string name="quick_picks">त्वरित चुनाव</string>
-    <string name="home_provider_youtube">YouTube Music</string>
     <string name="upgrade_quality_started">बेहतर कॉपी खोज रहे हैं…</string>
     <string name="upgrade_quality_offline">ऑफ़लाइन मोड चालू है — अपग्रेड के लिए नेटवर्क चाहिए</string>
     <string name="upgrade_quality_cooldown">अभी कोशिश की — थोड़ा रुकें</string>
@@ -1150,17 +1142,7 @@
     <string name="spotify_followers">Spotify · %1$s फ़ॉलोअर</string>
     <string name="hide_status_bar_in_player">प्लेयर में स्टेटस बार छिपाएँ</string>
     <string name="hide_status_bar_in_player_subtitle">मुख्य प्लेयर खुला होने पर घड़ी, बैटरी और सूचना के आइकन छिपाता है</string>
-    <string name="settings_category_provider">सेवाएँ</string>
-    <string name="provider_axis_ui">दिखावट</string>
-    <string name="provider_axis_ui_subtitle">स्क्रीन किस सेवा जैसी दिखें, और होम, New और रेडियो पेज किस सेवा के हों।</string>
-    <string name="provider_axis_recommendation">सुझाव</string>
-    <string name="provider_axis_recommendation_subtitle">आपकी कतार के बाद ऑटोप्ले के गाने कौन सी सेवा चुने। और कुछ नहीं बदलता।</string>
-    <string name="provider_axis_source">स्रोत</string>
-    <string name="provider_axis_source_subtitle">गाने, जानकारी, बोल और कवर कहाँ से आते हैं, और किसी गाने को किस कैटलॉग ID से पहचाना जाता है।</string>
     <string name="provider_apple">Apple Music</string>
-    <string name="provider_youtube_subtitle">YouTube Music का अपना कैटलॉग, और होम, Flow व ऑटोप्ले के लिए उसकी फ़ीड।</string>
-    <string name="provider_spotify_subtitle">Spotify का अपना कैटलॉग और उसकी अपनी खोज। Spotify में साइन इन करना ज़रूरी है।</string>
-    <string name="provider_apple_subtitle">Apple Music का अपना कैटलॉग, सुझाव और लाइब्रेरी, आपके Apple Music ऐडऑन से।</string>
     <string name="apple_home_empty">Apple Music ने दिखाने के लिए कुछ नहीं भेजा</string>
     <string name="apple_radio_empty">Apple Music ने कोई स्टेशन नहीं भेजा</string>
     <string name="apple_radio_unplayable">यह स्टेशन अभी नहीं चल सकता</string>
@@ -1170,9 +1152,6 @@
     <string name="system_log_subtitle">ऐप ने क्या किया, उसमें कितना लगा और सिस्टम ने क्या कहा, इसकी पूरी रिपोर्ट। कुछ गड़बड़ हो तो इसे भेजें</string>
     <string name="system_log_copy">कॉपी करें</string>
     <string name="system_log_share">शेयर करें</string>
-    <string name="system_log_with_system">सिस्टम लॉग के बिना</string>
-    <string name="system_log_without_system">सिस्टम लॉग के साथ</string>
-    <string name="system_log_working">रिपोर्ट तैयार हो रही है…</string>
     <string name="apple_only_catalogue_nothing">इनमें से कोई भी Apple Music में नहीं है</string>
     <string name="provider_apple_player_theme">Apple Music प्लेयर थीम</string>
     <string name="provider_apple_player_theme_subtitle">Apple का कवर के रंगों वाला प्लेयर इस्तेमाल करें। बंद करने पर Appix के अपने रंग दिखते हैं।</string>
@@ -1221,16 +1200,13 @@
     <string name="notes_more">और</string>
     <string name="provider_apple_addon_needed">इस विकल्प का उपयोग करने के लिए Apple ऐडऑन जोड़ा और चालू होना चाहिए। अगर आपके पास पहले से सक्रिय Apple Music सदस्यता है, तो Apple ऐडऑन पाने के लिए यहाँ क्लिक करें।</string>
     <string name="provider_apple_addon_needed_link">यहाँ क्लिक करें</string>
-    <string name="provider_more_header">और</string>
     <string name="no_source_enabled">कोई संगीत स्रोत चालू नहीं है। सेटिंग &gt; सामान्य &gt; स्रोत पर जाएं।</string>
     <string name="refresh">रीफ़्रेश करें</string>
     <string name="login_to_continue">जारी रखने के लिए साइन इन करें</string>
-    <string name="login_method">लॉगिन विधि</string>
     <string name="welcome_to_appix">Appix में आपका स्वागत है</string>
     <string name="sign_in_with_google">Google से साइन इन करें</string>
     <string name="sign_in_with_discord">Discord से साइन इन करें</string>
     <string name="apple_addon_dashboard">Apple ऐडऑन डैशबोर्ड</string>
-    <string name="apple_addon_dashboard_summary">सदस्यता, Apple Music लिंक और बिलिंग</string>
     <string name="offline_page_message">इंटरनेट कनेक्शन नहीं है - ऑफ़लाइन मोड चालू है</string>
     <string name="offline_page_turn_off">ऑफ़लाइन मोड बंद करें</string>
     <string name="offline_connect_first">ऑफ़लाइन मोड बंद करने के लिए इंटरनेट से कनेक्ट करें</string>
@@ -2071,7 +2047,6 @@
     <string name="ui_rotate">घुमाएँ</string>
     <string name="ui_forward_x_seconds">%1$d सेकंड आगे</string>
     <string name="ui_back_x_seconds">%1$d सेकंड पीछे</string>
-    <string name="ui_show_the_introduction_again">शुरुआती परिचय फिर दिखाएँ</string>
     <string name="ui_saved_videos">सेव किए गए वीडियो</string>
     <string name="ui_extras">एक्स्ट्रा</string>
     <string name="ui_all">सभी</string>
@@ -2341,4 +2316,18 @@
     <string name="sound_bt_choose_48">फ़ोन की Bluetooth या डेवलपर सेटिंग में इन ईयरबड के लिए 48 kHz चुनें। ज़्यादातर गाने 44.1 या 48 kHz के होते हैं, इसलिए कुछ कम नहीं होता।</string>
     <string name="apple_music_ended">Apple Music खत्म हो गया</string>
     <string name="apple_music_ended_text">आपका Apple Music सब्सक्रिप्शन %1$s को खत्म हो गया। Apple के साथ इसे रिन्यू करते ही गाने फिर चलेंगे। आपकी Appix सदस्यता चालू है।</string>
+    <string name="my_plan">मेरा प्लान</string>
+    <string name="messages">संदेश</string>
+    <string name="up_to_date">आपका ऐप अप टू डेट है</string>
+    <string name="update_not_checked">अपडेट की जाँच नहीं हो सकी। ऑनलाइन होने पर फिर कोशिश करें।</string>
+    <string name="update_checking">अपडेट की जाँच हो रही है…</string>
+    <string name="appearance_player">प्लेयर</string>
+    <string name="system_log_share_dev">डेवलपर को भेजें</string>
+    <string name="system_log_sent">भेज दिया गया। धन्यवाद।</string>
+    <string name="system_log_not_sent">भेजा नहीं जा सका। अपना कनेक्शन जाँचें।</string>
+    <string name="use_account">यह खाता इस्तेमाल करें</string>
+    <string name="app_sign_in">Appix</string>
+    <string name="cover_choose_photo">फ़ोटो चुनें</string>
+    <string name="cover_take_photo">फ़ोटो लें</string>
+    <string name="cover_page">प्लेलिस्ट कवर %2$d में से %1$d</string>
 </resources>
