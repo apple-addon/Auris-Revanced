@@ -208,6 +208,18 @@ class TurnGateTest {
     }
 
     @Test
+    fun `a press goes to the link the song is heard through`() {
+        fun source(link: String, on: Boolean = true) =
+            com.music.bitchord.data.sources.SourceConfig(kind = com.music.bitchord.data.sources.SourceKind.ADDON, label = "x", baseUrl = link, enabled = on)
+        val now = "https://music.alac.in/a/now"; val own = "https://music.alac.in/a/own"
+        assertEquals(own, playsThrough(source(own), now))
+        assertEquals("switched off", now, playsThrough(source(own, on = false), now))
+        assertEquals("removed", now, playsThrough(null, now))
+        assertNull("somebody else's addon", playsThrough(source("https://example.org/addon"), now))
+        assertNull("nothing of ours in use", playsThrough(null, null))
+    }
+
+    @Test
     fun `the sentences`() {
         assertEquals("Galaxy S24 is playing now", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Over("Galaxy S24")))
         assertEquals("Another device is playing now", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Over("")))

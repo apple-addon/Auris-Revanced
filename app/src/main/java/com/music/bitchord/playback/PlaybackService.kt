@@ -1,6 +1,7 @@
 package com.music.bitchord.playback
 
 import com.music.bitchord.data.account.Refusal
+import com.music.bitchord.data.account.playsThrough
 import com.music.bitchord.ui.appText
 import android.app.PendingIntent
 import android.content.Context
@@ -8543,10 +8544,7 @@ class PlaybackService : MediaLibraryService() {
             ?: StreamChoice.of(id)?.sourceConfigId
             ?: uri?.takeIf { it.authority == "source" }?.getQueryParameter("s")
             ?: return null
-        // A song from a source that was removed since plays through the one that is there now; its press
-        // was told to nobody (2026-12-26).
-        val link = SourceRegistry.config(source)?.baseUrl ?: com.music.bitchord.data.apple.AppleManifestLocator.ownBase()
-        return link?.takeIf(com.music.bitchord.data.apple.AppleManifestLocator::isOwnHost)
+        return playsThrough(SourceRegistry.config(source), com.music.bitchord.data.apple.AppleManifestLocator.ownBase())
     }
 
     /** Quiet wherever the music plays, on the phone or on a receiver. */

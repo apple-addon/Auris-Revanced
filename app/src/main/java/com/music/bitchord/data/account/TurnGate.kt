@@ -1,6 +1,7 @@
 package com.music.bitchord.data.account
 
 import com.music.bitchord.data.OwnLinks
+import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.playback.ReadAheadMark
 import java.io.IOException
 import okhttp3.HttpUrl
@@ -54,3 +55,12 @@ internal class TurnGate(private val turn: TurnKeeper) : Interceptor {
         }
     }
 }
+
+/**
+ * The link of our addon that a song of [source] is heard through: its own, or [now], the one in use,
+ * when its source was removed or switched off since. Its press was told to nobody then, or to a link
+ * that did not play (both seen on a phone, 2026-12-26). Null for a source that is not ours.
+ */
+internal fun playsThrough(source: com.music.bitchord.data.sources.SourceConfig?, now: String?): String? =
+    if (source == null || (!source.enabled && AppleManifestLocator.isOwnHost(source.baseUrl))) now
+    else source.baseUrl.takeIf(AppleManifestLocator::isOwnHost)
