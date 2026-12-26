@@ -1,5 +1,6 @@
 package com.music.bitchord.playback.cast
 
+import com.music.bitchord.playback.SleepTimer
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -162,8 +163,12 @@ class CastPlayback(
 
     fun play() {
         if (!active) return
+        // Its queue has run out, so the receiver has nothing to resume: the song is handed over again.
+        if (finished) {
+            load(localPlayer()?.currentMediaItem, 0L, play = true)
+            return
+        }
         wantsPlay = true
-        finished = false
         client?.play()
         sink?.onRemotePlaybackChanged()
     }
@@ -358,6 +363,11 @@ class CastPlayback(
             val player = localPlayer()
             if (mediaId != null && player != null && player.currentMediaItem?.mediaId != mediaId) {
                 indexOfMediaId(player, mediaId)?.let { player.seekTo(it, 0L) }
+                // The receiver went on by itself: the song the sleep timer waited for has ended.
+                if (SleepTimer.afterTrack.value) {
+                    pause()
+                    SleepTimer.due()
+                }
             }
             scheduleReconcile()
         }
@@ -367,6 +377,11 @@ class CastPlayback(
     /** The receiver played its last queued track to the end. */
     private fun onReceiverFinished() {
         val player = localPlayer() ?: return
+        if (SleepTimer.afterTrack.value) {
+            SleepTimer.due()
+            finished = true
+            return
+        }
         when {
             // The receiver holds only a few tracks ahead, so running out of
             // them is not the end of the phone's queue.

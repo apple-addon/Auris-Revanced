@@ -48,6 +48,15 @@ object SleepTimer {
         afterTrack.value = true
     }
 
+    /** Told when the timer has run out, however it ran out; the party has to know. */
+    var onDue: (() -> Unit)? = null
+
+    /** The time is up, and the caller is stopping the music. */
+    fun due() {
+        onDue?.invoke()
+        cancel()
+    }
+
     fun cancel() {
         minutes.value = null
         deadline.value = null

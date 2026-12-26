@@ -643,7 +643,7 @@ class CrossfadeController(
     private fun finishSleepFade() {
         outgoing?.pause()
         outgoing?.volume = 1f
-        SleepTimer.cancel()
+        SleepTimer.due()
         outgoing = null
         phase = Phase.IDLE
     }

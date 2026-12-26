@@ -1814,6 +1814,7 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
+        SleepTimer.onDue = { partySync?.onSleep() }
         startPartyAutoplay()
 
         // Only the analytics listener reports the format the audio renderer was
@@ -4595,7 +4596,7 @@ class PlaybackService : MediaLibraryService() {
         // too, or the timer would never fire with repeat-one on.
         if (ended && SleepTimer.afterTrack.value) {
             exoPlayer.pause()
-            SleepTimer.cancel()
+            SleepTimer.due()
         }
         if (exoPlayer.isPlaying) registerCurrentPlay()
         savePlaybackState(exoPlayer)
@@ -8414,12 +8415,33 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             SleepTimer.deadline.collectLatest { deadline ->
                 if (deadline == null) return@collectLatest
-                val remaining = deadline - SystemClock.elapsedRealtime()
-                if (remaining > 0) delay(remaining)
-                player?.pause()
-                SleepTimer.cancel()
+                delay(deadline - SystemClock.elapsedRealtime() - TransportFades.SLEEP_FADE_MS)
+                val fading = player?.takeIf { !castPlayback.active }
+                fading?.let {
+                    val left = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L).toInt()
+                    transportFades.toSleep(it, left) { player === it && crossfade?.isTransitioning() != true }
+                }
+                try {
+                    delay(deadline - SystemClock.elapsedRealtime())
+                } catch (moved: CancellationException) {
+                    fading?.let(transportFades::stayAwake)
+                    throw moved
+                }
+                fallAsleep()
             }
         }
+    }
+
+    /** The sleep timer's time is up: quiet wherever the music plays, on the phone or on a receiver. */
+    private fun fallAsleep() {
+        if (castPlayback.active) {
+            castPlayback.pause()
+        } else {
+            player?.let { playing ->
+                if (!transportFades.fadeOutThen(playing) { playing.pause() }) playing.pause()
+            }
+        }
+        SleepTimer.due()
     }
 
     /**
@@ -10250,6 +10272,7 @@ class PlaybackService : MediaLibraryService() {
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
         partySync = null
+        SleepTimer.onDue = null
         player?.let(::savePlaybackState)
         // And to leave the widgets showing a play button. Nothing else reports a
         // swipe-away, so a widget left on the home screen would sit there with a

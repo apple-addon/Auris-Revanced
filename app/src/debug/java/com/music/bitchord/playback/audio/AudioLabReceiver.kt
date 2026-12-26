@@ -74,6 +74,16 @@ class AudioLabReceiver : BroadcastReceiver() {
                     }
                     "take" -> reply("take", take(app, intent))
                     "tracer" -> { main.post { nameCompositions() }; reply("tracer", JSONObject().put("ok", true)) }
+                    // The sleep timer in seconds; the app's own choices start at 15 minutes.
+                    "sleep" -> {
+                        val seconds = intent.getStringExtra("seconds")?.toLongOrNull() ?: 0L
+                        main.post {
+                            if (seconds > 0) com.music.bitchord.playback.SleepTimer.deadline.value =
+                                android.os.SystemClock.elapsedRealtime() + seconds * 1000
+                            else com.music.bitchord.playback.SleepTimer.cancel()
+                        }
+                        reply("sleep", JSONObject().put("seconds", seconds))
+                    }
                     "knob" -> {
                         val db = intent.getStringExtra("db")?.toDoubleOrNull() ?: 0.0
                         val ok = ExclusiveUsbOutput.debugInstance?.debugSetKnobDb(db) ?: false

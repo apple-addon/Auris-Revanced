@@ -369,6 +369,18 @@ class PartySync(
     }
 
     /**
+     * The sleep timer ran out. The party plays on for the others; this device leaves it alone, and
+     * is left alone by it, until its listener presses play. Without this the next tick of
+     * [reconcile] pressed play again, and the timer never stopped anything in a party.
+     */
+    fun onSleep() {
+        if (!ListenTogether.state.value.inParty) return
+        focusLost = true
+        deferredPlayPending = false
+        startJob?.cancel()
+    }
+
+    /**
      * A listener in a locked party has paused their own device.
      *
      * The party plays on without them — that is the whole point of the pause

@@ -148,6 +148,37 @@ internal class TransportFades(
         return true
     }
 
+    /** The [generation] of the fade [toSleep] is running, or -1. */
+    private var sleepFade = -1
+
+    /**
+     * The sleep timer's last seconds: down to silence over [ms], so that the end of the music does
+     * not wake anybody. Whatever the listener does meanwhile ends it, as does a crossfade ([alone]).
+     */
+    fun toSleep(player: Player, ms: Int, alone: () -> Boolean) {
+        if (off() || !player.isPlaying || pendingStop != null || pendingSeek != null || fadingOutForChange || !alone()) return
+        cancel()
+        val token = generation
+        sleepFade = token
+        val start = SystemClock.uptimeMillis()
+        val tick = object : Runnable {
+            override fun run() {
+                if (token != generation || !alone()) return
+                val t = ((SystemClock.uptimeMillis() - start).toFloat() / ms.coerceAtLeast(1)).coerceIn(0f, 1f)
+                player.volume = level() * AppleCrossfade.fadeOutLevel(t)
+                if (t < 1f) main.postDelayed(this, SLEEP_TICK_MS)
+            }
+        }
+        tick.run()
+    }
+
+    /** The timer was moved or turned off while [toSleep] ran: the music comes back. */
+    fun stayAwake(player: Player) {
+        if (sleepFade != generation) return
+        sleepFade = -1
+        ramp(player, player.volume, level(), PLAY_PAUSE_FADE_MS)
+    }
+
     /** Called just before play(): starts silent so the play fades in. */
     fun beforePlay(player: Player) {
         pendingStop = null
@@ -213,6 +244,10 @@ internal class TransportFades(
 
         /** A play, pause or stop's fade. */
         const val PLAY_PAUSE_FADE_MS = 150
+
+        /** The sleep timer's way out, and how often its level moves. */
+        const val SLEEP_FADE_MS = 10_000
+        private const val SLEEP_TICK_MS = 16L
 
         /** Each half of a seek's fade. */
         const val SEEK_FADE_MS = 100
