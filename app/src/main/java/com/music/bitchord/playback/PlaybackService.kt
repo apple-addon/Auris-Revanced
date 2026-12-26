@@ -1815,7 +1815,10 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
-        SleepTimer.onDue = { partySync?.onSleep() }
+        SleepTimer.onDue = {
+            partySync?.onSleep()
+            com.music.bitchord.ui.components.VideoSession.fallAsleep()
+        }
         startPartyAutoplay()
 
         // Only the analytics listener reports the format the audio renderer was

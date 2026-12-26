@@ -89,6 +89,11 @@ object VideoSession {
     fun toPlayer() { if (_active.value != null) _stage.value = Stage.PLAYER }
     fun toMini() { if (_active.value != null) _stage.value = Stage.MINI }
 
+    /** The sleep timer ran out: the video stops where it is, whatever size it has. */
+    fun fallAsleep() {
+        _active.value?.player?.pause()
+    }
+
     /** The video ends: its player is released and its opener dismissed. */
     fun close() {
         val dismiss = onClosed

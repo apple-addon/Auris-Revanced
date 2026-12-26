@@ -323,13 +323,12 @@ fun AppleHlsVideoPlayer(
     val activity = remember(context) { context.findActivity() }
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    KeepScreenOn(running = playbackError == null && (playing || buffering && player.playWhenReady))
     DisposableEffect(window, view) {
-        view.keepScreenOn = true
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            view.keepScreenOn = false
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }

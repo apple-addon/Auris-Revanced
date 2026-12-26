@@ -152,6 +152,7 @@ internal fun videoBeside(width: Float, height: Float, aspect: Float, cutoutLeft:
 private fun VideoPlayerPage(session: VideoSession.Active) {
     val player = session.player
     val clock = rememberVideoClock(player, session.durationMs)
+    KeepScreenOn(running = clock.playing)
     var videoSize by remember(player) { mutableStateOf(player.videoSize) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
