@@ -138,7 +138,8 @@ class CrossfadeController(
      * wakes, about every 280 ms while the output buffer is full, so a fade
      * timed straight off it would move in steps. Each new report is taken as
      * having landed halfway through the tick it was seen in and moved on at the
-     * player's own speed until the next one.
+     * player's own speed until the next one. Only while the player has no
+     * [exactPlayheadMs], in its first moments.
      */
     private class PositionClock {
         private var player: ExoPlayer? = null
@@ -151,6 +152,7 @@ class CrossfadeController(
 
         /** [p]'s position now, in ms. */
         fun read(p: ExoPlayer): Double {
+            p.exactPlayheadMs()?.let { return it }
             val now = System.nanoTime()
             val position = p.currentPosition
             if (p !== player || position != reported) {

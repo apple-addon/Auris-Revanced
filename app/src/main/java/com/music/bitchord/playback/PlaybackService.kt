@@ -2500,7 +2500,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.versionAlignmentInProgress.value = true
             }
             try {
-                val startPosition = activePlayer.currentPosition
+                val startPosition = activePlayer.playheadMs
                 val alignmentOffsetMs = if (smartAlignEnabled) {
                     // The files the players read, not just the analysis
                     // copies: an addon or local track may have no analysis
@@ -2534,7 +2534,7 @@ class PlaybackService : MediaLibraryService() {
                     (activePlayer.isPlaying || activePlayer.playbackState == Player.STATE_READY)
 
                 if (!canCrossfade || standbyPlayer == null) {
-                    val pos = (activePlayer.currentPosition + alignmentOffsetMs).coerceAtLeast(0L)
+                    val pos = (activePlayer.playheadMs + alignmentOffsetMs).coerceAtLeast(0L)
                     val wasPlaying = activePlayer.playWhenReady
                     activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
                     activePlayer.seekTo(currentIndex, pos)
@@ -2564,7 +2564,7 @@ class PlaybackService : MediaLibraryService() {
                     if (i == currentIndex) targetMediaItem else activePlayer.getMediaItemAt(i)
                 }
                 val wasPlaying = activePlayer.playWhenReady
-                val alignedStartPos = (activePlayer.currentPosition + alignmentOffsetMs).coerceAtLeast(0L)
+                val alignedStartPos = (activePlayer.playheadMs + alignmentOffsetMs).coerceAtLeast(0L)
 
             // Reset and configure standby player
             standbyPlayer.stop()
@@ -2610,7 +2610,7 @@ class PlaybackService : MediaLibraryService() {
                 standbyPlayer.clearMediaItems()
                 standbyPlayer.volume = duckGain
                 swappingMediaId = null
-                val pos = (activePlayer.currentPosition + alignmentOffsetMs).coerceAtLeast(0L)
+                val pos = (activePlayer.playheadMs + alignmentOffsetMs).coerceAtLeast(0L)
                 activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
                 activePlayer.seekTo(currentIndex, pos)
                 if (wasPlaying) activePlayer.play()
@@ -2626,7 +2626,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             // Sync playback position with exact live position right before starting playback on standby
-            val livePos = activePlayer.currentPosition
+            val livePos = activePlayer.playheadMs
             val targetLivePos = (livePos + alignmentOffsetMs).coerceAtLeast(0L)
             standbyPlayer.seekTo(currentIndex, targetLivePos)
 
@@ -3066,7 +3066,7 @@ class PlaybackService : MediaLibraryService() {
         val items = (0 until active.mediaItemCount).map { i ->
             if (i == index) upgradedItem else active.getMediaItemAt(i)
         }
-        val startPosition = active.currentPosition
+        val startPosition = active.playheadMs
 
         // The two copies are not necessarily the same cut at the same
         // timestamps — see [measureUpgradeAlignment]. Started here, while the
@@ -3331,8 +3331,8 @@ class PlaybackService : MediaLibraryService() {
                     // part of the comparison and the correction, not an error
                     // the loop keeps trying to erase.
                     val drift = UpgradeFadeAlignment.driftMs(
-                        active.currentPosition,
-                        standby.currentPosition,
+                        active.playheadMs,
+                        standby.playheadMs,
                         offsetMs,
                     )
                     if (abs(drift) > UPGRADE_FADE_MAX_DRIFT_MS) {
@@ -3576,8 +3576,8 @@ class PlaybackService : MediaLibraryService() {
         for (attempt in 0..UpgradeFadeAlignment.MAX_CORRECTIONS) {
             if (!currentCoroutineContext().isActive) return null
             if (!active.isPlaying) return null
-            val live = active.currentPosition
-            val drift = UpgradeFadeAlignment.driftMs(live, standby.currentPosition, offsetMs)
+            val live = active.playheadMs
+            val drift = UpgradeFadeAlignment.driftMs(live, standby.playheadMs, offsetMs)
             if (abs(drift) <= UpgradeFadeAlignment.FINE_DRIFT_MS) {
                 TrackLog.d(
                     "BitChord",
@@ -3627,8 +3627,8 @@ class PlaybackService : MediaLibraryService() {
                 return null
             }
             val residual = UpgradeFadeAlignment.driftMs(
-                active.currentPosition,
-                standby.currentPosition,
+                active.playheadMs,
+                standby.playheadMs,
                 offsetMs,
             )
             // The target already carried the previous estimate; only the
@@ -4189,6 +4189,7 @@ class PlaybackService : MediaLibraryService() {
         // The player holds its thread itself now, and ends it on release.
         .also { started?.releaseLooper() }
         .also { outputTweaks.onPlayerBuilt(it) }
+        .also { it.goBy(lane.playhead) }
 
     /**
      * Moves the session onto the player the crossfade has just started the
@@ -8712,6 +8713,14 @@ class PlaybackService : MediaLibraryService() {
                         super.onQueueInputBuffer(buffer)
                     }
 
+                    override fun getPositionUs(): Long =
+                        super.getPositionUs().also { lane.playhead.report(it, state == STATE_STARTED) }
+
+                    override fun onStopped() {
+                        lane.playhead.stop()
+                        super.onStopped()
+                    }
+
                     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
                         lane.bitrate.onPlayhead(positionUs)
                         super.render(positionUs, elapsedRealtimeUs)
@@ -8779,6 +8788,14 @@ class PlaybackService : MediaLibraryService() {
                         super.onQueueInputBuffer(buffer)
                     }
 
+                    override fun getPositionUs(): Long =
+                        super.getPositionUs().also { lane.playhead.report(it, state == STATE_STARTED) }
+
+                    override fun onStopped() {
+                        lane.playhead.stop()
+                        super.onStopped()
+                    }
+
                     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
                         lane.bitrate.onPlayhead(positionUs)
                         super.render(positionUs, elapsedRealtimeUs)
@@ -8792,7 +8809,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
             }
-            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink).also { it.setBitrateMeter(lane.bitrate) })
+            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink).also { it.setBitrateMeter(lane.bitrate); it.setPlayhead(lane.playhead) })
         }
 
         /** The support level in [capabilities], without the adaptive/decoder flags around it. */
@@ -10580,9 +10597,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun getPlaybackState() = if (cast.active) cast.playbackState else super.getPlaybackState()
 
-        override fun getCurrentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: super.getCurrentPosition()
+        override fun getCurrentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: wrappedPlayer.playheadMs
 
-        override fun getContentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: super.getContentPosition()
+        override fun getContentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: wrappedPlayer.playheadMs
 
         override fun getBufferedPosition() = if (cast.active) cast.positionMs else super.getBufferedPosition()
 

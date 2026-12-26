@@ -11,6 +11,9 @@ class OutputLane {
     /** The bitrate this player's decoder is reading at, for the stats line. */
     val bitrate = LiveBitrateMeter()
 
+    /** When this player last said where it is; see [com.music.bitchord.playback.playheadMs]. */
+    val playhead = com.music.bitchord.playback.PlayheadStamp()
+
     /**
      * How far ahead of the speaker this player's DSP chain is running, in
      * media microseconds; written by [PrecisionAudioSink], 0 when it has

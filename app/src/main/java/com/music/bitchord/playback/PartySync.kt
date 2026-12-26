@@ -173,6 +173,12 @@ class PartySync(
     @Volatile
     private var focusLost = false
 
+    /** The player the last start was made on; its first start also has to open the output. */
+    private var startedBefore: Player? = null
+
+    /** What this phone has learned about how late its own sound comes. */
+    private val aim = PartyAim { kind, off, lead -> Log.i(TAG, "landed ${off}ms off after a $kind; aims ${lead}ms ahead from now on") }
+
     /**
      * The user has asked to come back after [focusLost], and this device is
      * behind by however long it was away.
@@ -421,10 +427,11 @@ class PartySync(
             // and pause again — which is what a listener saw as the music
             // starting and immediately stopping.
             if (!party.playback.isPlaying) return true
-            ListenTogether.partyPositionMs()
+            ListenTogether.partyAimMs(aim.leadMs(PartyAim.Kind.START))
                 ?.takeIf { party.clockSynced }
                 ?.let(exo::seekTo)
             exo.startLoaded()
+            aim.jumped(PartyAim.Kind.START, learns = false)
         } else {
             locallyPaused = true
             exo.pause()
@@ -610,7 +617,9 @@ class PartySync(
         // and the clock has been measured, both checked above.
         val want = ListenTogether.partyPositionMs()
         if (!exo.playWhenReady) {
-            val wait = ListenTogether.msUntilStart()
+            // Begun early by as much as this phone's sound comes late.
+            val lead = aim.leadMs(PartyAim.Kind.START)
+            val wait = ListenTogether.msUntilStart() - lead
             if (wait > 0) {
                 // The party's resume is scheduled, not immediate. Wake up for
                 // it rather than waiting for the next tick, which could be most
@@ -622,10 +631,13 @@ class PartySync(
                 }
                 return
             }
-            if (want != null) exo.seekTo(want)
+            ListenTogether.partyAimMs(lead)?.let(exo::seekTo)
             deferredPlayPending = false
             startJob?.cancel()
+            val warm = exo.playbackState == Player.STATE_READY && startedBefore === exo
+            startedBefore = exo
             exo.startLoaded()
+            aim.jumped(PartyAim.Kind.START, learns = warm)
             alignedSeq = target.seq
             return
         }
@@ -649,7 +661,7 @@ class PartySync(
             return
         }
 
-        val drift = exo.currentPosition - want
+        val drift = exo.playheadMs - want
         // A control this device has not yet put itself on. Everyone is meant to
         // land on it exactly, so it is matched without regard to the drift
         // limit — including on the device that issued it, which is otherwise
@@ -672,12 +684,18 @@ class PartySync(
 
             if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
                 Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
-                exo.seekTo(want)
+                exo.seekTo(ListenTogether.partyAimMs(aim.leadMs(PartyAim.Kind.JUMP)) ?: want)
+                aim.jumped(PartyAim.Kind.JUMP)
                 return
             }
         }
         if (abs(drift) <= DRIFT_LIMIT_MS) {
             driftStrikes = 0
+            if (aim.reading(drift)) {
+                Log.i(TAG, "landing ${drift}ms off, once more with ${aim.leadMs(PartyAim.Kind.JUMP)}ms ahead")
+                exo.seekTo(ListenTogether.partyAimMs(aim.leadMs(PartyAim.Kind.JUMP)) ?: want)
+                aim.jumped(PartyAim.Kind.JUMP, correction = true)
+            }
             return
         }
         // Seeking is not free, and on a slow device it is not cheap either: the
@@ -697,7 +715,8 @@ class PartySync(
         Log.i(TAG, "correcting ${drift}ms of drift against the party")
         driftStrikes = 0
         driftCooldownUntilMs = now + DRIFT_COOLDOWN_MS
-        exo.seekTo(want)
+        exo.seekTo(ListenTogether.partyAimMs(aim.leadMs(PartyAim.Kind.JUMP)) ?: want)
+        aim.jumped(PartyAim.Kind.JUMP)
     }
 
     /**

@@ -141,6 +141,30 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
     bitrateMeter = meter;
   }
 
+  /** Told where the sound is, each time the player asks (Auris). */
+  @Nullable private com.music.bitchord.playback.PlayheadStamp playhead;
+
+  public void setPlayhead(com.music.bitchord.playback.PlayheadStamp stamp) {
+    playhead = stamp;
+  }
+
+  @Override
+  public long getPositionUs() {
+    long positionUs = super.getPositionUs();
+    if (playhead != null) {
+      playhead.report(positionUs, getState() == STATE_STARTED, System.nanoTime());
+    }
+    return positionUs;
+  }
+
+  @Override
+  protected void onStopped() {
+    if (playhead != null) {
+      playhead.stop();
+    }
+    super.onStopped();
+  }
+
   @Override
   public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
     if (bitrateMeter != null) {

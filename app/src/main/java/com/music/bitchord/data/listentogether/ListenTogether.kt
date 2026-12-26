@@ -1220,6 +1220,21 @@ object ListenTogether {
     }
 
     /**
+     * Where a device has to jump right now to be with the party once its sound comes, [leadMs]
+     * from now. A control is scheduled a moment ahead for everybody, so this can lie before the
+     * place the party jumps to; [partyPositionMs] holds still there until the moment comes, and
+     * whoever jumped to that was early by the rest of it.
+     */
+    fun partyAimMs(leadMs: Long): Long? {
+        val playback = _state.value.playback
+        val track = playback.track ?: return null
+        if (!playback.isPlaying) return playback.positionMs
+        val serverNow = clock.serverNowMs() ?: return partyPositionMs()
+        val at = playback.positionMs + serverNow + leadMs - playback.anchorMs
+        return at.coerceIn(0L, maxOf(track.durationMs ?: Long.MAX_VALUE, 0L))
+    }
+
+    /**
      * How far in the future the party's next resume is scheduled, or 0 if it is
      * already under way. The player layer waits this out rather than starting
      * early and seeking.

@@ -74,6 +74,22 @@ class AudioLabReceiver : BroadcastReceiver() {
                     }
                     "take" -> reply("take", take(app, intent))
                     "tracer" -> { main.post { nameCompositions() }; reply("tracer", JSONObject().put("ok", true)) }
+                    // The place in the song as the screens see it, against the clock: how far it strays.
+                    "playhead" -> {
+                        val seconds = intent.getStringExtra("seconds")?.toIntOrNull() ?: 20
+                        val c = controller(app, main)
+                        val off = ArrayList<Long>()
+                        repeat(seconds * 10) {
+                            off += onMain(main) { c.currentPosition - android.os.SystemClock.elapsedRealtime() }
+                            Thread.sleep(100)
+                        }
+                        val top = off.max()
+                        reply(
+                            "playhead",
+                            JSONObject().put("behindMs", off.map { top - it }.sorted().let { "median ${it[it.size / 2]} most ${it.last()}" })
+                                .put("course", off.filterIndexed { i, _ -> i % 10 == 0 }.joinToString(" ") { (it - top).toString() }),
+                        )
+                    }
                     // The sleep timer in seconds; the app's own choices start at 15 minutes.
                     "sleep" -> {
                         val seconds = intent.getStringExtra("seconds")?.toLongOrNull() ?: 0L
