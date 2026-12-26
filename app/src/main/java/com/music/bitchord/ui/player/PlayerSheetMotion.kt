@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import kotlinx.coroutines.delay
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -60,6 +61,9 @@ private const val HANDOVER_FADE_MS = 180
 
 /** How far down a Back swipe takes the open player before it is let go, as a share of its travel. */
 private const val BACK_PREVIEW = 0.1f
+
+/** Longer than any tap: past this a prepared player that was not opened is put away. */
+private const val FORGET_TOUCH_MS = 900L
 
 /** How long a panel waits to be laid out before an open starts regardless. */
 private const val LAYOUT_WAIT_MS = 300L
@@ -152,6 +156,7 @@ class PlayerSheetMotion(
 
     /** Built under a finger that rests on the bar, and nothing has come of it yet. See [touch]. */
     private var prepared = false
+    private var forget: Job? = null
 
     /**
      * A finger rests on the bar. The player is put together now, folded into the bar exactly as at
@@ -166,6 +171,13 @@ class PlayerSheetMotion(
         dock.beginPanelTravel()
         held = travel()
         setShown(true)
+        // Whatever becomes of the finger (a call, another app, the bar itself going), an unopened
+        // player never stays: it would lie unseen over the page and take its touches.
+        forget?.cancel()
+        forget = scope.launch {
+            delay(FORGET_TOUCH_MS)
+            untouch()
+        }
     }
 
     /** The finger went elsewhere, or lifted without a tap. */
