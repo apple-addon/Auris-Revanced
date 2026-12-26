@@ -276,9 +276,7 @@ class ScreenLab {
                 com.music.bitchord.ui.screens.SavedThingsCard(com.music.bitchord.data.account.SavedThings.Status(on = false))
             }
         },
-        "ask_place" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
-        "ask_place_on" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }, on = "POCO X6 Pro 5G") {} },
-        "ask_place_wait" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }, wait = 279) {} },
+        "ask_second" to { com.music.bitchord.ui.components.SecondDeviceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_devices" to { com.music.bitchord.ui.components.TooManyDevicesAlert(remember { dev.chrisbanes.haze.HazeState() }, devices) },
         "ask_stopped" to { com.music.bitchord.ui.components.StoppedAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_foreign" to { com.music.bitchord.ui.components.ForeignThingsAlert(remember { dev.chrisbanes.haze.HazeState() }, 12) },

@@ -2113,16 +2113,10 @@
     <string name="backup_not_ours">That doesn\'t look like an Appix backup</string>
     <string name="backup_other_app">That backup is from another app</string>
     <string name="tap_again">Tap again</string>
-    <string name="ui_acc_playing_in_another_place">Playing in another place</string>
-    <string name="ui_acc_your_account_is_playing_on_device">Your account is playing on %1$s right now, on another network. It can play in one place at a time.</string>
-    <string name="ui_acc_your_account_is_playing_on_device_short">Your account is playing on %1$s, in another place.</string>
-    <string name="ui_acc_your_account_is_playing_on_another_network_r">Your account is playing on another network right now. It can play in one place at a time.</string>
-    <string name="ui_acc_your_account_is_playing_in_another_place">Your account is playing in another place.</string>
+    <string name="ui_acc_second_device_started_playing">Second device started playing</string>
+    <string name="ui_acc_switch">Switch</string>
     <string name="ui_acc_your_account_is_on_three_devices_already">Your account is on three devices already.</string>
     <string name="ui_acc_this_phone_was_removed_from_your_account_sig">This phone was removed from your account. Sign in to use it here again.</string>
-    <string name="ui_acc_play_here">Play here</string>
-    <string name="ui_acc_it_was_moved_a_moment_ago_wait">It was moved a moment ago. Wait a little, then it can play here.</string>
-    <string name="ui_acc_play_here_in_x">Play here in %1$s</string>
     <string name="ui_acc_that_did_not_work_check_your_connection_and">That did not work. Check your connection and try again.</string>
     <string name="ui_acc_already_on_x_devices">Already on %1$s devices</string>
     <string name="ui_acc_remove_one_of_them_to_use_your_account_on_th">Remove one of them to use your account on this phone.</string>
@@ -2136,7 +2130,7 @@
     <string name="ui_acc_last_used_yesterday">Last used yesterday</string>
     <string name="ui_acc_last_used_x">Last used %1$s</string>
     <string name="ui_acc_your_devices">Your devices</string>
-    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">%1$s of %2$s in use. Your account plays in one place at a time.</string>
+    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">%1$s of %2$s in use. Your account plays on one of them at a time.</string>
     <string name="ui_acc_another_player">Another player</string>
     <string name="ui_acc_your_things_on_every_phone">Your things on every phone</string>
     <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history.</string>

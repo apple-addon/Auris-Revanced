@@ -43,7 +43,7 @@ internal fun DevicesCard(state: Devices.State = Devices.state.collectAsStateWith
     DashboardCard {
         CardTitle(
             uiText("Your devices"),
-            uiText("%1\$s of %2\$s in use. Your account plays in one place at a time.", state.list.size, state.limit),
+            uiText("%1\$s of %2\$s in use. Your account plays on one of them at a time.", state.list.size, state.limit),
         )
         state.list.sortedByDescending { it.here }.forEach { device ->
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

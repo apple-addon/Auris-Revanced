@@ -299,7 +299,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                 },
             )
             launch { com.music.bitchord.data.account.Devices.follow() }
-            com.music.bitchord.data.account.OneHome.start(this@BitChordApplication)
+            com.music.bitchord.data.account.Turn.start(this@BitChordApplication)
             com.music.bitchord.data.account.SavedThings.start(this@BitChordApplication)
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)

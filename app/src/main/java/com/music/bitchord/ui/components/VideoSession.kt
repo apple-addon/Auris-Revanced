@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.data.account.TurnKeeper
+import com.music.bitchord.data.account.Turn
+import androidx.media3.common.Player
+import android.os.Looper
+import android.os.Handler
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,9 +66,38 @@ object VideoSession {
         _active.value?.let { if (it.key == key) return it.player }
         _active.value?.player?.release()
         val player = build()
+        player.addListener(turns)
+        Turn.stopWith(TurnKeeper.Source.VIDEO) { Handler(Looper.getMainLooper()).post(::fallAsleep) }
         _active.value = Active(key, player, title, artist, artworkUrl, durationMs)
+        reportTurn()
         _stage.value = Stage.FULL
         return player
+    }
+
+    /** The account plays on one device at a time, videos too: see [Turn]. */
+    private val turns = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) Turn.pressed(TurnKeeper.Source.VIDEO)
+            reportTurn()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) = reportTurn()
+    }
+
+    private fun reportTurn() {
+        val player = _active.value?.player
+        Turn.playing(
+            TurnKeeper.Source.VIDEO,
+            on = player != null && player.playWhenReady &&
+                (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING),
+        )
+    }
+
+    /** Switched back to this device: the video goes on where it stopped; false when it is closed by now. */
+    fun goOn(): Boolean {
+        val player = _active.value?.player ?: return false
+        player.play()
+        return true
     }
 
     /** What to call when the video is closed for good (the opener's dismiss). */
@@ -80,6 +114,7 @@ object VideoSession {
         _active.value?.player?.release()
         _active.value = null
         _stage.value = Stage.FULL
+        reportTurn()
     }
 
     /** Whether the session is already playing this manifest. */
@@ -102,6 +137,7 @@ object VideoSession {
         _active.value?.player?.release()
         _active.value = null
         _stage.value = Stage.FULL
+        reportTurn()
         dismiss?.invoke()
     }
 }

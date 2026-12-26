@@ -1,9 +1,5 @@
 package com.music.bitchord.ui.components
 
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.LaunchedEffect
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +24,8 @@ import com.music.bitchord.data.account.Devices
 import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.account.Refusals
 import com.music.bitchord.data.account.SavedThings
-import com.music.bitchord.ui.appText
+import com.music.bitchord.data.account.Turn
+import com.music.bitchord.data.account.TurnKeeper
 import com.music.bitchord.ui.uiText
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
@@ -37,62 +34,29 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSupport: () -> Unit) {
     val refusal by Refusals.open.collectAsStateWithLifecycle()
+    val elsewhere by Turn.question.collectAsStateWithLifecycle()
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
     when {
-        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, on = Refusals.playingOn, onPlay = onPlay)
+        elsewhere -> SecondDeviceAlert(hazeState) {
+            // The video goes on where it is on screen; everything else through the music's own play.
+            if (Turn.last != TurnKeeper.Source.VIDEO || !VideoSession.goOn()) onPlay()
+        }
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
     }
 }
 
+/** Music was started on another device of the account, and stopped here. Put away, it stays paused. */
 @Composable
-internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "", onPlay: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    // Seconds until the account may be moved here once more, counted down on the button.
-    var left by remember { mutableIntStateOf(wait) }
-    LaunchedEffect(left > 0) {
-        val until = SystemClock.elapsedRealtime() + left * 1_000L
-        while (left > 0) {
-            delay(200)
-            left = ((until - SystemClock.elapsedRealtime() + 999) / 1_000).toInt().coerceAtLeast(0)
-        }
-    }
-    var busy by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf<String?>(null) }
-    Question(
-        hazeState = hazeState,
-        title = uiText("Playing in another place"),
-        body = when {
-            left > 0 -> uiText("It was moved a moment ago. Wait a little, then it can play here.")
-            note != null -> note.orEmpty()
-            on.isNotEmpty() -> uiText("Your account is playing on %1\$s right now, on another network. It can play in one place at a time.", on)
-            else -> uiText("Your account is playing on another network right now. It can play in one place at a time.")
-        },
-        onDismiss = Refusals::putAway,
-        actions = listOf(
-            Choice(if (left > 0) uiText("Play here in %1\$s", countdown(left)) else uiText("Play here"), enabled = !busy && left == 0) {
-                busy = true
-                scope.launch {
-                    when (val moved = Refusals.playHere()) {
-                        Refusals.Here -> onPlay()
-                        is Refusals.Wait -> {
-                            note = null
-                            left = moved.seconds
-                        }
-                        Refusals.Failed -> note = appText("That did not work. Check your connection and try again.")
-                    }
-                    busy = false
-                }
-            },
-            Choice(uiText("Not now"), onClick = Refusals::putAway),
-        ),
-    )
-}
-
-/** 279 is "4:39". */
-internal fun countdown(seconds: Int): String = String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+internal fun SecondDeviceAlert(hazeState: HazeState, onSwitch: () -> Unit) = Question(
+    hazeState = hazeState,
+    title = uiText("Second device started playing"),
+    body = "",
+    onDismiss = Turn::putAway,
+    actions = listOf(Choice(uiText("Switch"), onClick = onSwitch)),
+)
 
 @Composable
 internal fun StoppedAlert(hazeState: HazeState, onSupport: () -> Unit) = Question(
@@ -190,13 +154,15 @@ private fun Question(hazeState: HazeState, title: String, body: String, onDismis
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text = body,
-                modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+            if (body.isNotEmpty()) {
+                Text(
+                    text = body,
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         actions.forEachIndexed { index, action ->
             AlertRule()

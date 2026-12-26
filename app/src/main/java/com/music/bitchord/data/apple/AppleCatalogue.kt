@@ -1358,11 +1358,24 @@ object AppleCatalogue {
     private class CancellationRethrow(override val cause: kotlinx.coroutines.CancellationException) :
         RuntimeException(cause)
 
+    /**
+     * A video's `/play` counts as pressing play for the server. Asked faster than the press itself
+     * came through it is refused; once that is through, again.
+     */
+    private fun sound(request: Request): okhttp3.Response {
+        val response = http.newCall(request).execute()
+        if (response.code != 402 || !request.url.encodedPath.endsWith("/play")) return response
+        val elsewhere = runCatching { Refusal.inBody(response.peekBody(4_096).string()) }.getOrNull() == Refusal.OTHER_DEVICE
+        if (!elsewhere || !com.music.bitchord.data.account.Turn.claimed()) return response
+        response.close()
+        return http.newCall(request).execute()
+    }
+
     private suspend fun fetchText(url: String): String {
         val flight = flights[url] ?: run {
             val fresh = flightScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 val request = Request.Builder().url(url).get().build()
-                http.newCall(request).execute().use { response ->
+                sound(request).use { response ->
                     val text = response.body?.string().orEmpty()
                     if (response.code == 429) {
                         throw AppleBusyException(response.header("Retry-After")?.trim()?.toLongOrNull() ?: 5L)

@@ -2260,16 +2260,10 @@
     <string name="backup_not_ours">यह Appix का बैकअप नहीं लगता</string>
     <string name="backup_other_app">यह बैकअप किसी और ऐप का है</string>
     <string name="tap_again">फिर टैप करें</string>
-    <string name="ui_acc_playing_in_another_place">दूसरी जगह चल रहा है</string>
-    <string name="ui_acc_your_account_is_playing_on_device">आपका अकाउंट अभी %1$s पर, किसी और नेटवर्क पर चल रहा है। यह एक समय में एक ही जगह चलता है।</string>
-    <string name="ui_acc_your_account_is_playing_on_device_short">आपका अकाउंट किसी और जगह %1$s पर चल रहा है।</string>
-    <string name="ui_acc_your_account_is_playing_on_another_network_r">आपका अकाउंट अभी किसी और नेटवर्क पर चल रहा है। यह एक समय में एक ही जगह चलता है।</string>
-    <string name="ui_acc_your_account_is_playing_in_another_place">आपका अकाउंट दूसरी जगह चल रहा है।</string>
+    <string name="ui_acc_second_device_started_playing">दूसरे डिवाइस पर चलना शुरू हो गया</string>
+    <string name="ui_acc_switch">यहाँ स्विच करें</string>
     <string name="ui_acc_your_account_is_on_three_devices_already">आपका अकाउंट पहले से तीन डिवाइस पर है।</string>
     <string name="ui_acc_this_phone_was_removed_from_your_account_sig">यह फ़ोन आपके अकाउंट से हटा दिया गया है। यहाँ फिर इस्तेमाल करने के लिए साइन इन करें।</string>
-    <string name="ui_acc_play_here">यहाँ चलाएँ</string>
-    <string name="ui_acc_it_was_moved_a_moment_ago_wait">इसे अभी-अभी बदला गया है। थोड़ा रुकें, फिर यह यहाँ चल सकता है।</string>
-    <string name="ui_acc_play_here_in_x">%1$s में यहाँ चलाएँ</string>
     <string name="ui_acc_that_did_not_work_check_your_connection_and">यह नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="ui_acc_already_on_x_devices">पहले से %1$s डिवाइस पर</string>
     <string name="ui_acc_remove_one_of_them_to_use_your_account_on_th">इस फ़ोन पर अपना अकाउंट इस्तेमाल करने के लिए इनमें से एक हटाएँ।</string>
@@ -2283,7 +2277,7 @@
     <string name="ui_acc_last_used_yesterday">कल इस्तेमाल हुआ</string>
     <string name="ui_acc_last_used_x">आख़िरी बार %1$s</string>
     <string name="ui_acc_your_devices">आपके डिवाइस</string>
-    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">%2$s में से %1$s इस्तेमाल में। आपका अकाउंट एक समय में एक ही जगह चलता है।</string>
+    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">%2$s में से %1$s इस्तेमाल में। आपका अकाउंट एक समय में इनमें से एक पर चलता है।</string>
     <string name="ui_acc_another_player">कोई और प्लेयर</string>
     <string name="ui_acc_your_things_on_every_phone">आपकी चीज़ें हर फ़ोन पर</string>
     <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">ऐप में बनी प्लेलिस्ट, पसंदीदा, पिन, सेव किए गए वीडियो और स्टेशन, प्रीसेट, सेटिंग और सुनने का इतिहास।</string>
