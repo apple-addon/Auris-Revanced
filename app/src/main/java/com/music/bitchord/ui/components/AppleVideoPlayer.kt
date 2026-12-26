@@ -191,6 +191,7 @@ fun AppleHlsVideoPlayer(
     val appContext = context.applicationContext
     val player = remember(playback.manifestURL, playback.licenseURL, playback.type, title) {
         VideoSession.obtain(
+            context = appContext,
             key = listOf(playback.manifestURL, playback.licenseURL, playback.type, title).joinToString("|"),
             title = title,
             artist = artist,
@@ -222,6 +223,8 @@ fun AppleHlsVideoPlayer(
                     )
                     .build(),
             )
+            // Headphones pulled out: quiet, as with music, not on from the speaker.
+            .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()

@@ -54,8 +54,17 @@ object VideoSession {
     /** Clears the screen state that opened the video, once it really ends. */
     private var onClosed: (() -> Unit)? = null
 
+    private var buttons: VideoButtons? = null
+
+    private fun letGo() {
+        buttons?.release()
+        buttons = null
+        _active.value?.player?.release()
+    }
+
     /** The player for [key], built by [build] the first time it is asked for. */
     fun obtain(
+        context: android.content.Context,
         key: String,
         title: String,
         artist: String,
@@ -64,8 +73,10 @@ object VideoSession {
         build: () -> ExoPlayer,
     ): ExoPlayer {
         _active.value?.let { if (it.key == key) return it.player }
-        _active.value?.player?.release()
+        letGo()
         val player = build()
+        // A phone that will not have a second session still shows the video.
+        buttons = runCatching { VideoButtons(context, player) }.getOrNull()
         player.addListener(turns)
         Turn.stopWith(TurnKeeper.Source.VIDEO) { _ -> Handler(Looper.getMainLooper()).post(::fallAsleep) }
         _active.value = Active(key, player, title, artist, artworkUrl, durationMs)
@@ -114,7 +125,7 @@ object VideoSession {
      */
     fun replacing() {
         loaded = null
-        _active.value?.player?.release()
+        letGo()
         _active.value = null
         _stage.value = Stage.FULL
         reportTurn()
@@ -137,7 +148,7 @@ object VideoSession {
         val dismiss = onClosed
         onClosed = null
         loaded = null
-        _active.value?.player?.release()
+        letGo()
         _active.value = null
         _stage.value = Stage.FULL
         reportTurn()
