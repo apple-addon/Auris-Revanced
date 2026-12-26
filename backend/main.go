@@ -29,15 +29,15 @@ import (
 )
 
 var (
-	store    = party.NewPartyStore()
-	hubInst  = hub.NewHub()
-	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	store           = party.NewPartyStore()
+	hubInst         = hub.NewHub()
+	createLimiter   = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
 	)
 	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
-	upgrader = websocket.Upgrader{
+	upgrader        = websocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool {
 			origin := r.Header.Get("Origin")
 			return origin == "" || config.IsAllowedOrigin(origin)
@@ -162,7 +162,7 @@ func (l *ipRateLimiter) Allow(ip string) bool {
 
 func clientIP(r *http.Request) string {
 	if config.TrustProxy {
-		if forwarded := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); forwarded != "" {
+		if forwarded := forwardedClientIP(r.Header.Get("X-Forwarded-For")); forwarded != "" {
 			return forwarded
 		}
 	}
@@ -171,6 +171,36 @@ func clientIP(r *http.Request) string {
 		return host
 	}
 	return r.RemoteAddr
+}
+
+// forwardedClientIP returns the address our own proxy says the request came
+// from, or "" when the header cannot be trusted.
+//
+// The list is append-only as a request passes through proxies, so the *last*
+// entry is the one written by the proxy directly in front of us, and every
+// entry before it was supplied by the client and may be anything at all. The
+// first entry is what an attacker writes to look like somebody else, and
+// trusting it made the per-IP limits evadeable by setting a header.
+//
+// The nearest entry has to parse as an address. If it does not, the header is
+// malformed and the caller falls back to the socket address rather than
+// guessing which of several unverified values was meant.
+func forwardedClientIP(header string) string {
+	parts := strings.Split(header, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		candidate := strings.TrimSpace(parts[i])
+		if candidate == "" {
+			continue
+		}
+		if host, _, err := net.SplitHostPort(candidate); err == nil {
+			candidate = host
+		}
+		if net.ParseIP(candidate) != nil {
+			return candidate
+		}
+		return ""
+	}
+	return ""
 }
 
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst interface{}) bool {
@@ -223,10 +253,10 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
-		"service":    "appix-listen-together",
-		"members":    store.MemberCount(),
-		"parties":    store.Len(),
-		"serverMs":   clock.NowMs(),
+		"service":  "appix-listen-together",
+		"members":  store.MemberCount(),
+		"parties":  store.Len(),
+		"serverMs": clock.NowMs(),
 	})
 }
 
@@ -309,7 +339,9 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	maxMembers := 5
-	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
+	if req.MaxMembers != nil {
+		maxMembers = *req.MaxMembers
+	}
 	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
 	if err != nil {
 		if pe, ok := err.(*party.PartyError); ok {
@@ -326,7 +358,7 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl)
+	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, "")
 	if err != nil {
 		p.Unlock()
 		store.Drop(p.Code)
@@ -373,7 +405,7 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p.Lock()
-	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl)
+	m, err := p.Join(req.UserId, req.DeviceId, req.DisplayName, req.AvatarUrl, parseBearerToken(r))
 	if err != nil {
 		p.Unlock()
 		if pe, ok := err.(*party.PartyError); ok {
@@ -532,6 +564,7 @@ func handleLeaveParty(w http.ResponseWriter, r *http.Request) {
 		"type":   protocol.FrameBye,
 		"reason": "left",
 	})
+	hubInst.CloseMember(p.Code, memberId)
 	hubInst.Broadcast(p.Code, membersFrame, memberId)
 
 	jsonResponse(w, http.StatusOK, map[string]bool{"ok": true})
@@ -556,7 +589,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Listen together in Appix: party {{.Code}}</title>
+    <title>Listen together: party {{.Code}}</title>
     <meta name="robots" content="noindex">
     <meta name="referrer" content="no-referrer">
     <style>
@@ -676,6 +709,14 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             color: #71717a;
             line-height: 1.5;
         }
+        .server {
+            display: inline-block;
+            margin-top: 6px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            color: #f3f3f7;
+            user-select: all;
+            overflow-wrap: anywhere;
+        }
         .footer-note a {
             color: #ff7a8c;
             text-decoration: none;
@@ -693,7 +734,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                 <span>Listen Together • {{.MemberCount}} in party</span>
             </div>
             <h1>Join the Music Party</h1>
-            <p class="subtitle">Everybody hears the same song at the same moment.</p>
+            <p class="subtitle">Everybody hears the same song at the same moment. Works with Appix and with BitChord.</p>
             <div class="code-box">
                 <div class="code-label">Party Code</div>
                 <div class="code-val">{{.Code}}</div>
@@ -701,10 +742,10 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                     <div class="now-playing">🎵 {{.CurrentSongTitle}} - {{.CurrentSongArtist}}</div>
                 {{end}}
             </div>
-            <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join in Appix</a>
+            <a id="joinBtn" href="{{.IntentURI}}" class="btn">Open the party</a>
             <p class="footer-note">
-                Didn’t open automatically? Tap the button above.<br>
-                No Appix on this phone yet? <a href="https://alac.in/download">Get it here</a>.</a>.
+                Didn’t open automatically? Tap the button above. No app on this phone yet? <a href="https://alac.in/download">Get Appix</a> or <a href="https://github.com/TeamBitChord/BitChord/releases" target="_blank" rel="noopener">BitChord</a>.<br><br>
+                Typing the code in BitChord instead? Set its party server to<br><span class="server">{{.ServerOrigin}}</span>
             </p>
             <script>
                 var intentUri = {{.IntentURI}};
@@ -892,6 +933,12 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 
 	p.Lock()
 	defer p.Unlock()
+	// The socket was authenticated once, at the handshake. A member who has
+	// since left or been removed no longer speaks for the party, and a removed
+	// host would otherwise keep its host powers after a new host was chosen.
+	if p.Members[member.MemberId] != member {
+		return
+	}
 	if !p.SpendFrameBudget(member) {
 		_ = sc.WriteJSON(map[string]interface{}{
 			"type": protocol.FrameError, "error": "rate_limited", "message": "Too many messages at once.",
@@ -1108,7 +1155,9 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionSetMaxMembers:
 		value, ok := frame["maxMembers"].(float64)
-		if !ok { return false, "invalid_capacity", "Choose a party size between 2 and 10." }
+		if !ok {
+			return false, "invalid_capacity", "Choose a party size between 2 and 10."
+		}
 		if err := p.SetMaxMembers(member, int(value)); err != nil {
 			pe := err.(*party.PartyError)
 			return false, pe.Code, pe.Message
@@ -1136,9 +1185,15 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionKick:
 		targetID, _ := frame["memberId"].(string)
-		if !member.IsHost { return false, "host_only", "Only the host can remove listeners." }
-		if targetID == "" || targetID == member.MemberId { return false, "invalid_member", "Choose another listener to remove." }
-		if p.Remove(targetID) == nil { return false, "not_found", "That listener is no longer in this party." }
+		if !member.IsHost {
+			return false, "host_only", "Only the host can remove listeners."
+		}
+		if targetID == "" || targetID == member.MemberId {
+			return false, "invalid_member", "Choose another listener to remove."
+		}
+		if p.Remove(targetID) == nil {
+			return false, "not_found", "That listener is no longer in this party."
+		}
 		hubInst.Send(p.Code, targetID, map[string]interface{}{
 			"type":    protocol.FrameBye,
 			"reason":  "kicked",
@@ -1171,27 +1226,46 @@ func activityFrame(member *party.Member, action string, frame map[string]interfa
 	}
 	switch action {
 	case protocol.ActionSetTrack:
-		if title := trackTitle(frame["track"]); title != "" { detail = "Changed the song to \"" + title + "\"" }
+		if title := trackTitle(frame["track"]); title != "" {
+			detail = "Changed the song to \"" + title + "\""
+		}
 	case protocol.ActionQueueAdd:
 		if tracks, ok := frame["tracks"].([]interface{}); ok && len(tracks) > 0 {
 			title := trackTitle(tracks[0])
 			if title != "" {
-				if len(tracks) == 1 { detail = "Added \"" + title + "\" to the queue" } else { detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1) }
+				if len(tracks) == 1 {
+					detail = "Added \"" + title + "\" to the queue"
+				} else {
+					detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1)
+				}
 			}
 		}
 	case protocol.ActionSetQueue:
-		if tracks, ok := frame["queue"].([]interface{}); ok { detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks)) }
-	case protocol.ActionQueueRemove: detail = "Removed a track from the queue"
-	case protocol.ActionQueueClear: detail = "Cleared upcoming tracks"
-	case protocol.ActionQueueMove: detail = "Reordered the upcoming queue"
-	case protocol.ActionNext: detail = "Skipped to the next song"
-	case protocol.ActionPrevious: detail = "Went back to the previous song"
-	case protocol.ActionPlay: detail = "Started playback"
-	case protocol.ActionPause: detail = "Paused playback"
-	case protocol.ActionSeek: detail = "Changed the playback position"
-	case protocol.ActionKick: detail = "Removed a listener from the party"
-	case protocol.ActionSetMaxMembers: detail = "Changed the party size"
-	case protocol.ActionSetAutoplay: detail = "Changed AutoPlay"
+		if tracks, ok := frame["queue"].([]interface{}); ok {
+			detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks))
+		}
+	case protocol.ActionQueueRemove:
+		detail = "Removed a track from the queue"
+	case protocol.ActionQueueClear:
+		detail = "Cleared upcoming tracks"
+	case protocol.ActionQueueMove:
+		detail = "Reordered the upcoming queue"
+	case protocol.ActionNext:
+		detail = "Skipped to the next song"
+	case protocol.ActionPrevious:
+		detail = "Went back to the previous song"
+	case protocol.ActionPlay:
+		detail = "Started playback"
+	case protocol.ActionPause:
+		detail = "Paused playback"
+	case protocol.ActionSeek:
+		detail = "Changed the playback position"
+	case protocol.ActionKick:
+		detail = "Removed a listener from the party"
+	case protocol.ActionSetMaxMembers:
+		detail = "Changed the party size"
+	case protocol.ActionSetAutoplay:
+		detail = "Changed AutoPlay"
 	}
 	return map[string]interface{}{"type": protocol.FrameActivity, "action": action, "by": member.DisplayName, "detail": detail, "atMs": clock.NowMs()}
 }
@@ -1235,38 +1309,87 @@ func startHeartbeatTicker() {
 	if interval < 1*time.Second {
 		interval = 1 * time.Second
 	}
+	runHeartbeatPasses(interval, 0, heartbeatPass)
+}
+
+// runHeartbeatPasses drives [pass] from a ticker. Passes are strictly
+// sequential: one that is waiting on a stalled socket still has to return before
+// the next starts, so slow parties cannot make heartbeat passes pile up. A
+// [limit] above zero runs that many passes and returns, which is how the
+// scheduling is tested without waiting for the production interval.
+func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-
-	for range ticker.C {
-		now := clock.NowMs()
-		for _, p := range store.All() {
-			if len(hubInst.MembersOnline(p.Code)) > 0 {
-				p.Lock()
-				sf := stateFrame(p)
-				p.Unlock()
-				hubInst.Broadcast(p.Code, sf, "")
+	for {
+		<-ticker.C
+		pass()
+		if limit > 0 {
+			limit--
+			if limit == 0 {
+				return
 			}
 		}
+	}
+}
 
-		changed := store.Sweep(now)
-		for _, p := range changed {
-			p.Lock()
-			mf := membersFrame(p)
-			p.Unlock()
-			hubInst.Broadcast(p.Code, mf, "")
-		}
+// heartbeatFanOut writes one party's heartbeat per goroutine, because a single
+// broadcast waits for every target write and each of those is capped by the
+// socket write deadline: sequentially, one client that stopped reading would hold
+// the heartbeat of every party after it [SEC-13].
+//
+// A panic in one party's write is contained rather than fatal, since it now runs
+// on a goroutine of its own.
+func heartbeatFanOut(codes []string, beat func(code string)) {
+	var wg sync.WaitGroup
+	for _, code := range codes {
+		wg.Add(1)
+		go func(c string) {
+			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("heartbeat for party %s panicked: %v", c, r)
+				}
+			}()
+			beat(c)
+		}(code)
+	}
+	wg.Wait()
+}
 
-		activeCodes := hubInst.ActiveCodes()
-		liveParties := store.All()
-		liveMap := make(map[string]bool)
-		for _, lp := range liveParties {
-			liveMap[lp.Code] = true
+func heartbeatPass() {
+	now := clock.NowMs()
+	codes := make([]string, 0, 8)
+	frames := make(map[string]interface{}, 8)
+	for _, p := range store.All() {
+		if len(hubInst.MembersOnline(p.Code)) == 0 {
+			continue
 		}
-		for _, code := range activeCodes {
-			if !liveMap[code] {
-				hubInst.DropParty(code)
-			}
+		p.Lock()
+		frames[p.Code] = stateFrame(p)
+		p.Unlock()
+		codes = append(codes, p.Code)
+	}
+	heartbeatFanOut(codes, func(code string) {
+		hubInst.Broadcast(code, frames[code], "")
+	})
+
+	changed := store.Sweep(now)
+	for _, p := range changed {
+		p.Lock()
+		mf := membersFrame(p)
+		p.Unlock()
+		hubInst.Broadcast(p.Code, mf, "")
+	}
+
+	activeCodes := hubInst.ActiveCodes()
+	liveParties := store.All()
+	liveMap := make(map[string]bool)
+	for _, lp := range liveParties {
+		liveMap[lp.Code] = true
+	}
+	for _, code := range activeCodes {
+		if !liveMap[code] {
+			hubInst.DropParty(code)
 		}
 	}
 }
