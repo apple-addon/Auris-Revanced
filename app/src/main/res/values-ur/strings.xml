@@ -2080,4 +2080,8 @@
     <string name="connection_broken">کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔</string>
     <string name="play_station">اسٹیشن چلائیں</string>
     <string name="playlist_no_songs_yet">اس پلے لسٹ میں ابھی کوئی گانا نہیں۔ کسی بھی گانے کے مینو سے شامل کریں۔</string>
+    <string name="sound_bt_codec">Bluetooth کوڈیک</string>
+    <string name="sound_bt_codec_allow">قریبی آلات کی اجازت دینے کے لیے ٹیپ کریں؛ اس کے بعد کوڈیک نظر آئے گا</string>
+    <string name="sound_bt_breaks_up">اگر آواز رک رک کر آئے</string>
+    <string name="sound_bt_choose_48">فون کی Bluetooth یا ڈویلپر سیٹنگز میں ان ایئربڈز کے لیے 48 kHz چنیں۔ زیادہ تر گانے 44.1 یا 48 kHz کے ہوتے ہیں، اس لیے کچھ کم نہیں ہوتا۔</string>
 </resources>

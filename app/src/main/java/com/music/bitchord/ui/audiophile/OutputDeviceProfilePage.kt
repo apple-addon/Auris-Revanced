@@ -215,6 +215,7 @@ private fun OutputDeviceStatusSection(
             label = "Sample Format",
             value = formatSampleRate(profile.sampleRateHz),
         )
+        if (profile.kind == OutputDeviceKind.BLUETOOTH && profile.connectionStatus != OutputConnectionStatus.DISCONNECTED) BluetoothCodecRow()
         profile.actualSampleRateHz?.let { actualRate ->
             AudioTelemetryRow(
                 icon = Icons.Rounded.GraphicEq,

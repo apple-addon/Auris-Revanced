@@ -2169,4 +2169,8 @@
     <string name="connection_broken">The connection broke off. Try again.</string>
     <string name="play_station">Play station</string>
     <string name="playlist_no_songs_yet">No songs in this playlist yet. Add one from the menu of any song.</string>
+    <string name="sound_bt_codec">Bluetooth codec</string>
+    <string name="sound_bt_codec_allow">Tap to allow Nearby devices; the codec shows after that</string>
+    <string name="sound_bt_breaks_up">If the sound breaks up</string>
+    <string name="sound_bt_choose_48">Choose 48 kHz for these earbuds in the phone\'s Bluetooth or developer settings. Most songs are 44.1 or 48 kHz, so nothing is lost.</string>
 </resources>

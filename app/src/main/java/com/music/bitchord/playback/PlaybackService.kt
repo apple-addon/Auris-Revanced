@@ -1950,6 +1950,12 @@ class PlaybackService : MediaLibraryService() {
     private fun startOutputTracking() {
         bluetoothTracker.start()
         scope.launch {
+            com.music.bitchord.playback.audio.bluetooth.BluetoothCodecAccess.changes.collect {
+                bluetoothTracker.stop()
+                bluetoothTracker.start()
+            }
+        }
+        scope.launch {
             bluetoothTracker.telemetry.collect {
                 applyOutputRoute()
             }

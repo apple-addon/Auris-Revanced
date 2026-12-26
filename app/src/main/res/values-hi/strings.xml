@@ -2315,4 +2315,8 @@
     <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
     <string name="play_station">स्टेशन चलाएँ</string>
     <string name="playlist_no_songs_yet">इस प्लेलिस्ट में अभी कोई गाना नहीं है। किसी भी गाने के मेन्यू से जोड़ें।</string>
+    <string name="sound_bt_codec">Bluetooth कोडेक</string>
+    <string name="sound_bt_codec_allow">आस-पास के डिवाइस की अनुमति देने के लिए टैप करें; उसके बाद कोडेक दिखेगा</string>
+    <string name="sound_bt_breaks_up">अगर आवाज़ रुक-रुक कर आए</string>
+    <string name="sound_bt_choose_48">फ़ोन की Bluetooth या डेवलपर सेटिंग में इन ईयरबड के लिए 48 kHz चुनें। ज़्यादातर गाने 44.1 या 48 kHz के होते हैं, इसलिए कुछ कम नहीं होता।</string>
 </resources>

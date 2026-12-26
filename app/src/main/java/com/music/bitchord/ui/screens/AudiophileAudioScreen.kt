@@ -114,6 +114,7 @@ internal fun AudiophileAudioScreen(
                 else engines.driverTelemetry?.driver?.let(::plainEngineText) ?: output.sink.ifBlank { "Not reported" },
             ),
             AudioInfoEntry("Device", output.deviceName.ifBlank { "System default" }),
+            output.bluetoothTelemetry?.let { AudioInfoEntry("Bluetooth codec", if (it.hasNamedCodec) it.formattedSummary() else "Not reported") },
             (exclusiveRate ?: engines.driverTelemetry?.sampleRateHz ?: output.actualSampleRateHz)
                 ?.let { AudioInfoEntry("Output stream rate", "$it Hz") },
             (exclusiveBits ?: engines.driverTelemetry?.bitDepth)?.takeIf { it > 0 }

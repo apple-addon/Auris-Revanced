@@ -40,6 +40,10 @@ internal fun audioText(context: Context, english: String, vararg values: Any): S
 internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Resampler: Bypassed" to R.string.sound_x_resampler_off,
     "Driver" to R.string.sound_x_driver,
+    "Bluetooth codec" to R.string.sound_bt_codec,
+    "Tap to allow Nearby devices; the codec shows after that" to R.string.sound_bt_codec_allow,
+    "If the sound breaks up" to R.string.sound_bt_breaks_up,
+    "Choose 48 kHz for these earbuds in the phone's Bluetooth or developer settings. Most songs are 44.1 or 48 kHz, so nothing is lost." to R.string.sound_bt_choose_48,
     "Active device; stream rate not reported" to R.string.sound_x_rate_unknown,
     "Direct Volume Control" to R.string.sound_x_dvc_heading,
     "Between songs" to R.string.sound_between_songs,
