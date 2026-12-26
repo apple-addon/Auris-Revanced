@@ -4172,7 +4172,9 @@ class PlaybackService : MediaLibraryService() {
         // While it plays, the sound itself keeps the phone awake. While it loads, nothing
         // did: with the screen off the phone could fall asleep over a slow line, and the
         // music came back when somebody looked. Held only while playing or loading.
-        .setWakeMode(C.WAKE_MODE_NETWORK)
+        // Not WAKE_MODE_NETWORK: Android 14 makes its Wi-Fi lock a low-latency one, the
+        // radio never rests, and on 2.4 GHz that takes the air from Bluetooth earbuds.
+        .setWakeMode(C.WAKE_MODE_LOCAL)
         // Back restarts the track once you're this far into it; only a
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
