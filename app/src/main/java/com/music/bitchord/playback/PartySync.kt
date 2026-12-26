@@ -1196,6 +1196,7 @@ internal fun Song.toPartyTrack(playerDurationMs: Long): PartyTrack = PartyTrack(
     durationMs = playerDurationMs.takeIf { it > 0L }
         ?: TrackMatcher.secondsOf(durationText)?.let { it * 1000L },
     fromAutoplay = fromAutoplay,
+    appleId = com.music.bitchord.data.apple.PartyAppleSongs.numberFor(videoId),
 )
 
 internal fun PartyTrack.toSong(): Song = Song(
@@ -1211,7 +1212,7 @@ internal fun PartyTrack.toSong(): Song = Song(
         "%d:%02d".format(total / 60, total % 60)
     },
     queueTier = if (fromAutoplay) QueueTier.AUTOPLAY else QueueTier.USER_QUEUE,
-)
+).also { com.music.bitchord.data.apple.PartyAppleSongs.remember(videoId, appleId) }
 
 internal data class QueueMoveDelta(
     val fromIndex: Int,

@@ -225,6 +225,18 @@ object SourceResolver {
         // newly matched tracks and source-backed rows queued earlier.
         val pinned = active.firstOrNull { it.configId == configId }
 
+        // A song from another Appix phone in a party: that phone's source is unknown here, but the
+        // song is named exactly.
+        if (pinned == null) {
+            com.music.bitchord.data.apple.PartyAppleSongs.appleId(SourceRegistry.trackKey(configId, trackId))?.let { number ->
+                val apple = active.firstOrNull { com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfig(it.configId) }
+                apple?.let { attempt(it) { it.stream(number, request) } }?.let { stream ->
+                    TrackLog.d(TAG, "party song: '${target.title}' by its Apple number")
+                    return stream.copy(sourceConfigId = apple.configId)
+                }
+            }
+        }
+
         // The upgrade path: with lossless asked for and the pinned source
         // unable to serve it, anything ranked above it that can is worth
         // asking first. This is the whole reason the list is ordered — it is

@@ -17,6 +17,7 @@ object AppleLyricsProvider {
 
     /** Whether this track is one of Apple Music's own, by its id. */
     suspend fun owns(videoId: String): Boolean {
+        if (PartyAppleSongs.appleId(videoId) != null) return AppleSources.handle() != null
         val (configId, songId) = SourceRegistry.parseTrackKey(videoId) ?: return false
         return SONG_ID.matches(songId) && (AppleManifestLocator.isAppleConfig(configId) || looksOwn(videoId))
     }
@@ -27,6 +28,7 @@ object AppleLyricsProvider {
      * counts as Apple's, so that nobody else is asked for one of its songs.
      */
     fun looksOwn(videoId: String): Boolean {
+        if (PartyAppleSongs.appleId(videoId) != null) return AppleManifestLocator.isInstalledKnown() != false
         val (configId, songId) = SourceRegistry.parseTrackKey(videoId) ?: return false
         if (!SONG_ID.matches(songId)) return false
         return AppleManifestLocator.isAppleConfigCached(configId)
@@ -40,6 +42,7 @@ object AppleLyricsProvider {
         val key = SourceRegistry.parseTrackKey(videoId)
             ?.takeIf { (configId, _) -> configId == handle.configId }
             ?.let { videoId }
+            ?: PartyAppleSongs.appleId(videoId)?.let { SourceRegistry.trackKey(handle.configId, it) }
             ?: ServedAppleCopies.find(title, artist)
             ?: return null
         val (configId, songId) = SourceRegistry.parseTrackKey(key) ?: return null

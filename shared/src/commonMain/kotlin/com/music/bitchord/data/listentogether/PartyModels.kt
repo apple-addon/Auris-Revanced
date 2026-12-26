@@ -32,6 +32,12 @@ data class PartyTrack(
     val durationMs: Long? = null,
     /** Preserves the queue's shared manual/AutoPlay section boundary. */
     val fromAutoplay: Boolean = false,
+    /**
+     * Apple's own number for the song, from one Appix phone to another: it takes that very
+     * recording, and Apple's lyrics with it, instead of looking for the name. Left out where there
+     * is none; an app or a server that does not know it goes by name, as ever.
+     */
+    val appleId: String? = null,
 )
 
 /** One signed-in device in the party, as every other device sees it. */
