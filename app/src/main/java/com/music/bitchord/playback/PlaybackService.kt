@@ -3031,6 +3031,8 @@ class PlaybackService : MediaLibraryService() {
         at: SwapPoint,
         upgradedItem: MediaItem,
         upgradedUri: String,
+        /** Asked for by hand: how long the measured shift may keep the listener waiting. */
+        measureMs: Long = UPGRADE_FADE_ALIGNMENT_TIMEOUT_MS,
     ): UpgradeSwap {
         // The caller's direct swap reads this when the fade falls back, and a
         // figure left from the previous upgrade would land the new one seconds
@@ -3140,7 +3142,7 @@ class PlaybackService : MediaLibraryService() {
             // copies decides where it has to sit. Awaited here rather than
             // before the prepare so the decode and the open run at the same
             // time; the original plays through both.
-            offsetMs = awaitUpgradeAlignment(mediaId, alignmentJob)
+            offsetMs = awaitUpgradeAlignment(mediaId, alignmentJob, measureMs)
             // Published for the direct swap the caller may still have to make:
             // a pause during any wait below falls back to it, and the listener
             // must resume at the same *content*, not the same timestamp.
@@ -3526,11 +3528,11 @@ class PlaybackService : MediaLibraryService() {
      * original keeps playing and the blend uses the same timestamp on both
      * sides, which is what it did before alignment existed.
      */
-    private suspend fun awaitUpgradeAlignment(mediaId: String, job: Deferred<Long?>?): Long {
+    private suspend fun awaitUpgradeAlignment(mediaId: String, job: Deferred<Long?>?, limitMs: Long): Long {
         if (job == null) return 0L
         AppSettings.versionAlignmentInProgress.value = true
         try {
-            val offset = withTimeoutOrNull(UPGRADE_FADE_ALIGNMENT_TIMEOUT_MS + 1_000L) {
+            val offset = withTimeoutOrNull(limitMs + 1_000L) {
                 job.await()
             }
             if (offset == null) {
@@ -3576,6 +3578,8 @@ class PlaybackService : MediaLibraryService() {
         for (attempt in 0..UpgradeFadeAlignment.MAX_CORRECTIONS) {
             if (!currentCoroutineContext().isActive) return null
             if (!active.isPlaying) return null
+            // A player that has just started moves its position only at its second wake.
+            withTimeoutOrNull(PLAYHEAD_MOVES_MS) { while (standby.exactPlayheadMs() == null) delay(10) }
             val live = active.playheadMs
             val drift = UpgradeFadeAlignment.driftMs(live, standby.playheadMs, offsetMs)
             if (abs(drift) <= UpgradeFadeAlignment.FINE_DRIFT_MS) {
@@ -3618,10 +3622,15 @@ class PlaybackService : MediaLibraryService() {
                 TrackLog.d("BitChord", "incoming player did not resume after a correction", about = mediaId)
                 return null
             }
-            // Off the seek target and back onto the clock: until a buffer or
-            // two has played, currentPosition is still reporting the number the
-            // seek gave it, and reading it back would measure nothing at all.
-            delay(80)
+            // Off the seek target and back onto the clock: until the output is
+            // seen to move, the position is still the number the seek gave it.
+            // Read 80 ms later, as this once did, it was corrected by chance.
+            val movesBy = SystemClock.elapsedRealtime() + PLAYHEAD_MOVES_MS
+            while (currentCoroutineContext().isActive && standby.exactPlayheadMs() == null &&
+                SystemClock.elapsedRealtime() < movesBy
+            ) {
+                delay(10)
+            }
             if (!standby.isProducingAudio()) {
                 TrackLog.d("BitChord", "incoming player re-buffered after a correction", about = mediaId)
                 return null
@@ -6012,9 +6021,11 @@ class PlaybackService : MediaLibraryService() {
                     swapRenditionDirect(switched)
                     return@launch
                 }
-                when (crossfadeUpgradeIn(mediaId, now, switched, switchedUri.toString())) {
-                    UpgradeSwap.Crossfaded, UpgradeSwap.Abandoned, UpgradeSwap.Failed -> Unit
-                    UpgradeSwap.Fallback -> {
+                when (crossfadeUpgradeIn(mediaId, now, switched, switchedUri.toString(), RENDITION_MEASURE_MS)) {
+                    UpgradeSwap.Crossfaded, UpgradeSwap.Failed -> Unit
+                    // Abandoned as well: this was asked for by hand, and a blend that would
+                    // not line up is no reason to leave the tap without an answer.
+                    UpgradeSwap.Fallback, UpgradeSwap.Abandoned -> {
                         readyRendition(active, item, switched)
                         // The queue may have moved on, or the track been
                         // replaced, while the other rendition loaded.
@@ -12281,6 +12292,9 @@ class PlaybackService : MediaLibraryService() {
          */
         const val UPGRADE_FADE_ALIGN_MS = 8_000L
 
+        /** How long a player that was just started or moved may take to be seen moving: two or three wakes. */
+        private const val PLAYHEAD_MOVES_MS = 900L
+
         /** How long each near-seek to the live position gets to resume before the fade gives up. */
         const val UPGRADE_FADE_RESYNC_MS = 3_000L
 
@@ -12468,6 +12482,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** What must be loaded past the listener: the release and the swap use some of it. */
         const val RENDITION_AHEAD_MS = 3_000L
+
+        /**
+         * Two renditions of one Apple song begin together, so the measurement is only a check. It
+         * could keep a tap on the quality badge without an answer for 25 seconds.
+         */
+        const val RENDITION_MEASURE_MS = 700L
 
         /**
          * How long the second look waits for the playing track to report its

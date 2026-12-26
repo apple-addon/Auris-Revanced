@@ -61,7 +61,7 @@ internal object UpgradeFadeAlignment {
      * device whose resume time moves between seeks — a correction only ever
      * learns the *last* one.
      */
-    const val MAX_CORRECTIONS = 4
+    const val MAX_CORRECTIONS = 7
 
     /** Ceiling on the resume latency the correction will compensate for. */
     const val MAX_RESUME_LATENCY_MS = 400L
