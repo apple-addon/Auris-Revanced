@@ -64,10 +64,6 @@ class AudioLabReceiver : BroadcastReceiver() {
                     "capture" -> reply("capture", capture(app, intent))
                     "arm" -> {
                         ExclusiveUsbOutput.debugArmCapture = intent.getLongExtra("bytes", 1L shl 20)
-                        // No exclusive stream to wait for: the next sound for Android's output, from its first sample.
-                        if (!AppSettings.usbExclusiveOutput.value || ExclusiveUsbOutput.debugInstance?.isActive() != true) {
-                            mixerStart(ExclusiveUsbOutput.debugArmCapture)
-                        }
                         reply("arm", JSONObject().put("armed", ExclusiveUsbOutput.debugArmCapture))
                     }
                     "startcap" -> {
@@ -77,6 +73,7 @@ class AudioLabReceiver : BroadcastReceiver() {
                         reply("startcap", JSONObject().put("ok", true).put("mixer", !usb))
                     }
                     "take" -> reply("take", take(app, intent))
+                    "tracer" -> { main.post { nameCompositions() }; reply("tracer", JSONObject().put("ok", true)) }
                     "knob" -> {
                         val db = intent.getStringExtra("db")?.toDoubleOrNull() ?: 0.0
                         val ok = ExclusiveUsbOutput.debugInstance?.debugSetKnobDb(db) ?: false
@@ -94,6 +91,26 @@ class AudioLabReceiver : BroadcastReceiver() {
                 pending.finish()
             }
         }.start()
+    }
+
+    /** Every composable under its own name in a system trace (atrace -a app.appix.music): what a slow frame is made of. */
+    @OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+    private fun nameCompositions() {
+        androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) =
+                android.os.Trace.beginSection("C:" + info.take(110))
+            override fun traceEventEnd() = android.os.Trace.endSection()
+            override fun isTraceInProgress(): Boolean = android.os.Trace.isEnabled()
+        })
+        // Which values changed between two frames: what made a page compose a second time.
+        androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { changed, _ ->
+            if (!android.os.Trace.isEnabled()) return@registerApplyObserver
+            val said = changed.mapNotNull { s ->
+                (s as? androidx.compose.runtime.State<*>)?.let { "${it.value}".replace('\n', ' ').take(70) + "#" + System.identityHashCode(it).toString(16) }
+                    ?: s.javaClass.simpleName
+            }
+            Log.i("CHANGED", "${System.nanoTime() / 1_000_000}  " + said.joinToString(" ; ").take(900))
+        }
     }
 
     private fun reply(kind: String, body: JSONObject) {
@@ -223,6 +240,7 @@ class AudioLabReceiver : BroadcastReceiver() {
                     val eq = AppSettings.powerampEqState.value
                     AppSettings.setPowerampEqState(when (key.removePrefix("eq.")) {
                         "toneEnabled" -> eq.copy(toneEnabled = v as Boolean)
+                        "parametricMode" -> eq.copy(parametricMode = v as Boolean)
                         "bassGain" -> eq.copy(bassGain = (v as Number).toFloat())
                         "trebleGain" -> eq.copy(trebleGain = (v as Number).toFloat())
                         "balance" -> eq.copy(balance = (v as Number).toFloat())

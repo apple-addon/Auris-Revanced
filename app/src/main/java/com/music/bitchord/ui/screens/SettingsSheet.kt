@@ -363,6 +363,7 @@ fun SettingsScreen(
             onQueryChange = { searchQuery = it },
             onSubmit = {},
             placeholder = stringResource(R.string.settings_search_hint),
+            startsAsPicture = true,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
         )
 

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import android.os.SystemClock
 import com.music.bitchord.data.apple.artistPage
 import com.music.bitchord.data.apple.albumPage
 import kotlinx.coroutines.flow.first
@@ -7721,16 +7722,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the old header's fade line across it.
             appleCatalogue = true,
         )
+        val openedAt = SystemClock.elapsedRealtime()
+        // Opened before since the app started: whole in the very first frame. The kept copy on disk
+        // came one or two frames later and had the page built twice while it moved.
+        val ready = if (album || artist) ReadyPages.of(listenerKey().orEmpty(), browseId) else null
+        ready?.let {
+            setApplePage(browseId, UiState.Success(it.songs), it.sections, appleMeta = it.meta, songsRoomId = it.songsRoomId)
+        }
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 setApplePage(browseId, UiState.Error(text(R.string.provider_apple_addon_needed)))
                 return@launch
             }
+            if (ready != null && ready.configId != handle.configId) setApplePage(browseId, UiState.Loading)
             // The page as it was last opened, drawn at once: the tracks and
             // the page's details. The fresh answer below replaces it, or, if
             // that fails, it stays.
-            val showedKept = run {
+            val showedKept = ready?.configId == handle.configId || run {
                 val src = com.music.bitchord.data.apple.AppleSources
                 val keptDetail = when {
                     album -> src.keptCatalogDetail(handle, "albums", browseId.removePrefix(src.ALBUM_PREFIX))
@@ -7817,6 +7826,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 related
             }
             if (rows.isFailure && (showedKept || showedFirst)) return@launch
+            // The answer used to land in the middle of the page's movement, which stood still for two
+            // or three frames while everything was built once more.
+            val rests = openedAt + (if (showedKept) PAGE_AT_REST_MS else PAGE_NEARLY_AT_REST_MS) - SystemClock.elapsedRealtime()
+            if (rests > 0) delay(rests)
+            if (album || artist) rows.getOrNull()?.takeIf { it.isNotEmpty() }?.let { items ->
+                ReadyPages.keep(
+                    listenerKey().orEmpty(), browseId,
+                    ReadyPages.Page(handle.configId, items.map { it.song(handle.configId) }, sections, meta, detail?.getOrNull()?.tracksRoomId),
+                )
+            }
             setApplePage(
                 browseId = browseId,
                 songs = rows.fold(

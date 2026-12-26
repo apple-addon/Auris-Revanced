@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -41,6 +47,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
+/** Longer than any page takes to arrive. */
+private const val SEARCH_FIELD_WAITS_MS = 700L
+
 /**
  * The pill-shaped search field used at the top of the search page — a
  * magnifier that doubles as the submit button, a hint that gives way to typed
@@ -59,7 +68,22 @@ fun SearchField(
     modifier: Modifier = Modifier,
     /** Apple's search page: an arrow at the head of the field that leaves it. */
     onBack: (() -> Unit)? = null,
+    /**
+     * On a page that is only passed through as a rule: the field is drawn at once and becomes one
+     * that takes text when it is touched, or once the page has arrived. A text field was a third
+     * of the first frame of Settings, and that frame is what a page's opening waits for.
+     */
+    startsAsPicture: Boolean = false,
 ) {
+    var real by remember { mutableStateOf(!startsAsPicture || query.isNotEmpty()) }
+    var touched by remember { mutableStateOf(false) }
+    if (startsAsPicture) {
+        LaunchedEffect(Unit) {
+            delay(SEARCH_FIELD_WAITS_MS)
+            real = true
+        }
+        LaunchedEffect(touched) { if (touched) runCatching { focusRequester.requestFocus() } }
+    }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     // Both ways of saying "search this" do the same two things, so they're
@@ -149,7 +173,16 @@ fun SearchField(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            BasicTextField(
+            if (!real) Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(AppleTokens.SearchFieldHeight)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        real = true
+                        touched = true
+                    }
+                    .semantics { contentDescription = placeholder },
+            ) else BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.delay
 import com.music.bitchord.ui.player.PlaybackDirection
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.music.bitchord.ui.motion.pressFeedback
@@ -280,7 +281,19 @@ interface MiniPlayerPull {
 
     /** The finger lifted, moving this fast in pixels a second. */
     fun release(velocity: Float)
+
+    /** A finger rests on the bar: whatever a tap would open can be made ready. */
+    fun touch() {}
+
+    /** That finger did something else. */
+    fun untouch() {}
 }
+
+/** How long a finger has to rest on the bar before the player is made ready: a swipe has moved off by then. */
+private const val REST_BEFORE_READY_MS = 40L
+
+/** Past this a finger is holding, not tapping. */
+private const val TAP_AT_MOST_MS = 450L
 
 /**
  * Both of the bar's drags, for both mini-player materials: sideways through
@@ -337,19 +350,43 @@ internal fun Modifier.miniPlayerGestures(
             // Up to the slop: which way this is heading, or nothing at all.
             var start: PointerInputChange? = null
             var vertical = false
+            // Not for the bar's own buttons, which take the touch for themselves.
+            var ready = down.isConsumed || currentPull == null
+            var made = false
+            fun leave() { if (made) currentPull?.untouch() }
             while (start == null) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == pointer }
-                    ?: return@awaitEachGesture
+                val event = if (ready && !made) awaitPointerEvent() else {
+                    withTimeoutOrNull(if (made) TAP_AT_MOST_MS else REST_BEFORE_READY_MS) { awaitPointerEvent() }
+                }
+                if (event == null) {
+                    if (!made) {
+                        made = true
+                        ready = true
+                        currentPull?.touch()
+                    } else {
+                        leave()
+                        made = false
+                    }
+                    continue
+                }
+                val change = event.changes.firstOrNull { it.id == pointer }
+                    ?: run { leave(); return@awaitEachGesture }
                 // Lifted inside the slop is a tap, and the tap is the clickable's.
-                if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                if (!change.pressed) {
+                    // The click comes in this same event; if it does not, the player goes again.
+                    if (made) scope.launch { delay(120); leave() }
+                    return@awaitEachGesture
+                }
+                if (change.isConsumed) { leave(); return@awaitEachGesture }
                 val moved = change.position - down.position
                 if (moved.getDistance() < viewConfiguration.touchSlop) continue
                 vertical = moved.y < 0f && abs(moved.x) < -moved.y * PULL_BIAS
                 // Downwards has nothing to do on the bar, and nor has a pull
                 // with no player to pull: left as they always were, a drag that
                 // ends inside the bar still counts as its tap.
-                if (!vertical && abs(moved.x) < abs(moved.y)) return@awaitEachGesture
+                if (!vertical && abs(moved.x) < abs(moved.y)) { leave(); return@awaitEachGesture }
                 if (vertical && currentPull == null) return@awaitEachGesture
+                if (!vertical) leave()
                 change.consume()
                 start = change
             }

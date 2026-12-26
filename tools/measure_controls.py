@@ -537,10 +537,8 @@ if __name__ == "__main__":
     ap.add_argument("--mixer", action="store_true", help="no USB DAC: measure the sound before Android's own output (Bluetooth, speaker, cable)")
     ap.add_argument("--driver", default=None, help="with --mixer: AUDIO_TRACK, AAUDIO, HI_RES or OPENSL_ES"); a = ap.parse_args()
     signal.signal(signal.SIGTERM, signal.default_int_handler); signal.signal(signal.SIGINT, signal.default_int_handler)  # a stop still puts the settings back
-    lab = SteadyLab(a.serial); work = tempfile.mkdtemp(prefix="appix_measure_"); files = make_files(work); lab.adb("shell", "mkdir", "-p", REMOTE_IN)
-    have = lab.adb("shell", "ls", REMOTE_IN).stdout.decode()
-    for n in files:
-      if f"{n}.wav" not in have: lab.adb("push", f"{work}/{n}.wav", f"{REMOTE_IN}/{n}.wav", timeout=300)
+    lab = SteadyLab(a.serial); work = tempfile.mkdtemp(prefix="appix_measure_"); files = make_files(work)
+    for n in files: lab.put(f"{work}/{n}.wav", f"{n}.wav")
     lab.set(**{"usb.sampleFormat": "AUTO", "usb.sampleRateHz": 0, "usb.noHeadroomGain": False, "usb.noDvc": False, "usb.noEquTone": False})
     before = lab.send("status"); json.dump(before, open(f"{work}/before.json", "w")); print("saved settings:", f"{work}/before.json", lab.send("saveQueue")); lab.set(eqSnapshot=True, stateSnapshot=True)
     open(f"{work}/settings.txt", "wb").write(lab.adb("exec-out", "run-as", PACKAGE, "cat", "files/lab/settings.txt").stdout)

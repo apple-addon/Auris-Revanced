@@ -150,8 +150,45 @@ class PlayerSheetMotion(
         else -> Float.NaN
     }
 
+    /** Built under a finger that rests on the bar, and nothing has come of it yet. See [touch]. */
+    private var prepared = false
+
+    /**
+     * A finger rests on the bar. The player is put together now, folded into the bar exactly as at
+     * the start of a pull, so that a tap finds it ready: building it takes 80 ms on a fast phone and
+     * several times that on a slow one, and all of it used to lie between the tap and the first movement.
+     */
+    override fun touch() {
+        if (shown() || holding) return
+        settle?.cancel()
+        closing = false
+        prepared = true
+        dock.beginPanelTravel()
+        held = travel()
+        setShown(true)
+    }
+
+    /** The finger went elsewhere, or lifted without a tap. */
+    override fun untouch() {
+        if (!prepared) return
+        prepared = false
+        dismissQuietly()
+    }
+
     /** A tap on the mini player. */
     fun open() {
+        if (prepared) {
+            prepared = false
+            com.music.bitchord.data.TransitionLog.open { "player opens, built under the finger" }
+            GlassMotion.sheet.moved()
+            settle = scope.launch {
+                withTimeoutOrNull(LAYOUT_WAIT_MS) { snapshotFlow { laidOut }.first { it } }
+                slide(from = held, to = 0f)
+                held = Float.NaN
+                GlassMotion.sheet.settled()
+            }
+            return
+        }
         if (shown()) {
             // Tapped while still on its way down: back up from where it is.
             if (closing && holding) {
@@ -264,6 +301,12 @@ class PlayerSheetMotion(
     }
 
     override fun drag(delta: Float) {
+        if (prepared) {
+            prepared = false
+            com.music.bitchord.data.TransitionLog.open { "player is pulled up" }
+            pullStartAt = held
+            pullStartNanos = System.nanoTime()
+        }
         if (!holding) {
             // Only upwards starts one, and only from a closed player: a
             // downward drag on the bar has nothing to pull.

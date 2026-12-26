@@ -29,6 +29,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -38,43 +39,58 @@ import numpy as np
 
 PACKAGE = "app.appix.music"
 ACTION = "com.music.bitchord.AUDIO_LAB"
-REMOTE_IN = f"/sdcard/Android/data/{PACKAGE}/files/lab_in"
+# Inside the app's own folder: HyperOS does not let an app read what adb has put into Android/data.
+REMOTE_IN = f"/data/user/0/{PACKAGE}/files/lab_in"
 ADB = os.environ.get("ADB", "/root/android-sdk/platform-tools/adb")
 
 
 class Lab:
-    def __init__(self, serial: str):
+    def __init__(self, serial: str, mixer: bool = False):
         self.serial = serial
+        self.mixer = mixer
 
     def adb(self, *args: str, timeout: int = 60) -> subprocess.CompletedProcess:
         return subprocess.run([ADB, "-s", self.serial, *args], timeout=timeout,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def send(self, cmd: str, **extras) -> dict:
-        """One AUDIO_LAB broadcast; returns its single logcat reply."""
-        self.adb("logcat", "-c")
+        """One AUDIO_LAB broadcast; the phone itself waits for the reply, so one trip over the line."""
         parts = ["am", "broadcast", "-a", ACTION, "-p", PACKAGE, "--es", "cmd", cmd]
         for k, v in extras.items():
             if isinstance(v, bool):
                 parts += ["--ez", k, "true" if v else "false"]
             elif isinstance(v, int):
-                parts += ["--el", k, str(v)]
+                parts += ["--el" if k in ("capBytes", "posMs", "bytes", "waitMs") else "--ei", k, str(v)]
             else:
-                parts += ["--es", k, v]
-        self.adb("shell", " ".join(shlex.quote(p) for p in parts))
-        for _ in range(60):
-            out = self.adb("logcat", "-d", "-s", "AUDIO_LAB:I").stdout.decode(errors="replace")
-            for line in out.splitlines():
-                m = re.search(r"AUDIO_LAB: (\w+) (\{.*\})\s*$", line)
-                if m and m.group(1) == cmd:
-                    return json.loads(m.group(2))
-            time.sleep(0.25)
-        raise RuntimeError(f"no AUDIO_LAB reply to {cmd}")
+                parts += ["--es", k, str(v)]
+        line = " ".join(shlex.quote(p) for p in parts)
+        out = self.adb("shell", f"logcat -c; {line} >/dev/null; for i in $(seq 80); do "
+                       f"r=$(logcat -d -s AUDIO_LAB:I | grep -E 'AUDIO_LAB: ({cmd}|error) ' | tail -1); "
+                       "[ -n \"$r\" ] && break; sleep 0.1; done; echo \"$r\"").stdout.decode(errors="replace")
+        m = re.search(r"AUDIO_LAB: (\w+) (\{.*\})\s*$", out.strip())
+        if not m or m.group(1) != cmd:
+            raise RuntimeError(f"no reply to {cmd}: {out[-300:]}")
+        return json.loads(m.group(2))
+
+    def put(self, path: str, name: str) -> None:
+        """A test file into the app's folder, unless it is there in the same size."""
+        size = str(os.path.getsize(path))
+        if self.adb("shell", f"run-as {PACKAGE} stat -c %s files/lab_in/{name} 2>/dev/null").stdout.decode().strip() == size:
+            return
+        tmp = f"/data/local/tmp/appix_{name}"
+        self.adb("push", path, tmp, timeout=300)
+        self.adb("shell", f"chmod 644 {tmp}; run-as {PACKAGE} sh -c 'mkdir -p files/lab_in; cat > files/lab_in/{name}' < {tmp}; rm -f {tmp}", timeout=120)
 
     def set(self, **settings) -> None:
         self.send("set", json=json.dumps(settings))
 
     def capture(self, uri: str, tag: str, cap_bytes: int, wait_s: float) -> tuple[bytes, dict]:
+        if self.mixer:  # nothing exclusive to arm: listen in once the song runs
+            self.send("play", uri=uri, posMs=500)
+            time.sleep(1.2)
+            meta = self.send("capture", tag=tag, bytes=cap_bytes, waitMs=1500)
+            self.send("pause")
+            return self.adb("exec-out", "run-as", PACKAGE, "cat", f"files/lab/cap_{tag}.bin", timeout=60).stdout, meta
         self.send("play", uri=uri, capBytes=cap_bytes, posMs=500)
         time.sleep(wait_s)
         meta = self.send("take", tag=tag)
@@ -121,15 +137,15 @@ def main() -> int:
                     help="no USB DAC: read the sound before Android's own output (Bluetooth, speaker, cable)")
     ap.add_argument("--driver", default=None, help="with --mixer: AUDIO_TRACK, AAUDIO, HI_RES or OPENSL_ES")
     args = ap.parse_args()
-    lab = Lab(args.serial)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # a stop still puts the settings back
+    lab = Lab(args.serial, args.mixer)
     work = args.files or tempfile.mkdtemp(prefix="auris_lab_")
     files = make_files(work)
-    lab.adb("shell", "mkdir", "-p", REMOTE_IN)
     for name in files:
         for ext in (".wav", ".flac", ".m4a"):
             path = os.path.join(work, name + ext)
             if os.path.exists(path):
-                lab.adb("push", path, f"{REMOTE_IN}/{name}{ext}", timeout=120)
+                lab.put(path, name + ext)
 
     before = lab.send("status")
     queue = lab.send("saveQueue")
@@ -202,6 +218,7 @@ def main() -> int:
         rate_out = int(meta.get("rateHz") or 0)
         if wire not in (16, 24, 32) or not data:
             results.append((case, False, f"no capture (wire={wire}, bytes={len(data)}) meta={meta}"))
+            print("FAIL " + case + ": " + results[-1][2], flush=True)
             return
         cap = decode(data, wire)
         shift = wire - src_bits
@@ -239,10 +256,11 @@ def main() -> int:
     try:
         if args.only == "all":
             # Lossless, untouched: the DAC gets the file's own depth, bit for bit.
-            for name, ext in [("w16_44", ".wav"), ("w24_44", ".wav"), ("w24_96", ".wav"), ("w32_96", ".wav"),
+            for name, ext in [("w16_44", ".wav"), ("w24_44", ".wav"), ("w24_96", ".wav"), *([] if args.mixer else [("w32_96", ".wav")]),
                               ("w16_44", ".flac"), ("w24_96", ".flac"), ("w16_44", ".m4a"), ("w24_96", ".m4a")]:
                 check(f"Hybrid nothing on {name}{ext}", name, ext, "exact")
-            for name, ext in [("w16_44", ".m4a"), ("w24_96", ".flac"), ("w32_96", ".wav")]:
+            # Android's own output carries 24 bits exactly, no more.
+            for name, ext in [("w16_44", ".m4a"), ("w24_96", ".flac")] + ([] if args.mixer else [("w32_96", ".wav")]):
                 check(f"Bit Perfect {name}{ext}", name, ext, "exact", engine="PURE_BIT_PERFECT")
             check("Bit Perfect ignores EQ w16_44.m4a", "w16_44", ".m4a", "exact",
                   engine="PURE_BIT_PERFECT", eqEnabled=True, eqBandAt=[1000, 6])
@@ -284,8 +302,8 @@ def make_files(work: str) -> dict[str, tuple[int, int, np.ndarray]]:
     """Quiet stereo noise (-50 dBFS) with random low bits, as WAV, FLAC and ALAC."""
     rng = np.random.default_rng(1234)
     out = {}
-    for name, bits, rate, secs in [("w16_44", 16, 44100, 6), ("w24_44", 24, 44100, 6), ("w24_96", 24, 96000, 6),
-                                   ("w32_96", 32, 96000, 6), ("l16_44", 16, 44100, 90)]:
+    for name, bits, rate, secs in [("w16_44", 16, 44100, 24), ("w24_44", 24, 44100, 24), ("w24_96", 24, 96000, 24),
+                                   ("w32_96", 32, 96000, 24), ("l16_44", 16, 44100, 90)]:
         full = 2 ** (bits - 1) - 1
         x = np.clip((rng.standard_normal((rate * secs, 2)) * 10 ** (-50 / 20) * full * 0.3).astype(np.int64), -full, full)
         if bits == 16:
