@@ -86,7 +86,7 @@ fun AppleRadioScreen(
             contentPadding = contentPadding,
         ) {
             if (title != null) {
-                item(key = "apple-radio:title") { AppleLargeTitle(title = title, topPadding = 0.dp) }
+                item(key = "apple-radio:title") { AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 18.dp) }
             }
             when (val page = state) {
                 is UiState.Loading -> feedSkeleton(firstIsHero = false)

@@ -149,7 +149,7 @@ fun AppleLibraryScreen(
         ) {
             if (title != null) {
                 item(key = "apple-library:title") {
-                    AppleLargeTitle(title = title, topPadding = 0.dp, onMore = onEdit)
+                    AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 10.dp, onMore = onEdit)
                 }
             }
             if (pins.isNotEmpty()) {
@@ -205,6 +205,8 @@ fun AppleLibraryScreen(
                     }
                     if (visible.isNotEmpty()) {
                         item(key = "apple-library:recent-header") {
+                            // Apple's stands 50dp below the last category, to its middle.
+                            Spacer(Modifier.height(23.dp))
                             AppleSectionHeader(
                                 title = gridTitle ?: stringResource(Res.string.apple_recently_added),
                             )
@@ -323,7 +325,7 @@ private fun AppleTileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 6.dp, bottom = 15.dp),
         horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
     ) {
         items.forEach { item ->

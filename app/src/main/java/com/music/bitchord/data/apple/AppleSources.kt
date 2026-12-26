@@ -1044,6 +1044,7 @@ internal fun AppleItem.song(configId: String): Song {
         discNumber = discNumber?.takeIf { it > 0 },
         // From 0.7 up, as Apple's own app has it (Musicify `MediaEntity.isPopular`).
         popular = (popularity ?: 0.0) >= 0.7,
+        releaseYear = releaseDate?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) },
     )
     // When the row already names a motion rendition, hand it to the player
     // instead of making it search the catalogue again.
@@ -1364,7 +1365,8 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         null
     }
     return item?.copy(
-        heroArtworkUrl = heroArtworkURL,
+        // On Air Now shows the show; the station's own mark stays on its tile.
+        heroArtworkUrl = heroArtworkURL ?: showArtworkURL?.takeIf { isLive },
         badge = onAir ?: badge,
         description = description,
         isLive = isLive,
@@ -1383,7 +1385,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         motionPreviewUrl = motionPreviewURL,
         motionTallPreviewUrl = motionTallPreviewURL,
         motionInLists = motionInLists,
-        pageBackgroundColor = item.pageBackgroundColor ?: pageBackgroundColor,
+        pageBackgroundColor = item.pageBackgroundColor ?: showBackgroundColor?.takeIf { isLive } ?: pageBackgroundColor,
         explicit = item.explicit || explicit == true ||
             contentRating?.equals("explicit", ignoreCase = true) == true,
         albumName = albumName.takeIf { it.isNotBlank() },

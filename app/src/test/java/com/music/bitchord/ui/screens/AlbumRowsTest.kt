@@ -66,6 +66,14 @@ class AlbumRowsTest {
     }
 
     @Test
+    fun `how long ago is short in English, and in Android's words elsewhere`() {
+        fun ago(minutes: Long, language: String = "en") =
+            com.music.bitchord.ui.timeAgo(java.time.Instant.now().minusSeconds(minutes * 60 + 5), java.util.Locale(language), short = true)
+        assertEquals(listOf(null, "5m ago", "2hr ago", "1d ago", "2w ago", "3mo ago", "1y ago"), listOf(0L, 5, 130, 1500, 20_500, 135_000, 530_000).map { ago(it) })
+        assertTrue(ago(1500, "hi")!!.contains("दिन"))
+    }
+
+    @Test
     fun `several names in the credit are seen before the songs are there`() {
         assertTrue(namesSeveral("Sachin-Jigar, Anirudh Ravichander, Kumaar & Priya Saraiya")); assertTrue(namesSeveral("Various Artists"))
         assertFalse(namesSeveral("The Weeknd")); assertFalse(namesSeveral(""))

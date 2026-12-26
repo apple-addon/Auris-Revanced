@@ -59,7 +59,7 @@ internal fun notesUpToMore(text: String, more: String, ink: Color, fits: (Annota
     return upTo(least)
 }
 
-/** An album or playlist from Apple's catalogue or library: the pages whose top bar is Apple's own, share and menu. */
+/** An album, playlist or artist from Apple's catalogue or library: the pages whose top bar is Apple's own, share and menu. */
 internal fun DetailPage.isAppleRelease(): Boolean =
-    appleCatalogue && (type == BrowseType.ALBUM || type == BrowseType.PLAYLIST) && editorialDestination == null &&
+    appleCatalogue && (type == BrowseType.ALBUM || type == BrowseType.PLAYLIST || type == BrowseType.ARTIST) && editorialDestination == null &&
         !browseId.startsWith("apple:library:") && !browseId.startsWith("apple:charts")

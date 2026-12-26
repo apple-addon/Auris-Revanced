@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.theme.AppleCollectionScheme
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkThreeByTwo
 import com.music.bitchord.ui.components.thumbnailBorder
@@ -755,7 +756,7 @@ private fun AppleEditorialTrackPages(
                                 .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerSmall))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(12.dp))
                         Box(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -1249,7 +1250,7 @@ private fun AppleRadioLogoWall(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                    .padding(horizontal = PAGE_GUTTER, vertical = 9.5.dp),
                 horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
             ) {
                 row.forEach { item ->
@@ -1299,11 +1300,15 @@ private fun AppleRadioOnAir(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(element.items, key = { index, item -> "on-air:$index:${item.stationId ?: item.title}" }) { _, item ->
+                // The card wears the colour of the show that is on, as Apple's does.
+                val fill = pageColour(item.pageBackgroundColor)
+                val ink = if (fill == null) MaterialTheme.colorScheme.onBackground else if (AppleCollectionScheme.takesWhiteType(fill)) Color.White else Color.Black
+                val quiet = if (fill == null) MaterialTheme.colorScheme.onSurfaceVariant else ink.copy(alpha = 0.7f)
                 Column(
                     Modifier
                         .width(AppleTokens.OnAirCardWidth)
                         .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(fill ?: MaterialTheme.colorScheme.surfaceVariant)
                         .longPressMenuClickable(
                                 onClick = { onItemClick(item, element.title) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
@@ -1317,7 +1322,8 @@ private fun AppleRadioOnAir(
                             .background(Color.White),
                     ) {
                         AsyncImage(
-                            model = item.thumbnailUrl?.artworkAt(HEADER_ART_PX),
+                            // The show's own picture where Apple has one, else the station's.
+                            model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
                             contentDescription = item.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -1325,26 +1331,15 @@ private fun AppleRadioOnAir(
                     }
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         if (item.badge.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                item.logoUrl?.let { logo ->
-                                    AsyncImage(
-                                        model = logo,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Text(
-                                    text = item.badge,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = AppleTokens.FootnoteSize,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = item.badge,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = AppleTokens.FootnoteSize,
+                                ),
+                                color = quiet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         ExplicitTitleText(
                             text = item.title,
@@ -1354,7 +1349,7 @@ private fun AppleRadioOnAir(
                                 lineHeight = 21.sp,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1365,7 +1360,7 @@ private fun AppleRadioOnAir(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = AppleTokens.SubheadSize,
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = quiet,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1378,7 +1373,7 @@ private fun AppleRadioOnAir(
                                     fontSize = AppleTokens.SubheadSize,
                                     fontWeight = FontWeight.Medium,
                                 ),
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (fill == null) MaterialTheme.colorScheme.primary else ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -1400,6 +1395,10 @@ private fun AppleRadioOnAir(
         }
     }
 }
+
+/** "#2c172c" as a colour, or null for what is none. */
+private fun pageColour(hex: String?): Color? =
+    hex?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
 
 /** Whether a tap or a hold on this card has anything to act on; stations count. */
 val ShelfItem.hasDestination: Boolean

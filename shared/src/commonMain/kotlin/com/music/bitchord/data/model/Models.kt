@@ -221,6 +221,8 @@ data class Song(    val videoId: String,
     val discNumber: Int? = null,
     /** One of its album's best-loved songs: Apple puts a dot beside those. */
     val popular: Boolean = false,
+    /** "2016": the year it came out, where the catalogue says so. */
+    val releaseYear: String? = null,
 ) {
     /** Whether Play, the queue and downloads may take this row of a list. */
     val queueable: Boolean get() = !unavailable && !musicVideo

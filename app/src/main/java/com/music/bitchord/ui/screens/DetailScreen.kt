@@ -295,7 +295,7 @@ private val ARTIST_PLAY_BUTTON = 70.dp
 
 /** A larger share of a smaller circle than the release headers' 0.44. */
 private const val ARTIST_PLAY_ICON_SCALE = 0.56f
-private val ARTIST_SIDE_BUTTON = 52.dp
+private val ARTIST_SIDE_BUTTON = 48.dp
 private val ARTIST_ACTION_GAP = 24.dp
 
 /** The title logo's widest share of the page, and tallest share of the photo. */
@@ -804,6 +804,20 @@ fun DetailScreen(
             ?.let { open -> { open(songs) } },
     )
 
+    // An Apple artist's menu hangs there too, and its share button beside it, as in Apple's app; the dots
+    // used to stand alone under the name, level with nothing.
+    val appleArtist = isArtist && page.appleCatalogue
+    if (appleArtist) {
+        com.music.bitchord.ui.components.PageMenu.Offer(
+            listOfNotNull(
+                onArtistStation?.let { AnchoredMenu.Option(stringResource(R.string.play_station), Icons.Rounded.Radio, onClick = it) },
+                albumsShelf?.let { shelf -> AnchoredMenu.Option(stringResource(R.string.albums), Icons.Rounded.Album) { onActiveShelfChange(shelf) } },
+                singlesShelf?.let { shelf -> AnchoredMenu.Option(stringResource(R.string.singles_eps), Icons.Rounded.MusicNote) { onActiveShelfChange(shelf) } },
+                onHideArtist?.let { AnchoredMenu.Option(stringResource(R.string.hide_artist), Icons.Rounded.VisibilityOff, onClick = it) },
+            ),
+        )
+    }
+
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
     // needs that scrolling can't give it. Off by default and reset with the
@@ -1139,6 +1153,8 @@ fun DetailScreen(
                         // Over a playlist's tall picture Apple counts its own bar, 56dp, whatever ours is.
                         topPadding = if (uberRelease && page.type == BrowseType.PLAYLIST) {
                             com.music.bitchord.ui.components.topWindowInset() + 56.dp
+                        } else if (uberRelease) {
+                            topBarContentPadding() + 17.dp
                         } else {
                             topBarContentPadding() + 8.dp
                         },
@@ -1205,7 +1221,7 @@ fun DetailScreen(
 
             if (isArtist && !nothingHere) {
                 item(key = "artist-meta") {
-                    ArtistMetaRow(
+                    if (appleArtist && spotifyStats == null) Spacer(Modifier.height(10.dp)) else ArtistMetaRow(
                         page = page,
                         palette = palette,
                         albumsShelf = albumsShelf,
@@ -1254,6 +1270,8 @@ fun DetailScreen(
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
                         playColor = appleArt?.keyColor?.let { Color(it) },
+                        // Apple's "i": who they are, in its own words.
+                        about = page.description?.takeIf { appleArtist && it.isNotBlank() }?.let { page.title to it },
                     )
                 }
             }
@@ -1344,6 +1362,7 @@ fun DetailScreen(
                         val topKeys = remember(topColumns) { uniqueKeys(topColumns) { it.first().videoId } }
                         val songsTitle = stringResource(R.string.top_songs)
                         SectionHeading(
+                            chevron = page.appleCatalogue,
                             title = songsTitle,
                             palette = palette,
                             // The row stops at twenty; Apple has hundreds.
@@ -1368,7 +1387,17 @@ fun DetailScreen(
                             },
                             horizontalPadding = ARTIST_CONTENT_GUTTER,
                         )
-                        BoxWithConstraints {
+                        if (page.appleCatalogue) {
+                            AppleTopSongs(
+                                songs = top.take(APPLE_TOP_SONGS),
+                                palette = palette,
+                                downloadedTint = downloadedTint,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                onSongClick = { onSongClick(top, top.indexOf(it)) },
+                                onSongLongPress = onSongLongPress,
+                            )
+                        } else BoxWithConstraints {
                             val columnWidth = trackColumnWidth(maxWidth)
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
@@ -1659,7 +1688,9 @@ fun DetailScreen(
                     }
                     val displayKeys = rememberShelfKeys(displayItems)
                     val years = remember(shelf.items, page.title) { shelf.showsYears(page.title) }
-                    Column(Modifier.padding(top = 22.dp)) {
+                    if (appleArtist && shelf.layout == ESSENTIAL_ALBUMS_VIEW && shelf.items.all { it.description.isNotBlank() }) {
+                        AppleEssentialAlbums(shelf, palette, onSectionItemClick, onSectionItemLongPress)
+                    } else Column(Modifier.padding(top = 22.dp)) {
                         SectionHeading(
                             title = shelf.title,
                             palette = palette,
@@ -2854,7 +2885,8 @@ private fun AppleReleaseHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(horizontal = 36.dp),
+                        // Apple's runs to 35dp from the screen's edges before it takes a second line.
+                        .padding(horizontal = if (page.appleCatalogue) 16.dp else 36.dp),
                 ) {
                     Text(
                         text = page.title,
@@ -3138,11 +3170,17 @@ private fun AppleNotesPreview(
             )
         }
     }
-    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { open }, { open = true }) {
+    AppleNotesSheet(open, { open = it }, title, text)
+}
+
+/** The whole of Apple's notes, or of an artist's life, over the lower part of the page. */
+@Composable
+private fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: String, text: String) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { open }, { onOpen(true) }) {
         // Apple's sheet wears the app's theme: white by day, black by night.
         val sheet = LocalAppScheme.current ?: MaterialTheme.colorScheme
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { open = false },
+            onDismissRequest = { onOpen(false) },
             // To the very bottom of the screen: inset, the page showed through
             // the strip where the navigation bar is.
             properties = androidx.compose.ui.window.DialogProperties(
@@ -3167,7 +3205,7 @@ private fun AppleNotesPreview(
                         onClickLabel = appText("Close"),
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
-                    ) { open = false },
+                    ) { onOpen(false) },
             ) {
                 Column(
                     modifier = Modifier
@@ -3176,8 +3214,8 @@ private fun AppleNotesPreview(
                         // short note left a page of white under it (2026-12-22).
                         .heightIn(max = com.music.bitchord.ui.theme.windowHeightDp() * 0.78f)
                         .drawerPlace(sheetMotion)
-                        .nestedScroll(rememberDrawerScroll(sheetMotion) { open = false })
-                        .drawerDrag(sheetMotion) { open = false }
+                        .nestedScroll(rememberDrawerScroll(sheetMotion) { onOpen(false) })
+                        .drawerDrag(sheetMotion) { onOpen(false) }
                         .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                         .background(sheet.background)
                         .clickable(
@@ -3273,6 +3311,107 @@ private fun AppleLine(palette: ArtworkPalette, start: Dp = PAGE_GUTTER, end: Dp 
 @Composable
 private fun airy(text: String, room: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit =
     if (LocalLayoutDirection.current == LayoutDirection.Rtl || text.any { it.code in 0x0590..0x10FF || it.code in 0xFB1D..0xFEFC }) 0.sp else room
+
+/** An artist's five best-known songs as Apple lists them: the album and its year instead of the artist's name again. */
+@Composable
+private fun AppleTopSongs(
+    songs: List<Song>,
+    palette: ArtworkPalette,
+    downloadedTint: Color?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    onSongClick: (Song) -> Unit,
+    onSongLongPress: (Song) -> Unit,
+) = Column(Modifier.padding(top = 4.dp)) {
+    songs.forEachIndexed { index, song ->
+        val from = listOfNotNull(song.albumName?.takeIf { it.isNotBlank() }, song.releaseYear).joinToString(" • ")
+        SongRow(
+            song = remember(song, from) { if (from.isEmpty()) song else song.copy(artist = from) },
+            onClick = { onSongClick(song) },
+            onLongPress = { onSongLongPress(song) },
+            rowBackground = Color.Transparent,
+            subtitleColor = palette.appleQuiet(),
+            downloadedTint = downloadedTint,
+            isCurrent = song.isSameTrackAs(currentSong),
+            isPlaying = song.isSameTrackAs(currentSong) && isPlaying,
+            activeTint = palette.onBackground,
+            appleNowPlaying = true,
+            titleStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+            subtitleStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            artSize = 48.dp,
+            rowVerticalPadding = 4.dp,
+            showDuration = false,
+            artGap = 12.dp,
+            artCorner = 5.dp,
+            measure = SongRowMeasure(lineGap = 0.5.dp, moreTint = palette.onBackground, moreSize = 22.dp),
+        )
+        if (index < songs.lastIndex) AppleLine(palette, start = PAGE_GUTTER + 60.dp, end = 10.dp, thickness = 0.5.dp)
+    }
+}
+
+/** Apple's "i", the letter alone: the button is its circle. */
+private val InfoLetter: ImageVector by lazy {
+    ImageVector.Builder("InfoLetter", 24.dp, 24.dp, 24f, 24f).addPath(
+        pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+            "M12,3.6a1.9,1.9 0 1,1 0,3.8a1.9,1.9 0 1,1 0,-3.8z M9.2,9.6h4.4v8.2h1.7v2.1H8.9v-2.1h1.9v-6.1H9.2z",
+        ),
+        fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    ).build()
+}
+
+/** How many of them Apple shows under the name; the heading opens the rest. */
+private const val APPLE_TOP_SONGS = 5
+
+private const val ESSENTIAL_ALBUMS_VIEW = "featured-albums"
+
+/** "Essential Albums" as Apple has them: one under the other, each with what makes it one. */
+@Composable
+private fun AppleEssentialAlbums(
+    shelf: HomeShelf,
+    palette: ArtworkPalette,
+    onClick: (ShelfItem) -> Unit,
+    onLongPress: ((ShelfItem) -> Unit)?,
+) = Column(Modifier.padding(top = 22.dp)) {
+    SectionHeading(title = shelf.title, palette = palette, horizontalPadding = ARTIST_CONTENT_GUTTER)
+    shelf.items.forEachIndexed { index, item ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .longPressMenuClickable(onClick = { onClick(item) }, onLongClick = onLongPress?.let { { it(item) } })
+                .padding(start = PAGE_GUTTER, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        ) {
+            val cover = RoundedCornerShape(7.dp)
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(102.dp).clip(cover).thumbnailBorder(cover).background(palette.elevated),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                com.music.bitchord.ui.components.ExplicitTitleText(
+                    text = item.title,
+                    explicit = item.explicit,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                    color = palette.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = item.description,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    color = palette.appleQuiet(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Icon(BitChordIcons.ChevronRight, contentDescription = null, tint = palette.onBackground, modifier = Modifier.padding(start = 6.dp).size(22.dp))
+        }
+        if (index < shelf.items.lastIndex) AppleLine(palette, start = PAGE_GUTTER + 114.dp, end = 28.dp, thickness = 0.5.dp)
+    }
+}
 
 /** "Disc 2", over the songs of an album that has more than one. */
 @Composable
@@ -3858,7 +3997,7 @@ private fun ArtistHeader(
 @Composable
 private fun appleUpdatedLabel(value: String): String? {
     val then = runCatching { Instant.parse(value) }.getOrNull() ?: return null
-    val ago = com.music.bitchord.ui.timeAgo(then, LocalConfiguration.current.locales[0]) ?: return uiText("Updated just now")
+    val ago = com.music.bitchord.ui.timeAgo(then, LocalConfiguration.current.locales[0], short = true) ?: return uiText("Updated just now")
     return uiText("Updated %1\$s", ago)
 }
 
@@ -4338,7 +4477,11 @@ private fun ActionRow(
     onToggleSubscription: (() -> Unit)? = null,
     /** Apple's fill for the Play circle; null gives it the page's type colour: white, or black on a page still in the light theme. */
     playColor: Color? = null,
+    /** An artist's name and life, behind the button before Play; Shuffle goes after it then. */
+    about: Pair<String, String>? = null,
 ) {
+    var reading by remember(about) { mutableStateOf(false) }
+    if (about != null) AppleNotesSheet(reading, { reading = it }, about.first, about.second)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -4346,7 +4489,14 @@ private fun ActionRow(
         horizontalArrangement = Arrangement.spacedBy(ARTIST_ACTION_GAP, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircleIconButton(
+        if (about != null) CircleIconButton(
+            icon = InfoLetter,
+            contentDescription = stringResource(R.string.about_artist),
+            palette = palette,
+            onClick = { reading = true },
+            size = ARTIST_SIDE_BUTTON,
+            lightFill = true,
+        ) else CircleIconButton(
             icon = BitChordIcons.Shuffle,
             contentDescription = stringResource(R.string.shuffle),
             palette = palette,
@@ -4374,6 +4524,16 @@ private fun ActionRow(
                 palette = palette,
                 onClick = { onToggleSubscription?.invoke() },
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
+                size = ARTIST_SIDE_BUTTON,
+                lightFill = true,
+            )
+        } else if (about != null) {
+            CircleIconButton(
+                icon = BitChordIcons.Shuffle,
+                contentDescription = stringResource(R.string.shuffle),
+                palette = palette,
+                onClick = onShuffle,
+                haptic = Haptic.Resume,
                 size = ARTIST_SIDE_BUTTON,
                 lightFill = true,
             )
@@ -4618,6 +4778,8 @@ private fun ArtistMetaRow(
                 palette = palette,
             )
         }
+        // An Apple artist's menu is in the bar.
+        if (page.appleCatalogue) return@Box
         val albumsLabel = stringResource(R.string.albums)
         val singlesLabel = stringResource(R.string.singles_eps)
         val hideLabel = stringResource(R.string.hide_artist)

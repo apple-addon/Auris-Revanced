@@ -285,6 +285,14 @@ class ScreenLab {
         "artist" to {
             Album(DetailPage(AppleSources.ARTIST_PREFIX + "1", "The Weeknd", "", null, UiState.Success(songs), BrowseType.ARTIST, sections = shelves.takeLast(2).map { it.copy(title = "Essential Albums") }, description = "Born in Toronto.", appleCatalogue = true))
         },
+        "artist_apple" to {
+            Album(DetailPage(
+                AppleSources.ARTIST_PREFIX + "2", "The Weeknd", "", null,
+                UiState.Success(List(6) { songs[0].copy(videoId = "t$it", title = listOf("Starboy (feat. Daft Punk)", "Blinding Lights", "One Of The Girls")[it % 3], albumName = "Starboy", releaseYear = "2016", isExplicit = it % 2 == 0) }),
+                BrowseType.ARTIST, appleCatalogue = true, description = "Born in Toronto.", songsRoomId = "1",
+                sections = listOf(shelves.first().copy(title = "Essential Albums", layout = "featured-albums", items = shelves.first().items.take(3).map { it.copy(description = "Clever production illuminates the singer\u2019s dark and absorbing fourth LP.") })),
+            ))
+        },
         "genre" to { Album(DetailPage(AppleSources.GENRE_PREFIX + "1", "Bollywood", "", null, UiState.Success(emptyList()), BrowseType.OTHER, sections = shelves, appleCatalogue = true)) },
         "flow" to { Flow(FlowStatus(true, 12, 5), UiState.Success(songs)) },
         "flow_locked" to { Flow(FlowStatus(false, 2, 1), UiState.Success(emptyList())) },

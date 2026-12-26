@@ -129,6 +129,7 @@ fun AppleHomeScreen(
                     AppleLargeTitle(
                         title = title,
                         topPadding = 0.dp,
+                        bottomPadding = 13.dp,
                         avatarUrl = avatarUrl,
                         avatarInitials = avatarInitials,
                         onAvatarClick = onAvatarClick,
@@ -612,7 +613,7 @@ private fun AppleHeroCarousel(
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.5.dp),
         ) {
             itemsIndexed(
                 shelf.items,

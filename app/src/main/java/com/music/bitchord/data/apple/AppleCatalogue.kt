@@ -2114,6 +2114,9 @@ data class AppleEditorialItem(
     /** The show after it, and when it starts. */
     @SerialName("nextShow") val nextShow: String = "",
     @SerialName("nextShowStart") val nextShowStart: String? = null,
+    /** The picture and colour of the show that is on now. */
+    @SerialName("showArtworkURL") val showArtworkURL: String? = null,
+    @SerialName("showBackgroundColor") val showBackgroundColor: String? = null,
     @SerialName("logoURL") val logoURL: String? = null,
     @SerialName("isEpisode") val isEpisode: Boolean = false,
     /** The radio show this episode belongs to. */

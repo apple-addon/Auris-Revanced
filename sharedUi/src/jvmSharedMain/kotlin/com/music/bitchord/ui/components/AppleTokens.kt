@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.sp
  */
 object AppleTokens {
     /** `dynamic_grid_item_spacing_gutter` — the gap between grid cells. */
-    val GridGutter = 10.dp
+    val GridGutter = 12.dp
 
     /** `grid_bottom_padding` — the breathing room under a grid. */
     val GridBottomPadding = 12.dp
@@ -28,8 +28,8 @@ object AppleTokens {
     /** `corner_radius_l` — sheets and large surfaces. */
     val CornerLarge = 10.dp
 
-    /** `radio_live_tile_corner_radius` — live station tiles. */
-    val LiveTileRadius = 20.dp
+    /** Live station tiles and the On Air cards: 11 on Apple's own Radio page (2026-12-26); Musicify's 20 is an older look. */
+    val LiveTileRadius = 11.dp
 
     /** `MusicTitle2` — the 20sp bold heading above a shelf. */
     val SectionTitleSize = 20.sp
@@ -115,7 +115,7 @@ object AppleTokens {
     val OnAirCardWidth = 316.dp
 
     /** The width of a Home hero card, leaving the next one peeking. */
-    val HomeHeroWidth = 234.dp
+    val HomeHeroWidth = 240.dp
 
     /** `corner_radius_xl`, the power swoosh card's corner. */
     val HeroCorner = 14.dp

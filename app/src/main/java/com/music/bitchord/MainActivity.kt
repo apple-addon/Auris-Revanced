@@ -8674,7 +8674,7 @@ private fun RootOverlays(
                     }
                 },
             // The page's own menu holds what its bar has no button for.
-            onSort = if (detail?.isAppleRelease() == true && detail.browseId == target.browseId &&
+            onSort = if (detail?.isAppleRelease() == true && detail.type != BrowseType.ARTIST && detail.browseId == target.browseId &&
                 (detail.songs as? UiState.Success)?.data.orEmpty().size > 1
             ) {
                 {

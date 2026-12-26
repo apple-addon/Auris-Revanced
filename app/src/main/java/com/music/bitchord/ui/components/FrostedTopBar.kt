@@ -492,12 +492,17 @@ private const val INBOX_CHECK_MS = 5 * 60_000L
 internal fun TopBarPageMenuButton(offered: Boolean) {
     val menu = PageMenu.current
     TopBarSlot(offered && menu != null) {
-        IconButton(onClick = { PageMenu.current?.invoke() }) {
-            Icon(
-                Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.more),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+        // Kept while the button goes with its page.
+        val last = remember { arrayOf(PageMenu.options) }
+        PageMenu.options.takeIf { it.isNotEmpty() || menu != null }?.let { last[0] = it }
+        MenuAnchor(options = last[0]) { openHere ->
+            IconButton(onClick = { if (last[0].isEmpty()) PageMenu.current?.invoke() else openHere() }) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.more),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }

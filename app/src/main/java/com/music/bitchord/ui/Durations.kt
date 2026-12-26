@@ -32,7 +32,8 @@ internal fun songsAndTime(context: Context, songs: Int, minutes: Int): String {
 }
 
 /** "3 days ago" in Android's own words, in every language it knows; null for the last minute. */
-internal fun timeAgo(then: java.time.Instant, locale: java.util.Locale): String? {
+internal fun timeAgo(then: java.time.Instant, locale: java.util.Locale, short: Boolean = false): String? {
+    if (short && locale.language == "en") return shortTimeAgo(then)
     val age = java.time.Duration.between(then, java.time.Instant.now())
     val days = age.toDays()
     val (count, unit) = when {
@@ -52,4 +53,19 @@ internal fun timeAgo(then: java.time.Instant, locale: java.util.Locale): String?
         android.icu.text.DisplayContext.CAPITALIZATION_NONE,
     )
         .format(count.toDouble(), android.icu.text.RelativeDateTimeFormatter.Direction.LAST, unit)
+}
+
+/** "1d ago", "2hr ago", "3w ago", as Apple writes it. Samsung's Android spells even its narrowest style out. */
+private fun shortTimeAgo(then: java.time.Instant): String? {
+    val age = java.time.Duration.between(then, java.time.Instant.now())
+    val days = age.toDays()
+    return when {
+        age.toMinutes() < 1 -> null
+        age.toMinutes() < 60 -> "${age.toMinutes()}m ago"
+        age.toHours() < 24 -> "${age.toHours()}hr ago"
+        days < 7 -> "${days}d ago"
+        days < 35 -> "${days / 7}w ago"
+        days < 365 -> "${days / 30}mo ago"
+        else -> "${days / 365}y ago"
+    }
 }
