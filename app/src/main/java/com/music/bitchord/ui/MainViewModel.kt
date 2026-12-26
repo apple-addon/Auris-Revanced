@@ -7504,6 +7504,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
             requestId = requestId,
         )
+        val openedAt = SystemClock.elapsedRealtime()
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
@@ -7545,6 +7546,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             requestId = requestId,
                         )
                     } else if (content != kept) {
+                        untilPageRests(openedAt, filled = kept != null || known.isNotEmpty())
                         draw(content)
                     }
                 }
@@ -7586,6 +7588,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             songs = UiState.Loading,
             type = BrowseType.OTHER,
         )
+        val openedAt = SystemClock.elapsedRealtime()
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
@@ -7601,13 +7604,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             result.onSuccess { details ->
                 val empty = details.heroes.isEmpty() && details.shelves.isEmpty()
-                if (details != kept && !(empty && kept != null)) applyAppleEditorial(browseId, details)
+                if (details != kept && !(empty && kept != null)) {
+                    untilPageRests(openedAt, filled = kept != null)
+                    applyAppleEditorial(browseId, details)
+                }
             }.onFailure { failure ->
                 if (_detailStack.value.firstOrNull { it.browseId == browseId }?.sections.isNullOrEmpty()) {
                     setApplePage(browseId, UiState.Error(failure.friendly()))
                 }
             }
         }
+    }
+
+    /**
+     * Holds an answer until the page opened at [openedAt] has stopped moving: built in the middle
+     * of the movement, it made the page stand still for two or three frames.
+     */
+    private suspend fun untilPageRests(openedAt: Long, filled: Boolean) {
+        val left = openedAt + (if (filled) PAGE_AT_REST_MS else PAGE_NEARLY_AT_REST_MS) - SystemClock.elapsedRealtime()
+        if (left > 0) delay(left)
     }
 
     private var pagesAheadJob: kotlinx.coroutines.Job? = null
@@ -7828,8 +7843,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (rows.isFailure && (showedKept || showedFirst)) return@launch
             // The answer used to land in the middle of the page's movement, which stood still for two
             // or three frames while everything was built once more.
-            val rests = openedAt + (if (showedKept) PAGE_AT_REST_MS else PAGE_NEARLY_AT_REST_MS) - SystemClock.elapsedRealtime()
-            if (rests > 0) delay(rests)
+            untilPageRests(openedAt, filled = showedKept)
             if (album || artist) rows.getOrNull()?.takeIf { it.isNotEmpty() }?.let { items ->
                 ReadyPages.keep(
                     listenerKey().orEmpty(), browseId,
