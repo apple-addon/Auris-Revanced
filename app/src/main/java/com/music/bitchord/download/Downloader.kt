@@ -254,8 +254,6 @@ object Downloader {
                 .url(url)
                 .header("Range", "bytes=$position-${position + length - 1}")
                 .apply {
-                    // Nobody listens to a download: it neither needs the account's turn nor takes it.
-                    if (com.music.bitchord.data.OwnNames.has(url.toHttpUrlOrNull()?.host)) header("X-Appix-Download", "1")
                     StreamResolver.mediaHeadersFor(url)
                         .forEach { (name, value) -> header(name, value) }
                 }
