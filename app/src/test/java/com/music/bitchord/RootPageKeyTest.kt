@@ -44,6 +44,15 @@ class RootPageKeyTest {
         assertEquals("VLplaylist", key(sheets = sheets, detail = playlist))
     }
 
+    @Test fun `the party opens over whatever page the player was opened from`() {
+        val nav = RootNav().apply { showListenTogether = true }
+        assertEquals("listen_together", key(nav = nav, sheets = RootSheets().apply { showHistory = true }))
+        assertEquals("listen_together", key(nav = nav, sheets = RootSheets().apply { showFlow = true }))
+        assertEquals("listen_together", key(nav = nav, detail = playlist))
+        nav.showListenTogether = false
+        assertEquals("history", key(nav = nav, sheets = RootSheets().apply { showHistory = true }))
+    }
+
     @Test fun `Settings still wins over a detail page and over Genres`() {
         val nav = RootNav().apply {
             showSettings = true

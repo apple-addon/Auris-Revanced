@@ -64,6 +64,10 @@ class AudioLabReceiver : BroadcastReceiver() {
                     "capture" -> reply("capture", capture(app, intent))
                     "arm" -> {
                         ExclusiveUsbOutput.debugArmCapture = intent.getLongExtra("bytes", 1L shl 20)
+                        // No exclusive stream to wait for: the next sound for Android's output, from its first sample.
+                        if (!AppSettings.usbExclusiveOutput.value || ExclusiveUsbOutput.debugInstance?.isActive() != true) {
+                            mixerStart(ExclusiveUsbOutput.debugArmCapture)
+                        }
                         reply("arm", JSONObject().put("armed", ExclusiveUsbOutput.debugArmCapture))
                     }
                     "startcap" -> {

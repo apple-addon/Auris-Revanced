@@ -1560,7 +1560,7 @@ private fun BitChordApp(
     }
 
     val currentFeed = when {
-        nav.showSettings || nav.showAccounts || detail != null -> null
+        nav.showSettings || nav.showAccounts || nav.showListenTogether || detail != null -> null
         nav.selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
         nav.selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
         else -> null
@@ -3694,9 +3694,8 @@ private fun BitChordApp(
                 onDismissLyricsOffset = { sheets.showLyricsOffset = false },
                 onListenTogether = {
                     // The player is a sheet over the page, so it has to come down
-                    // for the page to be read at all.
+                    // for the page to be read at all. Back leads to the page under it.
                     dismissPlayer()
-                    nav.showSettings = true
                     nav.showListenTogether = true
                 },
                 onClearQueue = {
@@ -3731,10 +3730,10 @@ private fun BitChordApp(
         // Another page: the bar is whole again, unless the page is one left scrolled
         // down. Folded in Settings, it stayed folded over a Home that stood at its top.
         LaunchedEffect(
-            nav.selectedTab, nav.showSettings, nav.settingsCategory, nav.settingsSubScreen, nav.showAccounts, nav.showReplay, detail?.browseId,
+            nav.selectedTab, nav.showSettings, nav.settingsCategory, nav.settingsSubScreen, nav.showAccounts, nav.showReplay, nav.showListenTogether, detail?.browseId,
         ) {
             val deep = when {
-                nav.showSettings || nav.showAccounts || nav.showReplay -> false
+                nav.showSettings || nav.showAccounts || nav.showReplay || nav.showListenTogether -> false
                 detail != null -> detailScrolled
                 else -> scrolled
             }
@@ -3923,7 +3922,7 @@ private fun BitChordApp(
         BackHandler(enabled = selectedMoodGenreState.value != null && detail == null && !nav.showSettings && !nav.showReplay) {
             viewModel.closeMoodGenre()
         }
-        BackHandler(enabled = sheets.showDiscord) {
+        BackHandler(enabled = sheets.showDiscord && !nav.showListenTogether) {
             sheets.showDiscord = false
         }
         BackHandler(enabled = nav.showAccounts && !sheets.showDiscord) {
@@ -4060,12 +4059,12 @@ private fun BitChordApp(
         BackHandler(enabled = sheets.discordDialog != null) { sheets.discordDialog = null }
         BackHandler(enabled = sheets.editingSource != null) { sheets.editingSource = null }
         BackHandler(enabled = sheets.editingPartyServer) { sheets.editingPartyServer = false }
-        BackHandler(enabled = sheets.showHistory && detail == null) { sheets.showHistory = false }
-        BackHandler(enabled = sheets.showFlow && detail == null) { sheets.showFlow = false }
+        BackHandler(enabled = sheets.showHistory && detail == null && !nav.showListenTogether) { sheets.showHistory = false }
+        BackHandler(enabled = sheets.showFlow && detail == null && !nav.showListenTogether) { sheets.showFlow = false }
         // Disabled while a detail page is open over the grid: that one's own
         // BackHandler below has to close first, or back would skip past it
         // straight to Library. See [onLibraryItemClick].
-        BackHandler(enabled = sheets.libraryShowAll != null && detail == null) { sheets.libraryShowAll = null }
+        BackHandler(enabled = sheets.libraryShowAll != null && detail == null && !nav.showListenTogether) { sheets.libraryShowAll = null }
         BackHandler(enabled = sheets.detailActiveShelf != null) { sheets.detailActiveShelf = null }
         // Registered last, so it goes first: with the keyboard up, Back puts
         // the keyboard away and does nothing else. The field's own tap opens
@@ -4564,7 +4563,6 @@ private fun BitChordApp(
                             nav.showListenTogetherMembers = true
                         } else {
                             dismissPlayer()
-                            nav.showSettings = true
                             nav.showListenTogether = true
                         }
                     }
@@ -5090,6 +5088,7 @@ private fun BitChordApp(
                         refreshing = currentFeed != null && currentFeed in refreshing,
                         pullFraction = { currentPull?.distanceFraction ?: 0f },
                         onBack = when {
+                            nav.showListenTogether && !nav.showAccounts && !nav.showSources -> ({ nav.showListenTogether = false })
                             sheets.showDiscord -> ({ sheets.showDiscord = false })
                             sheets.showHistory && detail == null -> ({ sheets.showHistory = false })
                             sheets.showFlow && detail == null -> ({ sheets.showFlow = false })
@@ -5755,7 +5754,6 @@ private fun BitChordApp(
             onManageListenTogether = {
                 nav.showListenTogetherMembers = false
                 dismissPlayer()
-                nav.showSettings = true
                 nav.showListenTogether = true
             },
             onSignedIn = { nav.selectedTab = TAB_LIBRARY },
@@ -9295,6 +9293,9 @@ internal fun rootPageKey(
     detail: DetailPage?,
 ): String {
     return when {
+        // Opened from the player, over whatever page lies under it: it stood below the history,
+        // Flow and the Library grid here, and from those nothing appeared at all.
+        nav.showListenTogether && !nav.showAccounts && !nav.showSources -> "listen_together"
         sheets.showDiscord -> "discord"
         // Not over a page opened from one of their rows; Back leads to them again.
         sheets.showHistory && detail == null -> "history"

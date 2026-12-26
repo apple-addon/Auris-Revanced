@@ -72,6 +72,8 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BitChord"
         tools:targetApi="34">
+        <!-- Lets the phone's own profiler look at this build over adb (frame times); nothing else changes. -->
+        <profileable android:shell="true" />
 
         <!--
           One UI 7+ only routes an app's ongoing notification to Live
@@ -263,7 +265,7 @@
             </intent-filter>
 
             <!-- Public Listen Together invites. autoVerify makes a tap open
-                 BitChord directly once the domain publishes its assetlinks
+                 Appix directly once the domain publishes its assetlinks
                  association for the production signing certificate. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -271,8 +273,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="bitchord.kushagrasingh.in"
-                    android:pathPattern="/invite/......" />
+                    android:host="alac.in"
+                    android:pathPattern="/party/invite/......" />
             </intent-filter>
 
             <!-- Custom scheme for Listen Together invites on custom server deployments. -->
