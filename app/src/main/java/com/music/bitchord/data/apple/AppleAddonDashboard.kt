@@ -56,6 +56,8 @@ data class AddonDashboardState(
     val appleLinked: Boolean = false,
     val storefront: String = "",
     val reauthRequired: Boolean = false,
+    /** When Apple said the member's own Apple Music had ended (seconds), 0 while it runs. */
+    val appleEndedAt: Long = 0L,
     val slot: AddonSlot? = null,
 ) {
     /** A kept answer read at [now]: the days run on while the phone is offline. */
@@ -312,6 +314,7 @@ object AppleAddonDashboard {
             appleLinked = json.optBoolean("apple_linked", false),
             storefront = json.optString("storefront"),
             reauthRequired = json.optBoolean("reauth_required", false),
+            appleEndedAt = json.optLong("apple_ended_at", 0L),
             slot = slot,
         )
     }

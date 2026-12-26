@@ -2319,4 +2319,6 @@
     <string name="sound_bt_codec_allow">आस-पास के डिवाइस की अनुमति देने के लिए टैप करें; उसके बाद कोडेक दिखेगा</string>
     <string name="sound_bt_breaks_up">अगर आवाज़ रुक-रुक कर आए</string>
     <string name="sound_bt_choose_48">फ़ोन की Bluetooth या डेवलपर सेटिंग में इन ईयरबड के लिए 48 kHz चुनें। ज़्यादातर गाने 44.1 या 48 kHz के होते हैं, इसलिए कुछ कम नहीं होता।</string>
+    <string name="apple_music_ended">Apple Music खत्म हो गया</string>
+    <string name="apple_music_ended_text">आपका Apple Music सब्सक्रिप्शन %1$s को खत्म हो गया। Apple के साथ इसे रिन्यू करते ही गाने फिर चलेंगे। आपकी Appix सदस्यता चालू है।</string>
 </resources>

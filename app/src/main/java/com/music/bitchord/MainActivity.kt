@@ -5517,12 +5517,33 @@ private fun BitChordApp(
                                 val videoBar = miniVideo?.let {
                                     com.music.bitchord.ui.components.rememberVideoBarState(it)
                                 }
+                                // What the bar does, behind one object that stays the same: these are
+                                // new with every page that opens, and the bar was built again with it.
+                                val barDoes = remember { BarDoings() }
+                                val searchNow = createNavSearchState(query)
+                                val doPlayPause = videoBar?.onPlayPause ?: { togglePlayPause() }
+                                val doNext = videoBar?.onNext ?: { controller?.seekToNextMediaItem(); Unit }
+                                val doPrevious = videoBar?.onPrevious ?: { controller?.seekToPrevious(); Unit }
+                                val doExpand: () -> Unit = when {
+                                    videoBar != null -> com.music.bitchord.ui.components.VideoSession::toPlayer
+                                    reducePlayerMotion -> { { showNowPlaying = true } }
+                                    else -> playerSheetMotion::open
+                                }
+                                androidx.compose.runtime.SideEffect {
+                                    barDoes.tab = onTabSelected
+                                    barDoes.search = searchNow
+                                    barDoes.playPause = doPlayPause
+                                    barDoes.next = doNext
+                                    barDoes.previous = doPrevious
+                                    barDoes.expand = doExpand
+                                    barDoes.blocked = showHostOnlyNotice
+                                }
                                 AppGlassNav(
                                     tabs = tabs,
                                     selectedIndex = selectedTabIndex,
-                                    onTabSelected = onTabSelected,
+                                    onTabSelected = barDoes.onTab,
                                     scrollConnection = navBarScroll,
-                                    search = createNavSearchState(query),
+                                    search = barDoes.steady(searchNow),
                                     placeholder = org.jetbrains.compose.resources.stringResource(
                                         if (searchSourceState.value == SearchSource.LIBRARY) {
                                             SharedRes.string.search_library_hint
@@ -5533,16 +5554,12 @@ private fun BitChordApp(
                                     song = videoBar?.song ?: player.song,
                                     isPlaying = videoBar?.playing ?: player.transportActive,
                                     isLoading = if (videoBar != null) false else playPauseBusy,
-                                    onPlayPause = videoBar?.onPlayPause ?: { togglePlayPause() },
-                                    onNext = videoBar?.onNext ?: { controller?.seekToNextMediaItem(); Unit },
-                                    onPrevious = videoBar?.onPrevious ?: { controller?.seekToPrevious(); Unit },
-                                    onExpand = when {
-                                        videoBar != null -> com.music.bitchord.ui.components.VideoSession::toPlayer
-                                        reducePlayerMotion -> { { showNowPlaying = true } }
-                                        else -> playerSheetMotion::open
-                                    },
+                                    onPlayPause = barDoes.onPlayPause,
+                                    onNext = barDoes.onNext,
+                                    onPrevious = barDoes.onPrevious,
+                                    onExpand = barDoes.onExpand,
                                     controlsLocked = controlsLocked && videoBar == null,
-                                    onBlockedControl = showHostOnlyNotice,
+                                    onBlockedControl = barDoes.onBlocked,
                                     // The music player's panel does not open out of
                                     // a video's bar: the video has its own player.
                                     dock = if (videoBar != null) null else activeDock,
@@ -9913,6 +9930,50 @@ private val DETAIL_TITLE_DROP = 320.dp
  * the distance it covered.
  */
 private val PLAYER_PULL_FLING_VELOCITY = 400.dp
+
+/**
+ * What a touch on the bottom bar does, kept behind functions that are the same for as long as the
+ * bar lives. The bar only looks at them to see whether it has to be built again.
+ */
+@androidx.compose.runtime.Stable
+internal class BarDoings {
+    var tab: (Int) -> Unit = {}
+    var search = NavSearchState()
+    var playPause: () -> Unit = {}
+    var next: () -> Unit = {}
+    var previous: () -> Unit = {}
+    var expand: () -> Unit = {}
+    var blocked: () -> Unit = {}
+
+    val onTab: (Int) -> Unit = { tab(it) }
+    val onPlayPause: () -> Unit = { playPause() }
+    val onNext: () -> Unit = { next() }
+    val onPrevious: () -> Unit = { previous() }
+    val onExpand: () -> Unit = { expand() }
+    val onBlocked: () -> Unit = { blocked() }
+
+    private val empty = NavSearchState(
+        onTextValueChange = { search.onTextValueChange(it) },
+        onQueryChange = { search.onQueryChange(it) },
+        onSubmit = { search.onSubmit() },
+        onToggleSource = { search.onToggleSource() },
+        onTapSearchIcon = { search.onTapSearchIcon() },
+        onTapBar = { search.onTapBar() },
+        onExit = { search.onExit() },
+        onCloseKeyboard = { search.onCloseKeyboard() },
+    )
+
+    /** [now] as the bar shows it, equal to the last one unless something to be seen has changed. */
+    fun steady(now: NavSearchState): NavSearchState = empty.copy(
+        visualActive = now.visualActive,
+        keyboardActive = now.keyboardActive,
+        query = now.query,
+        textValue = now.textValue,
+        searchSource = now.searchSource,
+        canToggleSource = now.canToggleSource,
+        focusRequester = now.focusRequester,
+    )
+}
 
 @Composable
 private fun AppGlassNav(

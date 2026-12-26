@@ -35,6 +35,8 @@ internal object PlanReminder {
     private const val JOB = 7301
     private const val PREFS = "plan_reminder"
     private const val SHOWN = "shown"
+    private const val APPLE_ENDED = "apple_ended"
+    private const val APPLE_NOTICE = 7302
     private const val MINUTES = "minutes"
     private const val DEFAULT_MINUTES = 360
 
@@ -48,6 +50,7 @@ internal object PlanReminder {
     /** [me] is a fresh `/account/api/me`. */
     fun offer(me: JSONObject) {
         val context = app ?: return
+        offerAppleEnded(context, me)
         val plan = me.optJSONObject("addon_plan") ?: return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val minutes = plan.optInt("reminder_minutes", DEFAULT_MINUTES).coerceIn(15, 1440)
@@ -67,8 +70,27 @@ internal object PlanReminder {
         }
     }
 
+    /**
+     * Once for each time Apple says the member's own Apple Music has ended: their songs stop then,
+     * and only Apple can start them again.
+     */
+    private fun offerAppleEnded(context: Context, me: JSONObject) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ended = me.optLong("apple_ended_at", 0L)
+        if (ended <= 0L) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(APPLE_NOTICE)
+            return
+        }
+        if (ended == prefs.getLong(APPLE_ENDED, 0L)) return
+        val words = ContextCompat.getContextForLanguage(context)
+        val day = com.music.bitchord.ui.screens.appleEndedDay(ended)
+        if (show(context, words.getString(R.string.apple_music_ended), words.getString(R.string.apple_music_ended_text, day), APPLE_NOTICE)) {
+            prefs.edit().putLong(APPLE_ENDED, ended).apply()
+        }
+    }
+
     /** False when the listener has notifications off: it is offered again later. */
-    private fun show(context: Context, title: String, text: String): Boolean {
+    private fun show(context: Context, title: String, text: String, notice: Int = NOTICE): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -84,7 +106,7 @@ internal object PlanReminder {
             ),
         )
         manager.notify(
-            NOTICE,
+            notice,
             NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification_logo)
                 .setContentTitle(title)

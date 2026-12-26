@@ -250,6 +250,7 @@ class ScreenLab {
             AccountGate { }
         },
         "dashboard_member" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
+        "dashboard_ended" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"apple_ended_at":1798000000,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
         "dashboard_new" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":false,"purchases_open":false}""") },
         "dashboard_link" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 2 * 86400},"days_left":2,"renewal_due":true,"plan_days":30,"plan":"own","apple_linked":false,"manifest_url":"https://music.alac.in/a/example/manifest.json"}""") },
         "artist" to {

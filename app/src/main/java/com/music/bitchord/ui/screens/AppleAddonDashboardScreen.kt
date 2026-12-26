@@ -663,6 +663,10 @@ private fun displayNameFor(state: AddonDashboardState): String =
 private fun initialFor(state: AddonDashboardState): String =
     displayNameFor(state).firstOrNull()?.uppercaseChar()?.toString() ?: "A"
 
+/** The day Apple Music ended, as the reader writes days. */
+internal fun appleEndedDay(seconds: Long): String =
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(seconds * 1000L))
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MembershipCard(
@@ -709,6 +713,15 @@ private fun MembershipCard(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        // Without it the songs simply stopped, and nothing said why.
+        if (state.active && state.appleEndedAt > 0L) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.apple_music_ended_text, appleEndedDay(state.appleEndedAt)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
             )
         }
         Spacer(Modifier.height(12.dp))
