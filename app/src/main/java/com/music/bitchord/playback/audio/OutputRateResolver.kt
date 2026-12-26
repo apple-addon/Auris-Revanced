@@ -4,6 +4,9 @@ package com.music.bitchord.playback.audio
  * The output sample rate for a track, from the active output profile:
  *
  * - a fixed rate: that rate;
+ * - the app-wide "follow the song's rate", on an output Android mixes: the song's
+ *   own rate, always. The profile's list of rates stops at 48 kHz there, and a
+ *   96 kHz song was turned down to it;
  * - Follow Track: the track's own rate when it is allowed and the device
  *   takes it, otherwise the next higher allowed+supported rate (with
  *   Base-Rate Synchronous Scaling, an integer multiple of the track's
@@ -23,6 +26,7 @@ object OutputRateResolver {
         autoTargetHz: Int,
     ): Int {
         if (trackRateHz <= 0) return trackRateHz
+        if (followTrackForced && supportedHz == null) return trackRateHz
         val follow = followTrackForced || choiceHz == FOLLOW_TRACK
         if (!follow) {
             return when {

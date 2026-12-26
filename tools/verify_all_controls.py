@@ -208,7 +208,7 @@ def main() -> int:
         src_bits, rate, src = files[uri_name]
         # A pass or notch band shapes the sound even at 0 dB: start from peaks only.
         lab.set(eqBands=[[f, 0, 1.0, "PEAK"] for f in (60, 250, 1000, 4000, 12000)])
-        lab.set(eqFlat=True, playerVolume=1.0, engine="UNIFIED_MASTER", **{"rs.dither": "NONE"})
+        lab.set(eqFlat=True, playerVolume=1.0, engine="UNIFIED_MASTER", **{"rs.dither": "NONE", "bp.followTrackSampleRate": False})
         if settings:
             lab.set(**settings)
         time.sleep(0.4)

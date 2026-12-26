@@ -2790,7 +2790,19 @@ object AppSettings {
         bitPerfect.value = derived.bitPerfectLegacy
         qualityOptions.value = derived.qualityOptionsActive
         preferUsbDac.value = derived.bitPerfectLegacy
+        if (mode == AudioEngineMode.UNIFIED_MASTER && ::prefs.isInitialized && prefs.contains(KEY_FOLLOW_TRACK_OWN)) {
+            // Out of Bit Perfect: the listener's own answer again. The mode's "on" used to stay
+            // behind, and a 96 kHz song then went out at the highest rate on the output's list, 48.
+            val own = prefs.getBoolean(KEY_FOLLOW_TRACK_OWN, false)
+            val back = audiophileAudioState.value.let { it.copy(bitPerfect = it.bitPerfect.copy(followTrackSampleRate = own)) }
+            prefs.edit().remove(KEY_FOLLOW_TRACK_OWN)
+                .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(back)).apply()
+            audiophileAudioState.value = back
+        }
         if (mode == AudioEngineMode.PURE_BIT_PERFECT) {
+            if (::prefs.isInitialized && !prefs.contains(KEY_FOLLOW_TRACK_OWN)) {
+                prefs.edit().putBoolean(KEY_FOLLOW_TRACK_OWN, audiophileAudioState.value.bitPerfect.followTrackSampleRate).apply()
+            }
             val updated = audiophileAudioState.value.copy(
                 qualityOptionsEnabled = false,
                 bitPerfect = audiophileAudioState.value.bitPerfect.copy(
@@ -3592,6 +3604,9 @@ object AppSettings {
     private const val KEY_HIBY_MSEB_STATE = "hiby_mseb_state_v1"
     private const val KEY_AUDIOPHILE_AUDIO_STATE = "audiophile_audio_state_v1"
     private const val KEY_FOCUS_SETTINGS_WIRED = "audio_focus_settings_wired_v1"
+
+    /** "Follow the song's sample rate" as it stood before Bit Perfect switched it on for itself. */
+    private const val KEY_FOLLOW_TRACK_OWN = "follow_track_before_bit_perfect"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
