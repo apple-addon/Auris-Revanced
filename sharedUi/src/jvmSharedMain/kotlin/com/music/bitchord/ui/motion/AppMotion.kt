@@ -174,8 +174,8 @@ val MotionMode.transitionsEnabled: Boolean get() = this != MotionMode.OFF
 fun rememberMotionMode(): MotionMode =
     PlayerSettings.motionMode.collectAsStateWithLifecycle().value
 
-/** One app-wide answer, so each decorative instance pays no observer. */
-val LocalDecorativeMotionEnabled = staticCompositionLocalOf { true }
+/** One app-wide answer. Not static, see [LocalPageAnimationActive]: it flips with tabs, player and app. */
+val LocalDecorativeMotionEnabled = androidx.compose.runtime.compositionLocalOf { true }
 
 /** True only while decorative motion is visible and allowed to schedule frames. */
 @Composable

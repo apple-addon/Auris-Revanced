@@ -11,8 +11,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-/** False only for content completely covered by another surface (e.g. Now Playing). */
-val LocalPageAnimationActive = staticCompositionLocalOf { true }
+/**
+ * False only for content completely covered by another surface (e.g. Now Playing).
+ *
+ * Not a static local: it changes with every tab, every time the player opens or closes and
+ * with the app coming back, and a static one composes everything under it again for the three
+ * components that read it. That was half of the long first frame of a tab change (trace, 2026-12-26).
+ */
+val LocalPageAnimationActive = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
  * Whether the page is fully on screen: false while it slides in or out of a
