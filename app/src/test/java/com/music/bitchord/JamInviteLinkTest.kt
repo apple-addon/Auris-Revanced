@@ -518,5 +518,36 @@ class JamInviteLinkTest {
         assertEquals("Job A's late publication must be dropped", "https://server-b.example.com", currentEffective)
         assertEquals(ServerConnectionState.CustomOnline(25L), currentState)
     }
-}
 
+    /** Parties are shared with the BitChord app: its links open here, on its own server. */
+    @Test
+    fun `a BitChord invitation leads to BitChord's server`() {
+        val own = com.music.bitchord.data.listentogether.ListenTogether.BITCHORD_SERVER
+        for (link in listOf(
+            "https://bitchord.kushagrasingh.in/invite/abc123",
+            "https://bitchord.kushagrasingh.in/invite/ABC123?utm=x",
+            "https://api.bitchord.kushagrasingh.in/invite/ABC123",
+        )) {
+            val invite = JamInviteLink.parseInvite(link)
+            assertEquals(link, "ABC123", invite?.code)
+            assertEquals(link, own, invite?.serverUrl)
+        }
+        // A party they keep on a server of their own names it.
+        assertEquals(
+            "https://my.example.org/jam",
+            JamInviteLink.parseInvite("https://bitchord.kushagrasingh.in/invite/ABC123?server=https%3A%2F%2Fmy.example.org%2Fjam")?.serverUrl,
+        )
+        assertNull(JamInviteLink.parseInvite("https://bitchord.kushagrasingh.in/download"))
+        assertNull(JamInviteLink.parseInvite("http://bitchord.kushagrasingh.in/invite/ABC123"))
+    }
+
+    @Test
+    fun `an invitation is found inside a pasted message`() {
+        assertEquals("ABC123", JamInviteLink.find("Join my party: https://alac.in/party/invite/ABC123.")?.code)
+        val theirs = JamInviteLink.find("listen with me\nbitchord://party/XY12ZW?server=https%3A%2F%2Falac.in%2Fparty")
+        assertEquals("XY12ZW", theirs?.code)
+        assertEquals("https://alac.in/party", theirs?.serverUrl)
+        assertNull(JamInviteLink.find("ABC123"))
+        assertNull(JamInviteLink.find("see https://example.com/invite/ABC123"))
+    }
+}

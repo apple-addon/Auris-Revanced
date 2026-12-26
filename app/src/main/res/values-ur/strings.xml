@@ -776,6 +776,7 @@
     <string name="listen_together_reconnecting">دوبارہ منسلک ہو رہا ہے…</string>
     <string name="listen_together_syncing_clock">گھڑی کی پیمائش ہو رہی ہے…</string>
     <string name="listen_together_in_sync">ہم وقت · \u2066%1$d ms\u2069 آنا جانا</string>
+    <string name="listen_together_on_bitchord">یہ BitChord ایپ کی پارٹی ہے۔ اس کا سرور آپ کا نام اور تصویر دیکھے گا۔</string>
     <string name="listen_together_custom_server_dialog_title">اپنے سرور پر پارٹی میں شامل ہوں؟</string>
     <string name="listen_together_custom_server_dialog_message">یہ پارٹی ایک بیرونی سرور پر ہے:\n\n%1$s\n\nکیا آپ اپنا پارٹی سرور تبدیل کر کے پارٹی %2$s میں شامل ہونا چاہتے ہیں؟</string>
     <string name="listen_together_custom_server_switch_and_join">تبدیل کریں اور شامل ہوں</string>

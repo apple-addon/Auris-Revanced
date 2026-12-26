@@ -226,8 +226,8 @@ fun ListenTogetherScreen(
         busy = true
         failure = null
         scope.launch {
-            ListenTogether.previewParty(previewCode, previewServer)
-                .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
+            ListenTogether.findParty(previewCode, previewServer)
+                .onSuccess { sheet = PartySheet.Confirm(it.preview, it.server) }
                 .onFailure { failure = it.message }
             busy = false
         }
@@ -253,7 +253,9 @@ fun ListenTogetherScreen(
         val activeServer = (ListenTogether.activePartyServerBase() ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
         val targetServer = inviteServer?.trim()?.trimEnd('/')
 
-        if (!targetServer.isNullOrBlank()) {
+        if (ListenTogether.isBitChord(targetServer)) {
+            // Known, and the sheet says where the party is: no warning about a stranger's address.
+        } else if (!targetServer.isNullOrBlank()) {
             if (!targetServer.equals(activeServer, ignoreCase = true)) {
                 pendingServerSwitchInvite = code to targetServer
                 return@LaunchedEffect
@@ -382,7 +384,13 @@ fun ListenTogetherScreen(
 
                 PartySheet.JoinCode -> JoinPartySheet(
                     code = codeInput,
-                    onCodeChange = { typed ->
+                    onCodeChange = change@{ typed ->
+                        // The whole invitation pasted instead of its code: straight to its party.
+                        JamInviteLink.find(typed)?.let { invite ->
+                            codeInput = invite.code
+                            openPartyPreview(invite.code, invite.serverUrl)
+                            return@change
+                        }
                         codeInput = typed.filter(Char::isLetterOrDigit)
                             .uppercase()
                             .take(ListenTogether.CODE_LENGTH)
@@ -399,6 +407,7 @@ fun ListenTogetherScreen(
 
                 is PartySheet.Confirm -> JoinConfirmSheet(
                     preview = open.preview,
+                    onBitChord = ListenTogether.isBitChord(open.server),
                     avatarUrl = ListenTogether.myAvatarUrl(),
                     nickname = nickname,
                     onNicknameChange = {

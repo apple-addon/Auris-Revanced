@@ -277,6 +277,18 @@
                     android:pathPattern="/party/invite/......" />
             </intent-filter>
 
+            <!-- Invitations from the BitChord app: the two share parties. Their domain, so never
+                 verified for this app; the listener picks it, or comes through the page's button. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="bitchord.kushagrasingh.in"
+                    android:pathPattern="/invite/......" />
+            </intent-filter>
+
             <!-- Custom scheme for Listen Together invites on custom server deployments. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -386,6 +386,16 @@ object ListenTogether {
     fun effectiveIdleServerBase(): String = _effectiveIdleServer.value
 
     /**
+     * BitChord's own public party server. Its app and this one speak the same party language and
+     * find a song they do not have by its title, artist and length, so their listeners and ours
+     * can share a party on either server.
+     */
+    const val BITCHORD_SERVER = "https://api.bitchord.kushagrasingh.in"
+
+    fun isBitChord(server: String?): Boolean =
+        server?.trim()?.trimEnd('/').equals(BITCHORD_SERVER, ignoreCase = true)
+
+    /**
      * The server a party switch should target when the invite itself does not
      * name one.
      *
@@ -859,7 +869,8 @@ object ListenTogether {
         refuseIfRecentlyKicked(cleaned)
         val membership = post(
             "$serverBase/api/parties/$cleaned/join",
-            JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+            who.joining(serverBase),
+            storedTokenFor(cleaned),
         )
 
         withContext(NonCancellable) {
@@ -965,7 +976,8 @@ object ListenTogether {
             var targetJoinResult = runCatching {
                 post(
                     "$targetBase/api/parties/$cleanedTargetCode/join",
-                    JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                    who.joining(targetBase),
+                    storedTokenFor(cleanedTargetCode),
                 )
             }
 
@@ -984,7 +996,7 @@ object ListenTogether {
                     val attempt = runCatching {
                         post(
                             "$fallback/api/parties/$cleanedTargetCode/join",
-                            JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                            who.joining(fallback),
                         )
                     }
                     if (attempt.isSuccess) {
@@ -1069,6 +1081,8 @@ object ListenTogether {
             _customServer.value.takeIf { it.isNotBlank() },
             defaultServer.takeIf { it.isNotBlank() },
             effectiveIdleServerBase().takeIf { it.isNotBlank() },
+            // A code read out by a friend does not say which of the two apps it is from.
+            BITCHORD_SERVER,
         )
         return candidates
             .map { resolveHttpBase(it) }
@@ -1673,9 +1687,45 @@ object ListenTogether {
         }
     }
 
-    private suspend fun post(url: String, body: JoinRequest): PartyMembership {
+    /** A party looked up by its code, and the server that holds it when it is not the usual one. */
+    data class FoundParty(val preview: PartyPreview, val server: String?)
+
+    /**
+     * [previewParty] on [server] (the usual one when null) and, when that one holds no such party,
+     * on the others this device knows: a typed code does not say whether it is Appix's or BitChord's.
+     */
+    suspend fun findParty(code: String, server: String? = null): Result<FoundParty> {
+        val first = previewParty(code, server)
+        first.getOrNull()?.let { return Result.success(FoundParty(it, server)) }
+        val failure = first.exceptionOrNull() ?: PartyException("no_such_party", "")
+        if (failure.isNoSuchParty()) {
+            for (other in fallbackServers(resolveHttpBase(server ?: effectiveIdleServerBase()))) {
+                previewParty(code, other).getOrNull()?.let { return Result.success(FoundParty(it, other)) }
+            }
+        }
+        return Result.failure(failure)
+    }
+
+    /**
+     * The token this device was issued for [code], while it is still the party it is in. A server
+     * gives a place back only to whoever holds it; BitChord's asks for it since its version 1.12.
+     */
+    private fun storedTokenFor(code: String): String? {
+        if (prefs.getString(KEY_CODE, null) != code) return null
+        return token?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+    }
+
+    /** What [server] is told: on BitChord's, ids of their own, which say nothing about the ones here. */
+    private fun Identity.joining(server: String): JoinRequest {
+        fun id(own: String) = if (isBitChord(server)) sha256("$own:$BITCHORD_SERVER").take(32) else own
+        return JoinRequest(id(userId), id(deviceId), name, avatar)
+    }
+
+    private suspend fun post(url: String, body: JoinRequest, rejoinToken: String? = null): PartyMembership {
         val response = http.post(url) {
             contentType(ContentType.Application.Json)
+            if (rejoinToken != null) header("Authorization", "Bearer $rejoinToken")
             setBody(body)
         }
         if (!response.status.isSuccess()) throw response.toPartyException()

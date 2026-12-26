@@ -577,6 +577,7 @@
     <string name="listen_together_reconnecting">दोबारा जुड़ रहे हैं…</string>
     <string name="listen_together_syncing_clock">घड़ी मिलाई जा रही है…</string>
     <string name="listen_together_in_sync">सिंक में · %1$d मि.से. राउंड ट्रिप</string>
+    <string name="listen_together_on_bitchord">यह BitChord ऐप की पार्टी है। उसका सर्वर आपका नाम और तस्वीर देखेगा।</string>
     <string name="listen_together_custom_server_dialog_title">कस्टम सर्वर की पार्टी में शामिल हों?</string>
     <string name="listen_together_custom_server_dialog_message">यह पार्टी एक बाहरी सर्वर पर चल रही है:\n\n%1$s\n\nक्या आप अपना पार्टी सर्वर बदलकर पार्टी %2$s में शामिल होना चाहते हैं?</string>
     <string name="listen_together_custom_server_switch_and_join">बदलें और शामिल हों</string>

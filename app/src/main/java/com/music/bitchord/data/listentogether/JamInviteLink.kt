@@ -20,6 +20,9 @@ object JamInviteLink {
 
     private const val EXTRA_CONSUMED = "bitchord.jamInviteConsumed"
     private const val HOST = "alac.in"
+
+    /** BitChord's invitations: its own page, and the page its party server answers with. */
+    private val BITCHORD_HOSTS = setOf("bitchord.kushagrasingh.in", "api.bitchord.kushagrasingh.in")
     private const val CUSTOM_SCHEME = "bitchord"
     private const val CUSTOM_HOST = "party"
 
@@ -51,6 +54,7 @@ object JamInviteLink {
      * Parses an incoming invite:
      * 1. bitchord://party/<CODE>?server=<SERVER>
      * 2. https://alac.in/party/invite/<CODE>?server=<SERVER>
+     * 3. https://bitchord.kushagrasingh.in/invite/<CODE>?server=<SERVER>
      */
     fun parseInvite(value: String?): ParsedJamInvite? {
         val uri = runCatching { URI(value ?: return null) }.getOrNull() ?: return null
@@ -74,8 +78,18 @@ object JamInviteLink {
             return ParsedJamInvite(code = code, serverUrl = server)
         }
 
+        // 3. An invitation from the BitChord app: https://bitchord.kushagrasingh.in/invite/<CODE>
+        if (scheme == "https" && host in BITCHORD_HOSTS) {
+            val match = BITCHORD_PATH.matchEntire(uri.path.orEmpty()) ?: return null
+            return ParsedJamInvite(match.groupValues[1].uppercase(), server ?: ListenTogether.BITCHORD_SERVER)
+        }
+
         return null
     }
+
+    /** The invitation inside something pasted whole: a message with a link in it, or the link alone. */
+    fun find(text: String): ParsedJamInvite? =
+        LINK.findAll(text).firstNotNullOfOrNull { parseInvite(it.value.trimEnd('.', ',', ')', '!')) }
 
     fun url(code: String, customServer: String? = null): String {
         val base = customServer?.trim()?.trimEnd('/')
@@ -124,6 +138,8 @@ object JamInviteLink {
         return withScheme
     }
 
+    private val LINK = Regex("""(?:https|bitchord)://\S+""", RegexOption.IGNORE_CASE)
+    private val BITCHORD_PATH = Regex("""/invite/([A-Za-z0-9]{${ListenTogether.CODE_LENGTH}})/?""")
     private val INVITE_PATH = Regex("""/party/invite/([A-Za-z0-9]{${ListenTogether.CODE_LENGTH}})""")
 }
 

@@ -549,6 +549,8 @@ internal fun MemberAvatarStack(
 @Composable
 internal fun JoinConfirmSheet(
     preview: PartyPreview,
+    /** Held by BitChord's server, which then sees this name and picture. */
+    onBitChord: Boolean = false,
     avatarUrl: String?,
     nickname: String,
     onNicknameChange: (String) -> Unit,
@@ -600,6 +602,15 @@ internal fun JoinConfirmSheet(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+        }
+        if (onBitChord) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.listen_together_on_bitchord),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
