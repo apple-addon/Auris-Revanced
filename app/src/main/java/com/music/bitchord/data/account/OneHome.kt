@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
+import android.os.SystemClock
 import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
@@ -34,19 +35,23 @@ import okhttp3.Request
  * looked like two places, and one of them was refused (2026-12-26). A phone that asks over both
  * within seconds settles it, for every device there. So it asks for the addon's small manifest over
  * one and the other in turn, a little after the start and after each change of network, and once more
- * half a minute later, which a phone that is only just leaving the Wi-Fi does not do.
+ * half a minute later, which a phone that is only just leaving the Wi-Fi does not do. A phone that is
+ * a hotspot needs it most: it has an IPv6 network of its own, beside that of the phones it carries.
+ * The hotspot is switched on and off without a word to the app, so play asks again as well.
  *
  * Nothing waits for it and nobody hears of a failure.
  */
 internal object OneHome {
     private const val FIRST_MS = 4_000L
-    private const val AGAIN_MS = 30_000L
+    private const val AGAIN_MS = 25_000L
+    private const val STALE_MS = 10 * 60_000L
     private const val CALL_MS = 4_000L
     private const val NUMBER_TRIES = 20
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var shown: Set<String> = emptySet()
+    private var shownAt = 0L
 
     fun start(context: Context) {
         val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java) ?: return
@@ -70,19 +75,30 @@ internal object OneHome {
         shown = here
         job?.cancel()
         // Without IPv6 there is one address only, and nothing to show.
-        job = if (here.isEmpty()) null else scope.launch { show() }
+        job = if (here.isEmpty()) null else scope.launch { show(FIRST_MS) }
     }
 
-    private suspend fun show() {
+    /** Somebody pressed play: shown again when the last time is a while ago. */
+    @Synchronized
+    fun pressed() {
+        val now = SystemClock.elapsedRealtime()
+        if (shown.isEmpty() || job?.isActive == true || !due(now, shownAt)) return
+        job = scope.launch { show(0L) }
+    }
+
+    internal fun due(now: Long, last: Long): Boolean = last == 0L || now - last >= STALE_MS
+
+    private suspend fun show(wait: Long) {
         AppAuth.session.first { it?.active == true }
         SourceRegistry.ready.first { it }
-        delay(FIRST_MS)
+        delay(wait)
         var tries = 0
         while (Http.deviceNumber == null && tries++ < NUMBER_TRIES) delay(3_000L)
         repeat(2) { round ->
             if (round > 0) delay(AGAIN_MS)
             val base = AppleManifestLocator.ownBase()
             if (base == null || Http.deviceNumber == null || AppSettings.effectiveOffline.value) return
+            shownAt = SystemClock.elapsedRealtime()
             val answers = askInTurn(base.trimEnd('/') + "/manifest.json", Http.client)
             TrackLog.d("BitChord", "one home, round ${round + 1}: IPv6, IPv4 in turn: $answers")
         }

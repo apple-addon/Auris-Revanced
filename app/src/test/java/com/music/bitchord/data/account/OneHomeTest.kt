@@ -48,6 +48,13 @@ class OneHomeTest {
     }
 
     @Test
+    fun `play shows it again after ten minutes, not before`() {
+        assertEquals(true, OneHome.due(5_000L, 0L))
+        assertEquals(false, OneHome.due(9 * 60_000L, 1L))
+        assertEquals(true, OneHome.due(11 * 60_000L, 1L))
+    }
+
+    @Test
     fun `only addresses the world can see make a network, and a phone's two of one home are one`() {
         fun of(vararg a: String) = OneHome.networksOf(a.map(InetAddress::getByName))
         assertEquals(emptySet<String>(), of("192.168.1.7", "fe80::1", "fd12:3456::7", "::1"))

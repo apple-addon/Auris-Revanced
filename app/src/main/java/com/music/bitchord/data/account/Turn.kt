@@ -91,6 +91,7 @@ internal object Turn {
     fun pressed(source: TurnKeeper.Source, link: String? = null) {
         base = link
         keeper.pressed(source)
+        OneHome.pressed()
     }
 
     fun playing(source: TurnKeeper.Source, on: Boolean, link: String? = null) {
