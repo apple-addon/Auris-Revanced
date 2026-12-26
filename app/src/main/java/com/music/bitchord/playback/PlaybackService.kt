@@ -1817,7 +1817,7 @@ class PlaybackService : MediaLibraryService() {
         attachPlaybackListener(exoPlayer)
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
-        partySync = PartySync(scope) { player }.also { it.start() }
+        partySync = PartySync(scope, stopping = { transportFades.stopping }) { player }.also { it.start() }
         SleepTimer.onDue = {
             partySync?.stepOut("the sleep timer ran out")
             com.music.bitchord.ui.components.VideoSession.fallAsleep()

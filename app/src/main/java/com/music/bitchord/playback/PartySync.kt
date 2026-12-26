@@ -89,6 +89,8 @@ import kotlin.math.abs
 class PartySync(
     private val scope: CoroutineScope,
     /** Read fresh every time: the service swaps players at a crossfade. */
+    /** Whether the listener has pressed pause and the player is still fading out. */
+    private val stopping: () -> Boolean,
     private val player: () -> Player?,
 ) {
 
@@ -810,7 +812,9 @@ class PartySync(
         val position = exo.currentPosition.coerceAtLeast(0L)
         // What the user asked for, which during a deferred resume is not what
         // the player is doing yet — that is the whole point of the deferral.
-        val wantsPlaying = deferredPlayPending || exo.playWhenReady
+        // Nor is it during the fade of a pause: the player stops 150 ms after the press and this
+        // runs after 120, so the pause was told to nobody and undone here half a second later.
+        val wantsPlaying = deferredPlayPending || exo.playWhenReady && !stopping()
         val basePlayback = party.playback.seq
         val baseQueue = party.queue.seq
         var playbackControls = 0

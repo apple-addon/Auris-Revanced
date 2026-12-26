@@ -41,6 +41,9 @@ internal class TransportFades(
      */
     private var pendingStop: (() -> Unit)? = null
 
+    /** A pause or stop has been pressed and its fade still runs: the player itself says "playing". */
+    val stopping: Boolean get() = pendingStop != null
+
     private fun off() = !heard()
 
     /** Cancels any ramp in flight; the next one starts from the current level. */

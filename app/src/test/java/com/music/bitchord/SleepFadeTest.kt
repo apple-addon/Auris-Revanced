@@ -59,6 +59,19 @@ class SleepFadeTest {
         assertEquals(0.8f, volume, 0.001f)
     }
 
+    /** What a party has to know: 120 ms after a press the player still says it plays. */
+    @Test
+    fun `a pause is known from the press until the player has stopped`() {
+        assertEquals(false, fades.stopping)
+        assertTrue(fades.fadeOutThen(player) { playing = false })
+        pass(120)
+        assertEquals(true, playing)
+        assertEquals(true, fades.stopping)
+        pass(200)
+        assertEquals(false, playing)
+        assertEquals(false, fades.stopping)
+    }
+
     @Test
     fun `turned off half way the music comes back`() {
         fades.toSleep(player, 1_000) { alone }
