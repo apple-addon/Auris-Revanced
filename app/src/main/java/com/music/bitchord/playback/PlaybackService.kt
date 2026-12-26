@@ -1809,6 +1809,7 @@ class PlaybackService : MediaLibraryService() {
         observeDiscord()
         PlaybackPresence.start(this)
         watchSleepTimer()
+        watchSongOnAir()
         restoreQueue(exoPlayer)
         attachPlaybackListener(exoPlayer)
         // After the player exists and before the session is built: the
@@ -8440,6 +8441,21 @@ class PlaybackService : MediaLibraryService() {
                     throw moved
                 }
                 fallAsleep()
+            }
+        }
+    }
+
+    /** "After this song" on a live station, whose songs only the stream itself tells apart. */
+    private fun watchSongOnAir() {
+        scope.launch {
+            SleepTimer.afterTrack.collectLatest { armed ->
+                while (armed) {
+                    awaitSongOnAirOver(LiveRadioNowPlaying.track)
+                    val live = player?.takeIf(::isLiveStation) ?: continue
+                    if (!live.playWhenReady) continue
+                    fallAsleep()
+                    break
+                }
             }
         }
     }
