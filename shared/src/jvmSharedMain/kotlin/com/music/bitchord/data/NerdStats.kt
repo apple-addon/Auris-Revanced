@@ -158,19 +158,11 @@ object NerdStats {
          * [isLossless] gives: a source that says "E-AC-3" and quietly serves
          * Opus is not playing Atmos.
          *
-         * The one exception is the window before the decoder has said anything
-         * at all — [mimeType] is null there, which means "not measured yet",
-         * not "measured and found to be something else". In that window the
-         * source's own claim is what there is, and waiting for the decoder to
-         * be configured before the badge appears is how a track that *is*
-         * Atmos spent its first few seconds reading as ordinary lossy audio.
-         * The moment the decoder reports, its answer replaces the claim
-         * outright — and a claim that has been abandoned is dropped by
-         * [clearDeclared], so it cannot outlive the stream it described.
+         * Nor is the claim shown while the decoder has yet to speak: Dolby stands there only when Dolby is
+         * loaded and plays (user, 2026-12-27).
          */
         val isDolbyAtmos: Boolean
-            get() = isDolbyAtmosMime(mimeType) ||
-                (mimeType == null && claimed?.isDolbyAtmos == true)
+            get() = isDolbyAtmosMime(mimeType)
 
         /**
          * Whether this is Hi-Res Lossless by Apple's definition: above 48 kHz

@@ -80,6 +80,8 @@ internal object VersionShift {
     private val OFFSET = Regex("lyricOffset=\"(-?[0-9.]+)\"")
 
     private const val LISTEN_S = 1.5
+    /** The extractor begins at the nearest block of the file, which may lie a little after the place asked for. */
+    private const val MARGIN_S = 0.12
     /** Apple's word is within 20 ms, a song it says nothing about within 30. */
     private const val NEAR_MS = 120
     private const val FAR_MS = 600
@@ -92,15 +94,24 @@ internal object VersionShift {
         val told = named(mediaId)
         val expected = expected(mediaId, toDolby).toInt()
         val radius = if (told != null) NEAR_MS else FAR_MS
-        val start = (fromMs + radius + 60) / 1000.0
-        val a = async(Dispatchers.IO) { decode(from, start, start + LISTEN_S + 0.05) }
+        val start = (fromMs + radius) / 1000.0 + MARGIN_S
+        val began = System.nanoTime()
+        fun since() = (System.nanoTime() - began) / 1_000_000
+        val a = async(Dispatchers.IO) { decode(from, start - MARGIN_S, start + LISTEN_S + MARGIN_S) }
         val b = async(Dispatchers.IO) {
-            decode(to, start + (expected - radius - 40) / 1000.0, start + LISTEN_S + (expected + radius + 60) / 1000.0)
+            decode(to, start + (expected - radius) / 1000.0 - MARGIN_S, start + LISTEN_S + (expected + radius) / 1000.0 + MARGIN_S)
         }
-        val here = a.await() ?: return@coroutineScope null
-        val there = b.await() ?: return@coroutineScope null
-        val match = match(here, there, start, LISTEN_S, expected, radius)
-        TrackLog.d(TAG, "Apple names ${told ?: "nothing"}, heard ${match?.let { "${it.ms} ms (${it.fit}, next ${it.next})" }}", about = mediaId)
+        val here = a.await()
+        val hereMs = since()
+        val there = b.await()
+        val thereMs = since()
+        val match = if (here == null || there == null) null else match(here, there, start, LISTEN_S, expected, radius)
+        TrackLog.d(
+            TAG,
+            "Apple names ${told ?: "nothing"}, heard ${match?.let { "${it.ms} ms (${it.fit}, next ${it.next})" } ?: "nothing that fits"}; " +
+                "own ${here?.samples?.size ?: "unread"} at ${hereMs}ms, other ${there?.samples?.size ?: "unread"} at ${thereMs}ms, compared at ${since()}ms",
+            about = mediaId,
+        )
         if (match == null || !match.convinces) return@coroutineScope null
         if (heard.size > MOST) heard.clear()
         heard[keyOf(mediaId)] = if (toDolby) match.ms else -match.ms

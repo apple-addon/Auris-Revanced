@@ -144,7 +144,10 @@ object AudioDecoder {
             extractor.setDataSource(source)
             val trackIndex = (0 until extractor.trackCount).firstOrNull { index ->
                 extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return null
+            } ?: run {
+                com.music.bitchord.data.TrackLog.w(TAG, "a file with ${extractor.trackCount} tracks and no sound in it")
+                return null
+            }
             extractor.selectTrack(trackIndex)
             val format = extractor.getTrackFormat(trackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
@@ -154,7 +157,10 @@ object AudioDecoder {
             extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
 
             codec = runCatching { MediaCodec.createDecoderByType(mime) }
-                .onFailure { Log.w(TAG, "No decoder for $mime", it) }
+                .onFailure {
+                    Log.w(TAG, "No decoder for $mime", it)
+                    com.music.bitchord.data.TrackLog.w(TAG, "no decoder for $mime: $it")
+                }
                 .getOrNull() ?: return null
             codec.configure(format, null, null, 0)
             codec.start()
@@ -224,6 +230,7 @@ object AudioDecoder {
             return outputRate.toDouble() to actualStartSeconds
         } catch (error: Exception) {
             Log.w(TAG, "Region decode failed", error)
+            com.music.bitchord.data.TrackLog.w(TAG, "no sound read from ${startSeconds}s on: $error")
             return null
         } finally {
             runCatching { codec?.stop() }

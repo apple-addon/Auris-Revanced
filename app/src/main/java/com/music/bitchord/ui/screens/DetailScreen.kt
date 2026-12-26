@@ -1112,6 +1112,8 @@ fun DetailScreen(
                     )
                 }
                 // On every album and playlist there is something to search in.
+                // With a word typed only what it finds is on the page.
+                val found = searching && query.isNotBlank()
                 val canSearch = !isArtist && !isAppleEditorial && !appleSongLibrary && rawSongs.isNotEmpty()
                 LazyColumn(
                     state = listState,
@@ -1637,7 +1639,7 @@ fun DetailScreen(
             }
 
             // Under the songs, as on Apple's page; below the rows of other albums nobody found it.
-            if (page.appleCatalogue && !isArtist && rowsAreIn) {
+            if (page.appleCatalogue && !isArtist && rowsAreIn && !found) {
                 item(key = "apple-footer") {
                     AppleCollectionFooter(page = page, songs = rawSongs, palette = palette)
                 }
@@ -1645,7 +1647,7 @@ fun DetailScreen(
 
             // Albums / Singles & EPs carousels (artist pages).
             itemsIndexed(
-                if (rowsAreIn) sectionRows else emptyList(),
+                if (rowsAreIn && !found) sectionRows else emptyList(),
                 key = { index, shelf -> "section:$index:${shelf.title}" },
                 contentType = { _, _ -> LazyContent.SHELF },
             ) { _, shelf ->
@@ -2045,7 +2047,8 @@ internal fun AppleLibraryShelfSort.localizedLabel(): String = stringResource(
  * any page with real artwork.
  */
 internal fun placeholderMosaic(thumbnailUrl: String?, songs: List<Song>): List<String> {
-    if (thumbnailUrl?.contains(PLACEHOLDER_ART_PATH) != true) return emptyList()
+    // Nor one with no art at all: its page stood there with a hole where the cover belongs (2026-12-27).
+    if (!thumbnailUrl.isNullOrBlank() && PLACEHOLDER_ART_PATH !in thumbnailUrl) return emptyList()
     return songs.asSequence()
         .mapNotNull { it.thumbnailUrl?.takeIf { url -> url.isNotBlank() && PLACEHOLDER_ART_PATH !in url } }
         .distinctBy { it.substringBeforeLast('/') }
@@ -2849,7 +2852,7 @@ private fun AppleReleaseHeader(
                         item = ShelfItem(
                             title = page.title,
                             subtitle = "",
-                            thumbnailUrl = page.thumbnailUrl,
+                            thumbnailUrl = page.thumbnailUrl?.takeIf { it.isNotBlank() } ?: mosaic.firstOrNull(),
                             videoId = null,
                             browseId = null,
                             mosaicArtworkUrls = mosaic,
@@ -3767,6 +3770,7 @@ private fun DetailSearchField(
             .padding(horizontal = HEADER_GUTTER)
             .height(PULLED_FIELD)
             .clip(RoundedCornerShape(12.dp))
+            .background(palette.wash)
             .background(palette.onBackground.copy(alpha = 0.12f))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -321,6 +321,11 @@ fun SearchScreen(
     // appear as a dropdown beneath the text completions rather than floating
     // after the search has committed.
     val showTypeahead = typeaheadResults.isNotEmpty() && !searchingLibrary
+    // What was found while typing stays until the search itself answers, 1 to 2 s later: grey bars stood in its
+    // place, and rows that were there already came a second time (2026-12-27).
+    val foundTyping = remember { arrayOf<Pair<String, List<SearchResult>>>("" to emptyList()) }
+    if (showTypeahead) foundTyping[0] = query.trim() to typeaheadResults
+    val keptRows = foundTyping[0].takeIf { it.first == query.trim() && filter == SearchFilter.ALL }?.second.orEmpty()
     // "Showing results for ..." arrives as a new first row above Top Results,
     // and the list keeps its old first row in place, hiding the line above
     // the top. At the top of the list, show it.
@@ -553,6 +558,14 @@ fun SearchScreen(
                         item { MessageState(stringResource(Res.string.search_empty)) }
                     }
                 }
+                results is UiState.Loading && keptRows.isNotEmpty() -> searchTypeaheadDropdown(
+                    typeaheadResults = keptRows,
+                    onSongClick = { song -> onTopResultPlay(song) },
+                    onSongLongPress = onTypeaheadLongPress,
+                    onBrowseClick = onBrowseClick,
+                    currentSong = currentSong,
+                    isPlaying = isPlaying,
+                )
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item {
                     // Nothing went wrong when there is nothing of that name.

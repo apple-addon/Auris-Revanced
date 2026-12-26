@@ -1,5 +1,7 @@
 package com.music.bitchord.playback
 
+import kotlinx.coroutines.coroutineScope
+import android.media.MediaDataSource
 import com.music.bitchord.playback.smart.VersionShift
 import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.account.playsThrough
@@ -2053,6 +2055,7 @@ class PlaybackService : MediaLibraryService() {
         val defaultDataSourceFactory = SmbDataSource.RoutingFactory(
             DefaultDataSource.Factory(this, resolvingFactory),
         )
+        AudioCache.plainUpstream = OkHttpDataSource.Factory(com.music.bitchord.data.Rescue.over(readAheadClient))
         AudioCache.setUpstream(
             SmbDataSource.RoutingFactory(DefaultDataSource.Factory(this, readAheadResolvingFactory)),
         )
@@ -3106,6 +3109,7 @@ class PlaybackService : MediaLibraryService() {
         }
         var offsetMs = guessMs
         var sure = true
+        var besideMs: Long? = null
 
         // Held from the first touch of the standby rather than from the fade:
         // preparing takes seconds, and a crossfade or a version switch
@@ -3169,7 +3173,8 @@ class PlaybackService : MediaLibraryService() {
             // before the prepare so the decode and the open run at the same
             // time; the original plays through both.
             if (shift != null) {
-                val found = withTimeoutOrNull(SWITCH_SHIFT_MS) { shift.await() }
+                // Apple's word is good to some 20 ms: the ear is waited for only as long as nobody notices.
+                val found = withTimeoutOrNull(if (VersionShift.named(mediaId) != null) SWITCH_EAR_MS else SWITCH_SHIFT_MS) { shift.await() }
                 offsetMs = found?.ms ?: guessMs
                 sure = found?.sure ?: (VersionShift.named(mediaId) != null)
             } else {
@@ -3243,15 +3248,19 @@ class PlaybackService : MediaLibraryService() {
             // alone is not enough — a seek can report READY and then re-buffer
             // — and a blend that starts on a silent incoming side is exactly
             // the fade-out-then-hole this path exists to remove.
-            standby.seekTo(
-                index,
-                UpgradeFadeAlignment.incomingPositionMs(
-                    active.currentPosition,
-                    offsetMs,
-                    standby.duration,
-                ),
-            )
-            standby.play()
+            if (byHand) {
+                besideMs = startBesideListener(standby, active, index, offsetMs, mediaId, toDolby = NerdStats.isDolbyAtmosMime(standby.audioFormat?.sampleMimeType))
+            } else {
+                standby.seekTo(
+                    index,
+                    UpgradeFadeAlignment.incomingPositionMs(
+                        active.currentPosition,
+                        offsetMs,
+                        standby.duration,
+                    ),
+                )
+                standby.play()
+            }
             val startBy = SystemClock.elapsedRealtime() + UPGRADE_FADE_START_MS
             while (currentCoroutineContext().isActive && !standby.isProducingAudio() &&
                 SystemClock.elapsedRealtime() < startBy
@@ -3274,13 +3283,16 @@ class PlaybackService : MediaLibraryService() {
             // latency every time; that is the doubled word the old single
             // resync still produced. The correction aims that latency ahead
             // and iterates until both clocks agree.
-            var resumeLatencyMs = alignIncomingToLive(
+            // Near enough for a blend this short: another half second of seeks would not be heard, the wait would.
+            val near = besideMs?.let { abs(it) <= SWITCH_NEAR_MS } == true
+            var resumeLatencyMs = if (near) 0L else alignIncomingToLive(
                 standby,
                 active,
                 index,
                 offsetMs,
                 UPGRADE_FADE_RESYNC_MS,
                 mediaId,
+                if (byHand) SWITCH_CLOSE_MS else UpgradeFadeAlignment.FINE_DRIFT_MS,
             ) ?: run {
                 // A pause makes the direct swap free; a running session keeps
                 // the original rather than cutting it for a blend there is no
@@ -3293,8 +3305,8 @@ class PlaybackService : MediaLibraryService() {
             // Prove it is advancing samples, not merely flagged playing for the
             // tick before the seek's load task reports BUFFERING.
             val probeAt = standby.currentPosition
-            delay(if (byHand) 50 else 120)
-            if (!standby.isProducingAudio() || standby.currentPosition <= probeAt) {
+            if (!byHand) delay(120)
+            if (!byHand && (!standby.isProducingAudio() || standby.currentPosition <= probeAt)) {
                 if (!active.isPlaying) return UpgradeSwap.Fallback
                 TrackLog.d(
                     "BitChord",
@@ -3320,7 +3332,11 @@ class PlaybackService : MediaLibraryService() {
                 return UpgradeSwap.Abandoned
             }
             val fadeMs = if (byHand) {
-                if (sure) SWITCH_BLEND_MS else SWITCH_DIP_MS
+                when {
+                    !sure -> SWITCH_DIP_MS
+                    abs(besideMs ?: 0L) > SWITCH_CLOSE_MS -> SWITCH_BLEND_MS / 2
+                    else -> SWITCH_BLEND_MS
+                }
             } else if (remaining == Long.MAX_VALUE) {
                 UPGRADE_CROSSFADE_MS
             } else {
@@ -3584,6 +3600,57 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
+     * Sets the paused, silent [standby] down a little ahead of the listener and lets it go as they come by, less
+     * the time this phone takes to start. Started where they are now, it was behind by its own start and had to be
+     * put right by seeks, up to seven of them (POCO, 2026-12-27).
+     *
+     * @return how far behind it runs, or null when it does not.
+     */
+    private suspend fun startBesideListener(
+        standby: ExoPlayer,
+        active: ExoPlayer,
+        index: Int,
+        offsetMs: Long,
+        mediaId: String,
+        toDolby: Boolean,
+    ): Long? {
+        var behind = 0L
+        repeat(SWITCH_STARTS) { attempt ->
+            val allowed = switchStartMs(toDolby, again = attempt > 0)
+            if (attempt > 0) standby.pause()
+            val spot = UpgradeFadeAlignment.incomingPositionMs(active.playheadMs + SWITCH_LEAD_MS, offsetMs, standby.duration)
+            standby.seekTo(index, spot)
+            val readyBy = SystemClock.elapsedRealtime() + UPGRADE_FADE_START_MS
+            while (standby.playbackState != Player.STATE_READY && standby.playerError == null &&
+                SystemClock.elapsedRealtime() < readyBy
+            ) {
+                delay(3)
+            }
+            while (active.isPlaying && active.playheadMs + offsetMs + allowed < spot) delay(2)
+            standby.play()
+            val movesBy = SystemClock.elapsedRealtime() + SWITCH_MOVES_MS
+            while ((!standby.isProducingAudio() || standby.currentPosition <= spot || standby.exactPlayheadMs() == null) &&
+                standby.playerError == null && active.isPlaying && SystemClock.elapsedRealtime() < movesBy
+            ) {
+                delay(3)
+            }
+            if (standby.playerError != null || !active.isPlaying || !standby.isProducingAudio()) return null
+            behind = UpgradeFadeAlignment.driftMs(active.playheadMs, standby.playheadMs, offsetMs)
+            TrackLog.d(
+                "BitChord",
+                "the other version runs, ${behind}ms behind, start ${attempt + 1} (allowed ${allowed}ms)",
+                about = mediaId,
+            )
+            switchStarts[(if (toDolby) 2 else 0) + if (attempt > 0) 1 else 0].let {
+                it.addLast((allowed + behind).coerceIn(-80L, 300L))
+                if (it.size > 5) it.removeFirst()
+            }
+            if (abs(behind) <= SWITCH_CLOSE_MS) return behind
+        }
+        return behind
+    }
+
+    /**
      * Puts the incoming player on the outgoing player's musical position and
      * proves it stayed there.
      *
@@ -3608,6 +3675,8 @@ class PlaybackService : MediaLibraryService() {
         offsetMs: Long,
         budgetMs: Long,
         mediaId: String,
+        /** How far apart they may stay. */
+        closeMs: Long = UpgradeFadeAlignment.FINE_DRIFT_MS,
     ): Long? {
         var resumeLatencyMs = 0L
         for (attempt in 0..UpgradeFadeAlignment.MAX_CORRECTIONS) {
@@ -3617,7 +3686,7 @@ class PlaybackService : MediaLibraryService() {
             withTimeoutOrNull(PLAYHEAD_MOVES_MS) { while (standby.exactPlayheadMs() == null) delay(10) }
             val live = active.playheadMs
             val drift = UpgradeFadeAlignment.driftMs(live, standby.playheadMs, offsetMs)
-            if (abs(drift) <= UpgradeFadeAlignment.FINE_DRIFT_MS) {
+            if (abs(drift) <= closeMs) {
                 TrackLog.d(
                     "BitChord",
                     "incoming player aligned after $attempt correction(s): drift ${drift}ms, shift ${offsetMs}ms",
@@ -5783,6 +5852,15 @@ class PlaybackService : MediaLibraryService() {
 
     /** The switch under way and where it goes: a tap for the version that still plays takes it back. */
     private var renditionJob: Job? = null
+
+    /** From "play" to the first moving sample on this phone's second player, as measured. */
+    private val switchStarts = Array(4) { ArrayDeque<Long>() }
+
+    /** The middle of the last few; [again] for a second try, which starts a player that has run already. */
+    private fun switchStartMs(toDolby: Boolean, again: Boolean): Long =
+        switchStarts[(if (toDolby) 2 else 0) + if (again) 1 else 0].let { last ->
+            if (last.isEmpty()) (if (again) 20L else 60L) else last.sorted()[last.size / 2]
+        }
     private var renditionTarget = ""
 
     /**
@@ -6082,7 +6160,8 @@ class PlaybackService : MediaLibraryService() {
         val guess = if (ListenTogether.state.value.inParty) 0L else VersionShift.expected(mediaId, toDolby)
         renditionJob = scope.launch(Dispatchers.Main) {
             // Beside the other player's start, not after it.
-            val shift = async(Dispatchers.IO) { renditionShift(mediaId, uri, switchedUri, active, toDolby, guess) }
+            // It may outlive the switch: what it hears is right for the way back.
+            val shift = scope.async(Dispatchers.IO) { renditionShift(mediaId, uri, switchedUri, active, toDolby, guess) }
             try {
                 val now = swapPointFor(mediaId)
                 if (now == null) {
@@ -6107,8 +6186,10 @@ class PlaybackService : MediaLibraryService() {
                         }
                     }
                 }
-            } finally {
+            } catch (e: CancellationException) {
                 shift.cancel()
+                throw e
+            } finally {
                 renditionSwitchInFlight = false
             }
         }
@@ -6156,9 +6237,23 @@ class PlaybackService : MediaLibraryService() {
     ): VersionShift.Found {
         if (ListenTogether.state.value.inParty) return VersionShift.Found(0L, sure = false)
         if (VersionShift.heard(mediaId) != null) return VersionShift.Found(guess, sure = true)
-        val guessed = VersionShift.Found(guess, sure = VersionShift.named(mediaId) != null)
+        // A song tapped before its lyrics were read, or whose lyrics nobody asks for: Apple's word is one short question.
+        if (VersionShift.named(mediaId) == null) {
+            runCatching { withTimeoutOrNull(LYRIC_ANSWER_MS) { com.music.bitchord.data.apple.AppleLyricsProvider.lyrics(mediaId) } }
+        }
+        val told = if (VersionShift.named(mediaId) == null) guess else VersionShift.expected(mediaId, toDolby)
+        val guessed = VersionShift.Found(told, sure = VersionShift.named(mediaId) != null)
         val at = withContext(Dispatchers.Main) { active.takeIf { it.isPlaying }?.currentPosition } ?: return guessed
-        val (own, other) = AudioCache.lookInto(from) to AudioCache.lookInto(to)
+        // The addresses the two players have themselves: the source's answers are kept, nothing is asked twice.
+        suspend fun look(uri: Uri): MediaDataSource {
+            val stream = withTimeoutOrNull(ADDRESS_MS) { runCatching { SourceResolver.resolve(AudioCache.withHeldRendition(uri)) }.getOrNull() }
+            return AudioCache.lookInto(uri, stream?.url?.let(Uri::parse), stream?.headers.orEmpty())
+        }
+        val (own, other) = coroutineScope {
+            val first = async { look(from) }
+            val second = async { look(to) }
+            first.await() to second.await()
+        }
         return try {
             VersionShift.listen(mediaId, own, other, at, toDolby) ?: guessed
         } catch (e: CancellationException) {
@@ -12745,9 +12840,20 @@ class PlaybackService : MediaLibraryService() {
         const val RENDITION_AHEAD_MS = 3_000L
 
         /** After the other version is ready to play: how long the look for the same spot may still take. */
-        const val SWITCH_SHIFT_MS = 500L
+        const val SWITCH_SHIFT_MS = 900L
+        const val SWITCH_EAR_MS = 220L
+        /** How often the other version may be started beside the listener before it is put right by seeks. */
+        const val SWITCH_STARTS = 3
+        const val SWITCH_MOVES_MS = 1_000L
         /** What must be loaded of it past the listener; it goes on loading while it plays. */
         const val SWITCH_AHEAD_MS = 1_200L
+        /** The other version is set down this far ahead of the listener: a seek in what is loaded is done by then. */
+        const val SWITCH_LEAD_MS = 160L
+        /** Nobody hears two copies this far apart in [SWITCH_BLEND_MS]. */
+        const val SWITCH_CLOSE_MS = 18L
+        const val SWITCH_NEAR_MS = 40L
+        const val LYRIC_ANSWER_MS = 700L
+        const val ADDRESS_MS = 600L
         /** Two versions at the same spot, one over the other; and one after the other where the spot is a guess. */
         const val SWITCH_BLEND_MS = 160L
         const val SWITCH_DIP_MS = 260L

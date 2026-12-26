@@ -82,7 +82,7 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
                     enabled = report != null,
                     trailing = working,
                     onClick = {
-                        report?.let { clipboard.setText(AnnotatedString(it)) }
+                        report?.let { clipboard.setText(AnnotatedString(it.takeLast(COPY_LIMIT))) }
                         onDismiss()
                     },
                 )
@@ -114,6 +114,9 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
         }
     }
 }
+
+/** More than this in one piece and Android closes the app: the clipboard is handed over whole, 1 MB at most. */
+private const val COPY_LIMIT = 300_000
 
 private fun Context.shareLog(text: String, subject: String, chooser: String) = runCatching {
     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", LogFile.write(this, text))

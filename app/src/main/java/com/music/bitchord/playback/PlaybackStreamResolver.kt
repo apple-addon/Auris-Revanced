@@ -237,6 +237,8 @@ internal class PlaybackStreamResolver(
                         SourceRegistry.active().any { it.configId == id }
                     } ?: true
                 }
+                // While a song goes from one version to the other two players read it, each its own file.
+                ?.takeIf { it.format.isDolbyAtmos == AudioCache.wantsDolby(dataSpec.uri) }
             if (pinned != null) {
                 val pinnedName = pinned.sourceConfigId
                     ?.let { SourceRegistry.config(it)?.displayName }
@@ -735,6 +737,8 @@ internal class PlaybackStreamResolver(
     ): SourceStream {
         if (StreamChoice.remember(videoId, stream, substituted)) return stream
         val pinned = StreamChoice.of(videoId) ?: return stream
+        // The song's other version, for the player beside this one.
+        if (pinned.format.isDolbyAtmos != stream.format.isDolbyAtmos) return stream
         TrackLog.d(
             "BitChord",
             "$videoId is already pinned; serving the pin rather than a second server's answer",

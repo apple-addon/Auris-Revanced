@@ -98,9 +98,9 @@ internal fun PlaylistCoverSheet(
     var photo by rememberSaveable(of.playlistId) { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val pager = rememberPagerState { 1 + PlaylistCovers.count }
-    val palette = rememberArtworkPalette(of.mosaic.firstOrNull() ?: of.url, artPx = CARD_ART_PX, animate = false)
+    val palette = rememberArtworkPalette(of.mosaic.firstOrNull() ?: of.url?.takeIf { it.isNotBlank() }, artPx = CARD_ART_PX, animate = false)
     val shades = remember(palette, of) {
-        val read = if (of.url == null && of.mosaic.isEmpty()) emptyList() else {
+        val read = if (of.url.isNullOrBlank() && of.mosaic.isEmpty()) emptyList() else {
             listOf(palette.wash, palette.accent, palette.background, palette.elevated).map { it.toArgb() }
         }
         PlaylistCovers.shades(read)
