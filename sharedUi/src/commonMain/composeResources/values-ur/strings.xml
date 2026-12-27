@@ -124,6 +124,7 @@
     <string name="hdmi_output">HDMI</string>
     <string name="personal_phone">%1$s کا فون</string>
     <string name="this_phone">یہ فون</string>
+    <string name="this_device">یہ ڈیوائس</string>
     <string name="albums">البمز</string>
     <string name="artists">فنکار</string>
     <string name="card_plays_format">%1$s بار چلا</string>

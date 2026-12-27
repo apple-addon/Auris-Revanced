@@ -324,7 +324,8 @@ internal fun LandscapeNowPlaying(
                         )
                     },
                     lyricStrip = if (showLyricStrip()) {
-                        {
+                        // Beside the whole lyrics the one line says nothing new; its place is kept, so nothing moves.
+                        { Box(Modifier.graphicsLayer { alpha = if (panels.lyricsOpen) 0f else 1f }) {
                             CurrentLyricStrip(
                                 lines = lyricsTranslation.displayedLyrics,
                                 trackKey = song.videoId,
@@ -333,7 +334,7 @@ internal fun LandscapeNowPlaying(
                                 durationMs = durationMs,
                                 onClick = panels.openLyrics,
                             )
-                        }
+                        } }
                     } else {
                         null
                     },

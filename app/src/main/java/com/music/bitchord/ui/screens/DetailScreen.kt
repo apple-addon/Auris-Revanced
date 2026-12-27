@@ -626,9 +626,7 @@ fun DetailScreen(
     val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     // A page without a picture is a list of the library, the charts, the phone's own songs: it has no colour, and took
     // its first song's (seen on Library > Songs, 2026-12-27). Only a playlist stands for its songs' covers.
-    val mosaic = remember(page.thumbnailUrl, page.type, songs) {
-        if (page.thumbnailUrl.isNullOrBlank() && page.type != BrowseType.PLAYLIST) emptyList() else placeholderMosaic(page.thumbnailUrl, songs)
-    }
+    val mosaic = remember(page.thumbnailUrl, page.type, page.browseId, songs) { coversOfItsSongs(page, songs) }
     val paletteImage = mosaic.firstOrNull() ?: appleArt?.heroUrl
         ?: page.heroArtworkUrl?.takeIf {
             // The editorial picture only. Without one the addon names the
@@ -2056,6 +2054,12 @@ internal fun AppleLibraryShelfSort.localizedLabel(): String = stringResource(
         AppleLibraryShelfSort.ARTIST -> R.string.artists
     },
 )
+
+/** What a page without a cover shows for one: a playlist its songs' covers; a list of the library or a chart nothing. */
+internal fun coversOfItsSongs(page: DetailPage, songs: List<Song>): List<String> {
+    val isPlaylist = page.type == BrowseType.PLAYLIST && page.browseId?.startsWith("apple:library:") != true
+    return if (page.thumbnailUrl.isNullOrBlank() && !isPlaylist) emptyList() else placeholderMosaic(page.thumbnailUrl, songs)
+}
 
 /**
  * Covers for a playlist whose own art is Apple's generated placeholder (a

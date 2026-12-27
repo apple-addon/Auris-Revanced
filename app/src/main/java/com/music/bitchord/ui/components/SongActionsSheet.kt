@@ -475,18 +475,27 @@ fun SongActionsSheet(
     }
     val playerRows: @Composable ColumnScope.() -> Unit = {
         recording()
-        Row(
+        val download = if (song.radioKind == null) downloadLook(song, palette, isOffline, onDownload, onDownloadDeleted) else null
+        // One alone, for a song of the phone's own, is a row like the others: as a tile it was as wide as the menu.
+        val alone = listOfNotNull(onAddToFolder, download, onShare).size < 2
+        if (alone) {
+            onAddToFolder?.let {
+                ActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_to_folder), accent = palette.accent, onClick = it)
+            }
+            download?.let { ActionRow(it.icon, it.label, value = it.value, tint = it.tint, accent = palette.accent, onClick = it.onClick) }
+            onShare?.let { ActionRow(Icons.Rounded.Share, stringResource(R.string.share), accent = palette.accent, onClick = it) }
+        } else Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             // As tall as one another, also where a name needs two lines: a small phone, large text, Urdu.
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(IntrinsicSize.Min),
         ) {
             onAddToFolder?.let { ActionTile(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_to_folder), ink, it) }
-            if (song.radioKind == null) downloadLook(song, palette, isOffline, onDownload, onDownloadDeleted)?.let { look ->
+            download?.let { look ->
                 ActionTile(look.icon, look.value ?: look.label, look.tint ?: ink, look.onClick)
             }
             onShare?.let { ActionTile(Icons.Rounded.Share, stringResource(R.string.share), ink, it) }
         }
-        GroupSeparator(palette)
+        if (!alone) GroupSeparator(palette)
         links()
         onViewCredits?.let { ActionRow(Icons.Rounded.Info, uiText("View credits"), accent = palette.accent, onClick = it) }
         onOpenListenTogether?.let {

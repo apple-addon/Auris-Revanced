@@ -335,6 +335,7 @@ fun SettingsScreen(
     val uncovered = { categoryBack?.uncovers() == true }
     PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f), uncovered) { place.value }
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
+    val side = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -360,6 +361,9 @@ fun SettingsScreen(
                         if (indexShown) com.music.bitchord.ui.components.TopBarContentHeight + com.music.bitchord.ui.components.TopBarContentGap else 0.dp
                     ).coerceAtLeast(0.dp),
                 bottom = contentPadding.calculateBottomPadding(),
+                // On a tablet or a desktop the rows stand in the middle.
+                start = side,
+                end = side,
             ),
     ) {
         // The first page needs no large name: its search field stands beside the back button.
@@ -377,7 +381,8 @@ fun SettingsScreen(
             placeholder = stringResource(R.string.settings_search_hint),
             startsAsPicture = true,
             modifier = if (indexShown) {
-                Modifier.padding(start = 78.dp, end = 20.dp, top = 2.dp)
+                // Beside the back button, which in a wide window is far from it.
+                Modifier.padding(start = if (side > 58.dp) 20.dp else 78.dp, end = 20.dp, top = 2.dp)
             } else {
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
             },

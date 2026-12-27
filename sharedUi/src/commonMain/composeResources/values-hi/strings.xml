@@ -121,6 +121,7 @@
     <string name="hdmi_output">HDMI</string>
     <string name="personal_phone">%1$s का फ़ोन</string>
     <string name="this_phone">यह फ़ोन</string>
+    <string name="this_device">यह डिवाइस</string>
     <string name="albums">एल्बम</string>
     <string name="artists">कलाकार</string>
     <string name="card_plays_format">%1$s बार सुना गया</string>

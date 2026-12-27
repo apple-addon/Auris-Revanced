@@ -20,6 +20,7 @@ internal fun outputLabel(device: AudioOutputDevice, accountName: String?): Strin
         device.kind == AudioOutputKind.WIRED -> stringResource(Res.string.wired_headphones)
         device.kind == AudioOutputKind.USB -> stringResource(Res.string.usb_audio)
         device.kind == AudioOutputKind.HDMI -> stringResource(Res.string.hdmi_output)
+        largeDevice() -> stringResource(Res.string.this_device)
         firstName != null -> stringResource(Res.string.personal_phone, firstName)
         else -> stringResource(Res.string.this_phone)
     }
@@ -36,7 +37,9 @@ internal fun outputLabel(device: AudioOutputDevice, accountName: String?): Strin
 internal fun rememberAudioOutputName(accountName: String?): String {
     val outputs = rememberAudioOutputs()
     val active = outputs.firstOrNull { it.isActive }
-        ?: return if (accountName.isNullOrBlank()) {
+        ?: return if (largeDevice()) {
+            stringResource(Res.string.this_device)
+        } else if (accountName.isNullOrBlank()) {
             stringResource(Res.string.this_phone)
         } else {
             stringResource(
@@ -45,4 +48,11 @@ internal fun rememberAudioOutputName(accountName: String?): String {
             )
         }
     return outputLabel(active, accountName)
+}
+
+/** A tablet, a Chromebook or a PC, by the window: no phone's is this large both ways. */
+@Composable
+private fun largeDevice(): Boolean {
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    return with(androidx.compose.ui.platform.LocalDensity.current) { minOf(window.width, window.height).toDp().value } >= 600f
 }

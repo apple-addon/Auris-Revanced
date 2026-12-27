@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import com.music.bitchord.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -125,6 +129,33 @@ private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
 private val LANDSCAPE_HANDLE_STRIP = 24.dp
 
 /**
+ * From this size on there is height for Apple's own player for wide windows (`layout-w600dp/music_player`): the
+ * cover, and everything else under it in the cover's width. In two halves the cover stood small in one of them, its
+ * row of buttons alone under it and half the window empty (a PC's window, 2026-12-27). A phone on its side is as
+ * wide but has no such height.
+ */
+private val DESK_PLAYER_WIDTH = 760.dp
+private val DESK_PLAYER_HEIGHT = 600.dp
+
+/**
+ * What stands under the cover, from its edge to the window's: the cover gets the rest, and the column is as wide as
+ * the cover. Measured (POCO as a 1280x800 screen); were it more on some phone, the cover would only be the smaller.
+ */
+private val DESK_UNDER_COVER = 412.dp
+private val DESK_UNDER_COVER_CLOSE = 352.dp
+private val DESK_COLUMN_MIN = 320.dp
+private val DESK_COLUMN_MAX = 640.dp
+
+/** The column and the words beside it together, and what is between them and beside them. */
+private val DESK_ACROSS = 1480.dp
+private val DESK_EDGE = 56.dp
+private val DESK_BETWEEN = 72.dp
+private const val DESK_ASIDE_MS = 460
+
+/** Under this much height the column is set closer, or the cover would pay for the gaps. */
+private val DESK_CLOSE_HEIGHT = 780.dp
+
+/**
  * The player in a landscape window — a tablet, or a phone on its side. See
  * [landscapePlayerAvailable].
  *
@@ -171,7 +202,16 @@ internal fun LandscapePlayerLayout(
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
             val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
 
-            Row(
+            if (maxWidth >= DESK_PLAYER_WIDTH && maxHeight >= DESK_PLAYER_HEIGHT) DeskColumns(
+                pane = pane,
+                width = maxWidth,
+                height = maxHeight,
+                artwork = artwork,
+                actions = actions,
+                mainPane = mainPane,
+                lyricsPane = lyricsPane,
+                queuePane = queuePane,
+            ) else Row(
                 modifier = Modifier
                     .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
                     .fillMaxSize()
@@ -264,6 +304,70 @@ internal fun LandscapePlayerLayout(
                     .clip(RoundedCornerShape(3.dp))
                     .background(Color.White.copy(alpha = 0.70f)),
             )
+        }
+    }
+}
+
+/**
+ * The player in a window with height to spare. By itself it is one column in the middle; with the lyrics or the queue
+ * open it moves aside for them, and stays whole: what plays, and the buttons, are never behind the words.
+ */
+@Composable
+private fun DeskColumns(
+    pane: PlayerPane,
+    width: Dp,
+    height: Dp,
+    artwork: @Composable (Modifier) -> Unit,
+    actions: @Composable () -> Unit,
+    mainPane: @Composable (compact: Boolean) -> Unit,
+    lyricsPane: @Composable () -> Unit,
+    queuePane: @Composable () -> Unit,
+) {
+    val open = pane != PlayerPane.Main
+    val close = height < DESK_CLOSE_HEIGHT
+    val bottom = if (close) 10.dp else 24.dp
+    val left = height - LANDSCAPE_HANDLE_STRIP - bottom - if (close) DESK_UNDER_COVER_CLOSE else DESK_UNDER_COVER
+    val column = minOf(left, width * 0.42f).coerceIn(DESK_COLUMN_MIN, DESK_COLUMN_MAX)
+    val edge = ((width - DESK_ACROSS) / 2).coerceAtLeast(0.dp) + DESK_EDGE
+    val aside = animateFloatAsState(if (open) 1f else 0f, tween(DESK_ASIDE_MS), label = "deskAside")
+    // What was open stays drawn while it goes.
+    var beside by remember { mutableStateOf(pane) }
+    if (open) beside = pane
+    val drawn by remember { derivedStateOf { aside.value > 0f } }
+    Box(Modifier.fillMaxSize().padding(top = LANDSCAPE_HANDLE_STRIP, bottom = bottom)) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset { IntOffset(lerp((width - column) / 2, edge, aside.value).roundToPx(), 0) }
+                .width(column),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                artwork(Modifier.size(minOf(maxWidth, maxHeight)))
+            }
+            Spacer(Modifier.height(if (close) 14.dp else 26.dp))
+            mainPane(close)
+            Spacer(Modifier.height(if (close) 8.dp else 20.dp))
+            actions()
+        }
+        if (open || drawn) Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = edge)
+                .width(width - edge * 2 - column - DESK_BETWEEN)
+                .fillMaxHeight()
+                // Comes once the column has made way for it.
+                .graphicsLayer { alpha = ((aside.value - 0.45f) / 0.55f).coerceIn(0f, 1f) },
+        ) {
+            AnimatedContent(
+                targetState = beside,
+                transitionSpec = { fadeIn(tween(LANDSCAPE_PANE_FADE_IN_MS)) togetherWith fadeOut(tween(LANDSCAPE_PANE_FADE_OUT_MS)) },
+                label = "deskPane",
+            ) { shown ->
+                Box(Modifier.fillMaxSize().padding(horizontal = PLAYER_GUTTER)) {
+                    if (shown == PlayerPane.Queue) queuePane() else if (shown == PlayerPane.Lyrics) lyricsPane()
+                }
+            }
         }
     }
 }
