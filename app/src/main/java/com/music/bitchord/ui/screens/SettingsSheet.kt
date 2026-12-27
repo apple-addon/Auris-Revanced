@@ -631,7 +631,7 @@ private fun SettingsPane(
             visible = !searchActive,
             enter = androidx.compose.animation.expandVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeOut(),
-        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages, chosen) }
+        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages, chosen, side) }
         if (!beside) {
             val aside by androidx.compose.animation.core.animateDpAsState(
                 // In a wide window the button is far from it.

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -104,11 +105,13 @@ internal fun SettingsCategoryIndex(
 
 /** Who is signed in and the three doors under their picture: what stands over the search field on the first page. */
 @Composable
-internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, onOpenMessages: () -> Unit, chosen: String? = null) = Column {
+internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, onOpenMessages: () -> Unit, chosen: String? = null, side: Dp = 0.dp) = Column {
     val unread by SupportInbox.unread.collectAsStateWithLifecycle()
     val session by AppAuth.session.collectAsStateWithLifecycle()
     LaunchedEffect(session?.subject) { if (session != null) SupportInbox.load() }
-    InTurn { AccountFace(onOpenAccounts, beside = chosen != null) }
+    val low = com.music.bitchord.ui.theme.windowHeightDp().let { it < 480.dp && it < com.music.bitchord.ui.theme.windowWidthDp() }
+    // [side]: the room at the list's own side, in which the way back may stand.
+    InTurn { AccountFace(onOpenAccounts, beside = if (chosen != null) 72.dp else if (low) maxOf(GROUP_INSET, 72.dp - side) else null) }
     InTurn {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

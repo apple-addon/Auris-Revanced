@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.offset
@@ -183,7 +184,7 @@ fun AccountsScreen(
 
 /** Who is signed in, in the middle of Settings' first page: their picture, name and Apple Music handle. */
 @Composable
-internal fun AccountFace(onOpen: () -> Unit, beside: Boolean = false) {
+internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -255,15 +256,16 @@ private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -
 }
 
 @Composable
-private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Boolean = false) {
-    // At the head of a big screen's list they stand beside the way back, and the whole list has room under them.
-    if (beside) {
+private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Dp? = null) {
+    // At the head of a big screen's list they stand beside the way back, and the whole list has room under them. On a
+    // phone's side too, where picture over name left room for one row of the settings (2026-12-28).
+    if (beside != null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 72.dp, end = 16.dp)
+                .padding(start = beside, end = 16.dp)
                 .clip(GroupShape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
