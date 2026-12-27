@@ -164,7 +164,11 @@ internal object Devices {
         }
 
     /** As the listener calls it, else as its maker does: "Galaxy S24 FE". */
-    private fun phoneName(): String =
+    private fun phoneName(): String = if (isWindows(Build.MODEL)) WINDOWS_PC else
         runCatching { Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.take(60)
             ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}".take(60)
+
+    /** Windows' Android calls itself "Subsystem for Android(TM)", which tells nobody which of their devices that is. */
+    internal fun isWindows(model: String): Boolean = model.contains("Subsystem for Android", ignoreCase = true)
+    private const val WINDOWS_PC = "Windows PC"
 }
