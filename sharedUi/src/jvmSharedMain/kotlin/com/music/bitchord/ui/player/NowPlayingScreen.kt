@@ -2455,6 +2455,7 @@ fun NowPlayingScreen(
                 dockT = dockT,
                 docking = docking,
                 dockMoving = { dockMoving },
+                sheetSettled = sheetSettled,
                 dockFade = dockFade,
                 sleeveLayer = sleeveLayer,
                 dockHost = dockHost,

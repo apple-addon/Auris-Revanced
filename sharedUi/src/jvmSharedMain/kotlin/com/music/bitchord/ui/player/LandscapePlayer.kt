@@ -1,5 +1,16 @@
 package com.music.bitchord.ui.player
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.motion.MotionSpec
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.derivedStateOf
@@ -137,20 +148,23 @@ private val LANDSCAPE_HANDLE_STRIP = 24.dp
 private val DESK_PLAYER_WIDTH = 760.dp
 private val DESK_PLAYER_HEIGHT = 600.dp
 
-/**
- * What stands under the cover, from its edge to the window's: the cover gets the rest, and the column is as wide as
- * the cover. Measured (POCO as a 1280x800 screen); were it more on some phone, the cover would only be the smaller.
- */
-private val DESK_UNDER_COVER = 412.dp
-private val DESK_UNDER_COVER_CLOSE = 352.dp
-private val DESK_COLUMN_MIN = 320.dp
-private val DESK_COLUMN_MAX = 640.dp
+/** The widest the two sides get together, in dp: on a large monitor they stay in the middle of it. */
+private const val DESK_ACROSS = 1480f
+private val DESK_COVER_LEAST = 160.dp
 
-/** The column and the words beside it together, and what is between them and beside them. */
-private val DESK_ACROSS = 1480.dp
-private val DESK_EDGE = 56.dp
-private val DESK_BETWEEN = 72.dp
-private const val DESK_ASIDE_MS = 460
+/** How firm the way between the two is: there in about half a second. */
+private const val DESK_STIFFNESS = 190f
+
+/** The cover and the way down are done by here, and the way across begins there. */
+private const val DESK_FIRST = 0.66f
+private const val DESK_LAST = 0.30f
+
+/** How far to the side the words begin. */
+private val DESK_WORDS_WAY = 56.dp
+private const val DESK_COVER = "cover"
+private const val DESK_MAIN = "main"
+private const val DESK_ACTIONS = "actions"
+private const val DESK_WORDS = "words"
 
 /** Under this much height the column is set closer, or the cover would pay for the gaps. */
 private val DESK_CLOSE_HEIGHT = 780.dp
@@ -189,6 +203,8 @@ internal fun LandscapePlayerLayout(
     lyricsPane: @Composable () -> Unit,
     queuePane: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    /** The whole player is open and stands still; not on its way up or down. */
+    settled: Boolean = true,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         background(Modifier.fillMaxSize())
@@ -204,8 +220,8 @@ internal fun LandscapePlayerLayout(
 
             if (maxWidth >= DESK_PLAYER_WIDTH && maxHeight >= DESK_PLAYER_HEIGHT) DeskColumns(
                 pane = pane,
-                width = maxWidth,
                 height = maxHeight,
+                settled = settled,
                 artwork = artwork,
                 actions = actions,
                 mainPane = mainPane,
@@ -309,14 +325,18 @@ internal fun LandscapePlayerLayout(
 }
 
 /**
- * The player in a window with height to spare. By itself it is one column in the middle; with the lyrics or the queue
- * open it moves aside for them, and stays whole: what plays, and the buttons, are never behind the words.
+ * The player in a window with height to spare (2026-12-28, user: the cover at the left, the controls at the right). With
+ * the lyrics or the queue open the cover steps back into its corner, the controls swing down under it, and the words
+ * have the other side: what plays, and the buttons, are never behind them.
+ *
+ * Everything is measured once and then only moved: the cover is drawn smaller, not laid out smaller, and the controls
+ * have one width in both places. A step of the way is a new place for three layers and nothing else.
  */
 @Composable
 private fun DeskColumns(
     pane: PlayerPane,
-    width: Dp,
     height: Dp,
+    settled: Boolean,
     artwork: @Composable (Modifier) -> Unit,
     actions: @Composable () -> Unit,
     mainPane: @Composable (compact: Boolean) -> Unit,
@@ -325,51 +345,149 @@ private fun DeskColumns(
 ) {
     val open = pane != PlayerPane.Main
     val close = height < DESK_CLOSE_HEIGHT
-    val bottom = if (close) 10.dp else 24.dp
-    val left = height - LANDSCAPE_HANDLE_STRIP - bottom - if (close) DESK_UNDER_COVER_CLOSE else DESK_UNDER_COVER
-    val column = minOf(left, width * 0.42f).coerceIn(DESK_COLUMN_MIN, DESK_COLUMN_MAX)
-    val edge = ((width - DESK_ACROSS) / 2).coerceAtLeast(0.dp) + DESK_EDGE
-    val aside = animateFloatAsState(if (open) 1f else 0f, tween(DESK_ASIDE_MS), label = "deskAside")
+    val mode = com.music.bitchord.ui.motion.rememberMotionMode()
+    val aside = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) {
+        // The words are built in one frame and the way begins after it: together they cost its first steps.
+        if (open) repeat(2) { withFrameNanos { } }
+        aside.animateTo(if (open) 1f else 0f, MotionSpec.spring(mode, DESK_STIFFNESS, 1f, 0.0008f))
+    }
     // What was open stays drawn while it goes.
     var beside by remember { mutableStateOf(pane) }
     if (open) beside = pane
     val drawn by remember { derivedStateOf { aside.value > 0f } }
-    Box(Modifier.fillMaxSize().padding(top = LANDSCAPE_HANDLE_STRIP, bottom = bottom)) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset { IntOffset(lerp((width - column) / 2, edge, aside.value).roundToPx(), 0) }
-                .width(column),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                artwork(Modifier.size(minOf(maxWidth, maxHeight)))
-            }
-            Spacer(Modifier.height(if (close) 14.dp else 26.dp))
-            mainPane(close)
-            Spacer(Modifier.height(if (close) 8.dp else 20.dp))
-            actions()
-        }
-        if (open || drawn) Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = edge)
-                .width(width - edge * 2 - column - DESK_BETWEEN)
-                .fillMaxHeight()
-                // Comes once the column has made way for it.
-                .graphicsLayer { alpha = ((aside.value - 0.45f) / 0.55f).coerceIn(0f, 1f) },
-        ) {
-            AnimatedContent(
+    // Opened from the bar with the words: they are built once the player has landed, or its flight stops for them.
+    var landed by remember { mutableStateOf(settled) }
+    if (settled) landed = true
+    val shown = animateFloatAsState(if (landed) 1f else 0f, tween(LANDSCAPE_PANE_FADE_IN_MS), label = "deskLanded")
+    Layout(
+        modifier = Modifier.fillMaxSize().padding(top = LANDSCAPE_HANDLE_STRIP, bottom = if (close) 10.dp else 24.dp),
+        content = {
+            Box(Modifier.layoutId(DESK_COVER)) { artwork(Modifier.fillMaxSize()) }
+            Box(Modifier.layoutId(DESK_MAIN)) { mainPane(close) }
+            Column(Modifier.layoutId(DESK_ACTIONS), horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+            if ((open || drawn) && landed) AnimatedContent(
                 targetState = beside,
                 transitionSpec = { fadeIn(tween(LANDSCAPE_PANE_FADE_IN_MS)) togetherWith fadeOut(tween(LANDSCAPE_PANE_FADE_OUT_MS)) },
                 label = "deskPane",
+                modifier = Modifier.layoutId(DESK_WORDS),
             ) { shown ->
                 Box(Modifier.fillMaxSize().padding(horizontal = PLAYER_GUTTER)) {
                     if (shown == PlayerPane.Queue) queuePane() else if (shown == PlayerPane.Lyrics) lyricsPane()
                 }
             }
+        },
+    ) { parts, constraints ->
+        fun part(id: String) = parts.firstOrNull { it.layoutId == id }
+        val wide = constraints.maxWidth
+        val tall = constraints.maxHeight
+        val desk = deskPlaces(wide / density, tall / density)
+        val column = desk.controls.dp.roundToPx()
+        val below = Constraints(minWidth = column, maxWidth = column)
+        val main = part(DESK_MAIN)!!.measure(below)
+        val row = part(DESK_ACTIONS)!!.measure(below)
+        val side = desk.cover.dp.roundToPx()
+        val cover = part(DESK_COVER)!!.measure(Constraints.fixed(side, side))
+        val edge = desk.edge.dp.roundToPx()
+        val between = desk.between.dp.roundToPx()
+        val words = part(DESK_WORDS)?.measure(Constraints.fixed((wide - edge * 2 - column - between).coerceAtLeast(0), tall))
+
+        val way = DeskWay(
+            wide = wide.toFloat(), tall = tall.toFloat(), edge = edge.toFloat(), between = between.toFloat(),
+            cover = side.toFloat(), column = column.toFloat(), main = main.height.toFloat(), row = row.height.toFloat(),
+            restGap = (if (close) 26.dp else 40.dp).toPx(),
+            gap = (if (close) 14.dp else 26.dp).toPx(),
+            rowGap = (if (close) 8.dp else 20.dp).toPx(),
+            least = DESK_COVER_LEAST.toPx(),
+        )
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        fun side(x: Float, width: Float) = if (rtl) wide - x - width else x
+
+        layout(wide, tall) {
+            words?.placeWithLayer(0, 0) {
+                val come = way.wordsCome(aside.value) * shown.value
+                translationX = side((wide - edge - words.width).toFloat(), words.width.toFloat()) +
+                    (if (rtl) -1f else 1f) * (1f - come) * DESK_WORDS_WAY.toPx()
+                alpha = come
+            }
+            cover.placeWithLayer(0, 0) {
+                val now = way.coverSize(aside.value)
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = now / side
+                scaleY = now / side
+                translationX = side(way.coverX(aside.value), now)
+                translationY = way.coverY(aside.value)
+            }
+            main.placeWithLayer(0, 0) {
+                translationX = side(way.controlsX(aside.value), column.toFloat())
+                translationY = way.mainY(aside.value)
+            }
+            row.placeWithLayer(0, 0) {
+                translationX = side(way.controlsX(aside.value), column.toFloat())
+                translationY = way.rowY(aside.value)
+            }
         }
     }
+}
+
+/**
+ * Where the parts of the wide player are on the way from "by itself" (0) to "beside the words" (1), in pixels from the
+ * window's start. The cover steps back and the controls come down first, then they go across: they pass under the
+ * cover and not over it.
+ */
+internal class DeskWay(
+    wide: Float,
+    tall: Float,
+    private val edge: Float,
+    between: Float,
+    private val cover: Float,
+    private val column: Float,
+    private val main: Float,
+    row: Float,
+    private val restGap: Float,
+    gap: Float,
+    private val rowGap: Float,
+    least: Float,
+) {
+    // By themselves: the two side by side, in the middle of the window together.
+    private val restLeft = (wide - cover - between - column) / 2f
+    private val restTop = (tall - cover) / 2f
+    private val restMain = (tall - main - restGap - row) / 2f
+    private val restControls = restLeft + cover + between
+
+    // Beside the words: one under the other, the cover with what height is left.
+    private val small = (tall - main - row - gap - rowGap).coerceIn(least, maxOf(least, column))
+    private val top = ((tall - small - gap - main - rowGap - row) / 2f).coerceAtLeast(0f)
+    private val mainTop = top + small + gap
+
+    private fun first(at: Float) = smooth(at / DESK_FIRST)
+
+    fun coverSize(at: Float) = lerp(cover, small, first(at))
+    fun coverX(at: Float) = lerp(restLeft, edge + (column - small) / 2f, first(at))
+    fun coverY(at: Float) = lerp(restTop, top, first(at))
+    fun controlsX(at: Float) = lerp(restControls, edge, smooth((at - DESK_LAST) / (1f - DESK_LAST)))
+    fun mainY(at: Float) = lerp(restMain, mainTop, first(at))
+    fun rowY(at: Float) = lerp(restMain + main + restGap, mainTop + main + rowGap, first(at))
+    /** Once the controls are nearly out of their way. */
+    fun wordsCome(at: Float) = smooth((at - 0.66f) / 0.34f)
+}
+
+/** What the parts of the wide player measure in a window of [width] by [height], all in dp. */
+internal class DeskPlaces(val cover: Float, val controls: Float, val edge: Float, val between: Float)
+
+internal fun deskPlaces(width: Float, height: Float): DeskPlaces {
+    val edge = maxOf((width - DESK_ACROSS) / 2f, (width * 0.046f).coerceIn(24f, 56f))
+    val between = (width * 0.06f).coerceIn(36f, 80f)
+    val controls = (width * 0.36f).coerceIn(320f, 520f)
+    // As large as the height lets it be, with air above and below.
+    val cover = minOf(height * 0.87f, width - edge * 2 - between - controls).coerceIn(200f, 760f)
+    return DeskPlaces(cover, controls, edge, between)
+}
+
+/** Slow at both ends, whatever the spring under it does. */
+private fun smooth(at: Float): Float {
+    val x = at.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
 }
 
 /**
@@ -394,6 +512,8 @@ internal fun LandscapeArtwork(
     isPlaying: Boolean,
     onCanvasRenderedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** The bar's copy of the cover, under the sharp one until that has loaded — see [PlayerArtwork.smallRequest]. */
+    smallRequest: ImageRequest? = null,
     /** Halts the clip for a transition — see [CanvasArtworkPlayer]'s own. */
     pausedForTransition: Boolean = false,
     /**
@@ -429,7 +549,7 @@ internal fun LandscapeArtwork(
                 .background(Color.Black.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
-            if (!artLoaded && !canvasRendered) {
+            if (!artLoaded && !canvasRendered && smallRequest == null) {
                 Icon(
                     painter = PlayerIcons.NoArtwork.painter(),
                     contentDescription = null,
@@ -440,8 +560,11 @@ internal fun LandscapeArtwork(
             AsyncImage(
                 model = artRequest,
                 contentDescription = null,
+                placeholder = smallRequest?.let { coil3.compose.rememberAsyncImagePainter(it) },
                 contentScale = ContentScale.Crop,
-                onState = onArtState,
+                onLoading = onArtState,
+                onSuccess = onArtState,
+                onError = onArtState,
                 // Not drawn under a clip that got there first — see the
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier

@@ -621,6 +621,9 @@ object AppSettings {
     /** Whether those bars are black, silver, or go with the page. */
     val bottomBarTone = MutableStateFlow(BottomBarTone.AUTO)
 
+    /** Whether the menu stands beside the pages where there is room for it: a tablet on its side, a PC. */
+    val sideMenu = MutableStateFlow(true)
+
     /**
      * Hides the device status bar (clock, battery, notifications) while the
      * main player is open.
@@ -1621,6 +1624,7 @@ object AppSettings {
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
         bottomBarLook.value = BottomBarLook.of(prefs.getString(KEY_BOTTOM_BAR_LOOK, null))
         bottomBarTone.value = BottomBarTone.of(prefs.getString(KEY_BOTTOM_BAR_TONE, null))
+        sideMenu.value = prefs.getBoolean(KEY_SIDE_MENU, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2227,6 +2231,11 @@ object AppSettings {
     fun setBottomBarTone(value: BottomBarTone) {
         bottomBarTone.value = value
         prefs.edit().putString(KEY_BOTTOM_BAR_TONE, value.name).apply()
+    }
+
+    fun setSideMenu(value: Boolean) {
+        sideMenu.value = value
+        prefs.edit().putBoolean(KEY_SIDE_MENU, value).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3614,6 +3623,7 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
     private const val KEY_BOTTOM_BAR_LOOK = "bottom_bar_look"
     private const val KEY_BOTTOM_BAR_TONE = "bottom_bar_tone"
+    private const val KEY_SIDE_MENU = "side_menu"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"

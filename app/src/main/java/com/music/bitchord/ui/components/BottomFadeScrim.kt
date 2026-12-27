@@ -185,6 +185,7 @@ private val TAP_GUARD_MARGIN = 8.dp
 fun FloatingBarsTapGuard(
     barsHeight: () -> Int,
     modifier: Modifier = Modifier,
+    barsWidth: androidx.compose.ui.unit.Dp = FLOATING_BAR_MAX_WIDTH,
 ) {
     Box(
         modifier = modifier
@@ -193,7 +194,7 @@ fun FloatingBarsTapGuard(
                 val height = if (bars <= 0) 0 else (bars + TAP_GUARD_MARGIN.roundToPx())
                 val placeable = measurable.measure(
                     Constraints.fixed(
-                        width = tapGuardWidth(constraints.maxWidth, (FLOATING_BAR_MAX_WIDTH + TAP_GUARD_MARGIN * 2).roundToPx()),
+                        width = tapGuardWidth(constraints.maxWidth, (barsWidth + TAP_GUARD_MARGIN * 2).roundToPx()),
                         height = height.coerceAtMost(constraints.maxHeight),
                     ),
                 )

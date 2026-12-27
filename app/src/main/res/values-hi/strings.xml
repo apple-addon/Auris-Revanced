@@ -2331,4 +2331,6 @@
     <string name="cover_choose_photo">फ़ोटो चुनें</string>
     <string name="cover_take_photo">फ़ोटो लें</string>
     <string name="cover_page">प्लेलिस्ट कवर %2$d में से %1$d</string>
+    <string name="side_menu_show">मेन्यू दिखाएँ</string>
+    <string name="side_menu_hide">मेन्यू छिपाएँ</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.centred
+import com.music.bitchord.ui.components.LocalBigScreen
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.CompositionLocalProvider
@@ -145,6 +149,132 @@ fun SettingsScreen(
     /** Brings a Spotify playlist into the account's own playlists. */
     onImportPlaylists: () -> Unit = {},
 ) {
+    if (!LocalBigScreen.current) {
+        SettingsPane(
+            windowWidth = windowWidth,
+            onAudioEditor = onAudioEditor,
+            audioHubOpen = audioHubOpen,
+            onAudioHubOpenChange = onAudioHubOpenChange,
+            editorOverlay = editorOverlay,
+            onOpenReplay = onOpenReplay,
+            onLyricsSources = onLyricsSources,
+            onTranslationLanguage = onTranslationLanguage,
+            onSources = onSources,
+            onAppLanguage = onAppLanguage,
+            onSupport = onSupport,
+            contentPadding = contentPadding,
+            onOpenAccounts = onOpenAccounts,
+            onOpenPlan = onOpenPlan,
+            onOpenMessages = onOpenMessages,
+            onShowUpdate = onShowUpdate,
+            modifier = modifier,
+            category = category,
+            onOpenCategory = onOpenCategory,
+            categoryBack = categoryBack,
+            onImportPlaylists = onImportPlaylists,
+        )
+        return
+    }
+    // On a big screen the list and what is chosen from it stand side by side.
+    val chosen = category ?: SettingsPage.GENERAL.id
+    val wide = com.music.bitchord.ui.components.windowWidth()
+    val list = if (wide < 860.dp) 316.dp else 360.dp
+    Box(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize()) {
+            SettingsPane(
+                windowWidth = windowWidth,
+                onAudioEditor = onAudioEditor,
+                audioHubOpen = audioHubOpen,
+                onOpenReplay = onOpenReplay,
+                onLyricsSources = onLyricsSources,
+                onTranslationLanguage = onTranslationLanguage,
+                onSources = onSources,
+                onAppLanguage = onAppLanguage,
+                onSupport = onSupport,
+                onOpenAccounts = onOpenAccounts,
+                onOpenPlan = onOpenPlan,
+                onOpenMessages = onOpenMessages,
+                onShowUpdate = onShowUpdate,
+                onOpenCategory = onOpenCategory,
+                categoryBack = categoryBack,
+                onImportPlaylists = onImportPlaylists,
+                onAudioHubOpenChange = {},
+                contentPadding = contentPadding,
+                modifier = Modifier.width(list),
+                category = null,
+                chosen = chosen,
+            )
+            Box(
+                Modifier
+                    .padding(top = com.music.bitchord.ui.components.topBarHeight())
+                    .width(0.5.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+            )
+            SettingsPane(
+                windowWidth = windowWidth,
+                onAudioEditor = onAudioEditor,
+                audioHubOpen = audioHubOpen,
+                onOpenReplay = onOpenReplay,
+                onLyricsSources = onLyricsSources,
+                onTranslationLanguage = onTranslationLanguage,
+                onSources = onSources,
+                onAppLanguage = onAppLanguage,
+                onSupport = onSupport,
+                onOpenAccounts = onOpenAccounts,
+                onOpenPlan = onOpenPlan,
+                onOpenMessages = onOpenMessages,
+                onShowUpdate = onShowUpdate,
+                onOpenCategory = onOpenCategory,
+                categoryBack = categoryBack,
+                onImportPlaylists = onImportPlaylists,
+                onAudioHubOpenChange = onAudioHubOpenChange,
+                contentPadding = contentPadding.centred(wide - list),
+                modifier = Modifier.weight(1f),
+                category = chosen,
+                beside = true,
+            )
+        }
+        editorOverlay()
+    }
+}
+
+@Composable
+private fun SettingsPane(
+    /** The window's width, for the gates that depend on it. */
+    windowWidth: Dp,
+    onAudioEditor: (com.music.bitchord.ui.audio.AudioEditorTarget) -> Unit,
+    audioHubOpen: Boolean = false,
+    onAudioHubOpenChange: (Boolean) -> Unit = {},
+    /** Full-screen audio editor rendered over Settings without unmounting it. */
+    editorOverlay: @Composable () -> Unit = {},
+    onOpenReplay: () -> Unit,
+    onLyricsSources: () -> Unit,
+    onTranslationLanguage: () -> Unit,
+    onSources: () -> Unit,
+    onAppLanguage: () -> Unit,
+    onSupport: () -> Unit,
+    contentPadding: PaddingValues,
+    /** The profile card at the top of the index. */
+    onOpenAccounts: () -> Unit = {},
+    onOpenPlan: () -> Unit = {},
+    onOpenMessages: () -> Unit = {},
+    /** The card of the newer version, once one was found by hand. */
+    onShowUpdate: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    /** The category this page is showing, or null for the category index. */
+    category: String? = null,
+    /** Opens a category's page. */
+    onOpenCategory: (String) -> Unit = {},
+    /** The back swipe over an open category, which leans that page alone. */
+    categoryBack: com.music.bitchord.PageBackGesture? = null,
+    /** Brings a Spotify playlist into the account's own playlists. */
+    onImportPlaylists: () -> Unit = {},
+    /** The category open beside this list, on a big screen. */
+    chosen: String? = null,
+    /** A category beside the list: it has neither a search field nor a way back of its own. */
+    beside: Boolean = false,
+) {
     // Opened over a page whose search box had the keyboard up (Search's ⋮
     // menu): that box took focus back as the menu closed and the keyboard
     // rose over Settings (2026-12-15, user). Settings starts with nothing
@@ -270,7 +400,7 @@ fun SettingsScreen(
         transitionSpec = {
             com.music.bitchord.ui.motion.pageStack(back = targetState == null)
         },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().then(if (beside) Modifier.clipToBounds() else Modifier),
         label = "settingsPage",
     ) { pageCategory ->
     val pageTransition = transition
@@ -374,24 +504,38 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
         )
-        SearchField(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            onSubmit = {},
-            placeholder = stringResource(R.string.settings_search_hint),
-            startsAsPicture = true,
-            modifier = if (indexShown) {
-                // Beside the back button, which in a wide window is far from it.
-                Modifier.padding(start = if (side > 58.dp) 20.dp else 78.dp, end = 20.dp, top = 2.dp)
-            } else {
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
-            },
-        )
+        // Under who is signed in and their three doors (2026-12-28, user). A search has the page to itself: they fold
+        // away as the first letter comes, and the field stands where they began, beside the back button.
+        if (indexShown) androidx.compose.animation.AnimatedVisibility(
+            visible = !searchActive,
+            enter = androidx.compose.animation.expandVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeOut(),
+        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages) }
+        if (!beside) {
+            val aside by androidx.compose.animation.core.animateDpAsState(
+                // In a wide window the button is far from it.
+                if (indexShown && searchActive && side <= 58.dp) 78.dp else GROUP_INSET,
+                com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f), label = "fieldAside",
+            )
+            SearchField(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onSubmit = {},
+                placeholder = stringResource(R.string.settings_search_hint),
+                startsAsPicture = true,
+                modifier = if (indexShown) {
+                    Modifier.padding(start = aside, end = GROUP_INSET, top = if (searchActive) 2.dp else 10.dp)
+                } else {
+                    Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
+                },
+            )
+        }
 
         if (openPage == null && !searchActive) {
             // The index: one row per category. Each opens a page of its own;
             // the search field above reaches into all of them at once.
             SettingsCategoryIndex(
+                chosen = chosen,
                 onOpen = onOpenCategory,
                 onOpenAudiophiles = {
                     onAudioEditor(
@@ -401,9 +545,6 @@ fun SettingsScreen(
                     )
                 },
                 onSupport = onSupport,
-                onOpenAccounts = onOpenAccounts,
-                onOpenPlan = onOpenPlan,
-                onOpenMessages = onOpenMessages,
             )
         }
         // The category pages show each row's title alone; the line under it

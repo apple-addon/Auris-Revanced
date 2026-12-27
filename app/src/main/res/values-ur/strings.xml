@@ -2096,4 +2096,6 @@
     <string name="cover_choose_photo">تصویر منتخب کریں</string>
     <string name="cover_take_photo">تصویر لیں</string>
     <string name="cover_page">پلے لسٹ کور %2$d میں سے %1$d</string>
+    <string name="side_menu_show">مینو دکھائیں</string>
+    <string name="side_menu_hide">مینو چھپائیں</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.components.barGlass
+import com.music.bitchord.ui.bigscreen.SideMenuHost
 import androidx.compose.material.icons.rounded.Share
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
@@ -3715,6 +3717,9 @@ private fun BitChordApp(
         // expensive part — recording the whole backdrop into a layer every frame —
         // ran anyway on the hardware least able to afford it.
         val glassActive = LocalLiquidGlassEnabled.current && isGlassAllowed()
+        // A tablet, a Chromebook, a PC: tabs and player in one row at the foot, or the tabs in the menu beside the page.
+        val big = com.music.bitchord.ui.bigscreen.rememberBigScreen(windowWidth, windowHeight)
+        val pageWidth = big.pageWidth(windowWidth)
         // What folds [GlassNavBar] between its expanded and inline shapes. Held here
         // rather than inside the bar because the page's scroll is what drives it,
         // and the page is a sibling of the bar rather than a child.
@@ -3960,7 +3965,7 @@ private fun BitChordApp(
         val settingsSwipe = when {
             sheets.showDiscord || reducePlayerMotion -> null
             settingsRootKey == "settings" && nav.settingsSubScreen == null ->
-                if (nav.settingsCategory != null) "category" else "settings"
+                if (nav.settingsCategory != null && !big.active) "category" else "settings"
             settingsRootKey == "accounts" -> "accounts"
             settingsRootKey == "sources" -> "sources"
             else -> null
@@ -4024,7 +4029,8 @@ private fun BitChordApp(
         BackHandler(enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.replayOverSettings) {
             // Back closes the open category first, then Settings; it does not
             // throw away both at once.
-            if (nav.settingsCategory != null) {
+            // On a big screen the two stand side by side, and Back leaves both.
+            if (nav.settingsCategory != null && !big.active) {
                 nav.settingsCategory = null
             } else {
                 // Back to the tab it was opened from, as the bar's own back
@@ -4620,7 +4626,7 @@ private fun BitChordApp(
             radioSeeds = radioSeeds,
             replayCards = replayCards,
             songSort = songSort,
-            windowWidth = windowWidth,
+            windowWidth = pageWidth,
             quickPicksLabel = quickPicksLabel,
             searchLabel = searchLabel,
             accountState = accountState,
@@ -4672,7 +4678,15 @@ private fun BitChordApp(
         val pageHiddenByPlayer by remember(pageCoveredByPlayer, playerDock) {
             derivedStateOf { pageCoveredByPlayer && playerDock.attached && playerDock.openFraction() >= 1f }
         }
+        // The menu's rows answer as the bar's tabs do; said where that is worked out, further down.
+        val menuDoes = remember { com.music.bitchord.ui.bigscreen.MenuDoings() }
+        CompositionLocalProvider(
+            com.music.bitchord.ui.components.LocalBigScreen provides big.active,
+            com.music.bitchord.ui.components.LocalSideMenuStands provides big.stands,
+            com.music.bitchord.ui.components.LocalPageWidth provides if (big.active) pageWidth else Dp.Unspecified,
+        ) {
         Row(Modifier.fillMaxSize()) {
+            com.music.bitchord.ui.bigscreen.SideMenuRoom(big)
             Box(
                 Modifier
                     .weight(1f)
@@ -5094,7 +5108,7 @@ private fun BitChordApp(
                                 nav.showReplay = false
                                 nav.settingsSubScreen = null
                             })
-                            nav.showSettings && nav.settingsCategory != null -> ({
+                            nav.showSettings && nav.settingsCategory != null && !big.active -> ({
                                 nav.settingsCategory = null
                             })
                             nav.settingsSubScreen != null -> ({ nav.settingsSubScreen = null })
@@ -5381,7 +5395,8 @@ private fun BitChordApp(
                                 // These always have one: its place is taken from the first moment, not when the page has loaded.
                                 certain = detail?.isAppleRelease() == true || detail?.type == BrowseType.ARTIST && detail.appleCatalogue,
                             )
-                            com.music.bitchord.ui.components.TopBarSlot(ofPages && detail?.isAppleRelease() != true) {
+                            // The menu beside the page has it at its foot.
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages && detail?.isAppleRelease() != true && !big.stands) {
                                 TopBarAccountButton(
                                     account = accountState.value,
                                     onOpen = {
@@ -5397,7 +5412,7 @@ private fun BitChordApp(
 
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
-                    withMiniPlayer = player.song != null,
+                    withMiniPlayer = player.song != null && !big.oneRow,
                     // Not the wash: by the foot of the screen the page has finished
                     // easing out of it and into this, so this is what is actually
                     // under the tab bar.
@@ -5412,6 +5427,7 @@ private fun BitChordApp(
                 val navFieldOpen = glassActive && searchVisualActive && nav.selectedTab != TAB_SEARCH
                 FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
+                    barsWidth = if (big.oneRow) com.music.bitchord.ui.bigscreen.BIG_PLAYER_BAR * (if (big.stands) 1f else 1.7f) else FLOATING_BAR_MAX_WIDTH,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // With the bars, wherever the keyboard leaves them.
@@ -5459,7 +5475,7 @@ private fun BitChordApp(
                 val onTabSelected: (Int) -> Unit = { index ->
                     com.music.bitchord.ui.screens.PlanPayment.leaving { selectTab(index) }
                 }
-
+                androidx.compose.runtime.SideEffect { menuDoes.tab = onTabSelected }
                 com.music.bitchord.ui.components.PageShadedBars(fill = bottomBarFill) {
                     if (glassActive) Box(
                         modifier = Modifier
@@ -5472,7 +5488,7 @@ private fun BitChordApp(
                             // them, so what the page reserves is the bars'
                             // height and not the bars' height plus a keyboard.
                             .then(if (navFieldOpen) Modifier.imePadding() else Modifier)
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .widthIn(max = if (big.oneRow) Dp.Unspecified else FLOATING_BAR_MAX_WIDTH)
                             .fillMaxWidth(),
                     ) {
                         Column(
@@ -5533,7 +5549,42 @@ private fun BitChordApp(
                                     barDoes.expand = doExpand
                                     barDoes.blocked = showHostOnlyNotice
                                 }
-                                AppGlassNav(
+                                val barSong = videoBar?.song ?: player.song
+                                val barPull = if (videoBar != null) {
+                                    com.music.bitchord.ui.components.rememberVideoBarPull()
+                                } else {
+                                    playerSheetMotion.takeIf { !reducePlayerMotion }
+                                }
+                                if (big.oneRow) com.music.bitchord.ui.bigscreen.BigBar(
+                                    big = big,
+                                    tabs = tabs,
+                                    selected = selectedTabIndex,
+                                    onTab = barDoes.onTab,
+                                    surface = Modifier.barGlass(RoundedCornerShape(percent = 50)),
+                                    glass = true,
+                                    hasPlayer = barSong != null,
+                                ) { roomy ->
+                                    // A film in the bar has neither words nor a queue.
+                                    val more = roomy && videoBar == null
+                                    if (barSong != null) com.music.bitchord.ui.components.GlassNowPlaying(
+                                        song = barSong,
+                                        isInline = false,
+                                        isPlaying = videoBar?.playing ?: player.transportActive,
+                                        isLoading = if (videoBar != null) false else playPauseBusy,
+                                        contentColor = com.music.bitchord.ui.components.glassContentColor(),
+                                        onPlayPause = barDoes.onPlayPause,
+                                        onNext = barDoes.onNext,
+                                        onPrevious = barDoes.onPrevious,
+                                        onExpand = barDoes.onExpand,
+                                        controlsLocked = controlsLocked && videoBar == null,
+                                        onBlockedControl = barDoes.onBlocked,
+                                        dock = if (videoBar != null) null else activeDock,
+                                        pull = barPull,
+                                        modifier = Modifier.fillMaxWidth().barGlass(RoundedCornerShape(percent = 50)),
+                                        onLyrics = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.LYRICS, barDoes.onExpand) }.takeIf { more },
+                                        onQueue = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.QUEUE, barDoes.onExpand) }.takeIf { more },
+                                    )
+                                } else AppGlassNav(
                                     tabs = tabs,
                                     selectedIndex = selectedTabIndex,
                                     onTabSelected = barDoes.onTab,
@@ -5578,7 +5629,7 @@ private fun BitChordApp(
                             // width and keep the shared left and right edge they have
                             // on a phone. Before fillMaxWidth, so the fill has
                             // already been bounded by the time it is applied.
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .widthIn(max = if (big.oneRow) Dp.Unspecified else FLOATING_BAR_MAX_WIDTH)
                             .fillMaxWidth(),
                     ) {
                         Column(
@@ -5615,40 +5666,52 @@ private fun BitChordApp(
                                         com.music.bitchord.ui.components.VideoSession.close()
                                     }
                                 }
-                                if (miniVideo != null) {
-                                    com.music.bitchord.ui.components.VideoMiniPlayer(
-                                        session = miniVideo,
-                                        hazeState = hazeState,
-                                        dock = activeDock,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                } else player.song?.let { song ->
-                                    MiniPlayer(
-                                        song = song,
-                                        isPlaying = player.transportActive,
-                                        isLoading = playPauseBusy,
-                                        hazeState = hazeState,
-                                        onPlayPause = {
-                                            togglePlayPause()
-                                        },
-                                        onNext = { controller?.seekToNextMediaItem() },
-                                        onPrevious = { controller?.seekToPrevious() },
-                                        onExpand = if (reducePlayerMotion) {
-                                            { showNowPlaying = true }
-                                        } else {
-                                            playerSheetMotion::open
-                                        },
-                                        controlsLocked = controlsLocked,
-                                        onBlockedControl = showHostOnlyNotice,
-                                        dock = activeDock,
-                                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    Spacer(Modifier.height(8.dp))
+                                @Composable
+                                fun plainPlayer() {
+                                    if (miniVideo != null) {
+                                        com.music.bitchord.ui.components.VideoMiniPlayer(
+                                            session = miniVideo,
+                                            hazeState = hazeState,
+                                            dock = activeDock,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        if (!big.oneRow) Spacer(Modifier.height(8.dp))
+                                    } else player.song?.let { song ->
+                                        MiniPlayer(
+                                            song = song,
+                                            isPlaying = player.transportActive,
+                                            isLoading = playPauseBusy,
+                                            hazeState = hazeState,
+                                            onPlayPause = {
+                                                togglePlayPause()
+                                            },
+                                            onNext = { controller?.seekToNextMediaItem() },
+                                            onPrevious = { controller?.seekToPrevious() },
+                                            onExpand = if (reducePlayerMotion) {
+                                                { showNowPlaying = true }
+                                            } else {
+                                                playerSheetMotion::open
+                                            },
+                                            controlsLocked = controlsLocked,
+                                            onBlockedControl = showHostOnlyNotice,
+                                            dock = activeDock,
+                                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        if (!big.oneRow) Spacer(Modifier.height(8.dp))
+                                    }
                                 }
+                                if (big.oneRow) com.music.bitchord.ui.bigscreen.BigBar(
+                                    big = big,
+                                    tabs = tabs,
+                                    selected = selectedTabIndex,
+                                    onTab = onTabSelected,
+                                    surface = com.music.bitchord.ui.components.artworkPageSurface(RoundedCornerShape(percent = 50), hazeState),
+                                    glass = false,
+                                    hasPlayer = miniVideo != null || player.song != null,
+                                ) { plainPlayer() } else plainPlayer()
                             }
-                            FloatingBottomBar(
+                            if (!big.oneRow) FloatingBottomBar(
                                 tabs = tabs,
                                 selectedIndex = selectedTabIndex,
                                 hazeState = hazeState,
@@ -5660,6 +5723,21 @@ private fun BitChordApp(
                 }
             }
 
+        }
+
+        }
+        if (big.active) IsolatedScope {
+            BigScreenMenu(
+                big = big,
+                does = menuDoes,
+                viewModel = viewModel,
+                nav = nav,
+                sheets = sheets,
+                tabs = tabs,
+                selectedTab = selectedTabIndex,
+                pageFill = barPageFill,
+                covered = pageCoveredByPlayer,
+            )
         }
 
         if (pageCoveredByPlayer) {
@@ -6298,6 +6376,7 @@ private fun RootPage(
             onEditServer = { sheets.editingPartyServer = true },
         )
     } else if (key == "settings") {
+        val settingsPanes = com.music.bitchord.ui.components.LocalBigScreen.current
         SettingsScreen(
             windowWidth = inputs.windowWidth,
             onAudioEditor = { target ->
@@ -6384,7 +6463,7 @@ private fun RootPage(
                                 // loop that overflowed the stack (2026-12-22).
                                 onExit = {
                                     if (nav.settingsSubScreen == null) {
-                                        if (nav.settingsCategory != null) {
+                                        if (nav.settingsCategory != null && !settingsPanes) {
                                             nav.settingsCategory = null
                                         } else {
                                             nav.showSettings = false
@@ -6467,7 +6546,7 @@ private fun RootPage(
             // included — a hidden shelf stays in the editor
             // so it can be put back. Quick Picks is one of
             // them: it is a shelf like any other.
-            contentPadding = formPadding,
+            contentPadding = if (settingsPanes) listPadding else formPadding,
         )
     } else if (page != null && page.browseId.isDeviceFolder()) {
         // Local Music and Downloads — both the tabbed Songs / Artists /
@@ -10175,6 +10254,8 @@ internal class TabPlace {
     suspend fun moveTo(to: Float, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>) = at.landOn(to, spec, 0.002f)
 }
 
+/** A phone's width: what a tab's way is measured by on a big screen. */
+private val TAB_SPAN = 400.dp
 private const val TAB_COMES_FROM = 1f / 8f
 private const val TAB_GOES_TO = 1f / 10f
 
@@ -10241,6 +10322,8 @@ private fun KeptTabPages(
     tabsRest.scale = { PageZoom.scale(kept.place?.value ?: 0f, pageTier) }
     val shownInputs = remember(inputs) { inputs.copy(listPadding = inputs.tabListPadding) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val bigScreen = com.music.bitchord.ui.components.LocalBigScreen.current
+    val tabsBeside = com.music.bitchord.ui.components.LocalSideMenuStands.current
     val tabs = visited.toList()
     androidx.compose.ui.layout.Layout(
         content = {
@@ -10274,7 +10357,10 @@ private fun KeptTabPages(
                                 .onGloballyPositioned { tabsRest.box = it }
                                 .pageZoom(pageTier, uncovered = { kept.uncovered() }, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
                                 .graphicsLayer {
-                                    translationX = place.shift(size.width)
+                                    // On a big screen a tab comes no further than on a phone, and from below or above
+                                    // where the tabs stand under each other.
+                                    val shift = place.shift(if (bigScreen) TAB_SPAN.toPx() else size.width)
+                                    if (tabsBeside) translationY = shift else translationX = shift
                                     alpha = place.strength()
                                     // A picture of the tab while it moves: painted once, not in every frame.
                                     if (place.value != 0f) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -10759,6 +10845,77 @@ private fun closeOverTabs(nav: RootNav, sheets: RootSheets) {
     sheets.showFlow = false
     sheets.libraryShowAll = null
 }
+
+/** The menu of a big screen with what stands in it: the tabs, the library's shelves and the listener's playlists. */
+@Composable
+private fun BigScreenMenu(
+    big: com.music.bitchord.ui.bigscreen.BigScreen,
+    does: com.music.bitchord.ui.bigscreen.MenuDoings,
+    viewModel: MainViewModel,
+    nav: RootNav,
+    sheets: RootSheets,
+    tabs: List<BottomTab>,
+    selectedTab: Int,
+    pageFill: () -> androidx.compose.ui.graphics.Color?,
+    covered: Boolean,
+) = androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    val playlists by viewModel.applePlaylists.collectAsStateWithLifecycle()
+    val access by com.music.bitchord.data.apple.AppleManifestLocator.access.collectAsStateWithLifecycle()
+    val library by viewModel.appleLibrary.collectAsStateWithLifecycle()
+    val offline by AppSettings.effectiveOffline.collectAsStateWithLifecycle()
+    // Once the first page has had the network to itself, and again whenever the library was read anew.
+    LaunchedEffect(big.open, access, (library as? UiState.Success)?.data, offline) {
+        if (!big.open || offline) return@LaunchedEffect
+        if (playlists.isEmpty()) delay(1_200)
+        viewModel.loadApplePlaylists()
+    }
+    val planAccess by com.music.bitchord.data.apple.PlanGate.access.collectAsStateWithLifecycle()
+    val collections by viewModel.appleLibraryCollections.collectAsStateWithLifecycle()
+    val pins by AppSettings.applePins.collectAsStateWithLifecycle()
+    val downloads by Downloads.saved.collectAsStateWithLifecycle()
+    val shelves = com.music.bitchord.ui.screens.rememberLibraryCategories(collections, pins.isNotEmpty(), downloads.isNotEmpty())
+        .filter { planAccess.video || it.id != "tv_and_movies" }
+        .filter { !offline || it.id == "downloaded" || it.id == "local" }
+    val stack by viewModel.detailStack.collectAsStateWithLifecycle()
+    // The row whose page lies at the bottom of what is open; nothing of the library, then it is the tab's.
+    val root = stack.firstOrNull()?.browseId.orEmpty().takeUnless { overlayOverTabs(nav, sheets) }.orEmpty()
+    val chosen = when {
+        root.startsWith(LIBRARY_PAGE) -> shelves.firstOrNull { root.removePrefix(LIBRARY_PAGE).substringBefore(':') == it.id }?.let { "library:${it.id}" }
+        nav.selectedTab == TAB_LIBRARY -> playlists.firstOrNull { com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + it.playlistId == root }?.let { "playlist:${it.playlistId}" }
+        else -> null
+    } ?: "tab:$selectedTab"
+    val libraryTab = tabs.lastIndex - 1
+    SideMenuHost(
+        big = big,
+        pageFill = pageFill,
+        rows = remember(tabs, shelves, playlists, chosen) { com.music.bitchord.ui.bigscreen.SideMenuRows(tabs, shelves, playlists, chosen) },
+        onTab = { does.tab(it) },
+        onLibrary = { id ->
+            does.tab(libraryTab)
+            viewModel.openAppleLibrary(id)
+        },
+        onPlaylist = { playlist ->
+            does.tab(libraryTab)
+            viewModel.openDetail(
+                browseId = com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + playlist.playlistId,
+                title = playlist.title,
+                subtitle = playlist.subtitle,
+                thumbnailUrl = playlist.thumbnailUrl,
+            )
+        },
+        covered = covered,
+    ) {
+        com.music.bitchord.ui.screens.SideMenuListener {
+            if (!big.docks) big.over = false
+            nav.settingsCategory = null
+            nav.settingsSubScreen = null
+            nav.showSettings = true
+        }
+    }
+}
+
+/** The library's own pages: "apple:library:albums". */
+private const val LIBRARY_PAGE = "apple:library:"
 
 /** Whether Settings or another full page is drawn over the tabs. */
 private fun overlayOverTabs(nav: RootNav, sheets: RootSheets): Boolean =

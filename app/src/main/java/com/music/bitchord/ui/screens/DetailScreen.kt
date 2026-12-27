@@ -258,6 +258,12 @@ private const val ARTIST_ROW_MAX_ITEMS = 5
 /** The artist photo, very slightly taller than it is wide. */
 private const val ARTIST_PHOTO_RATIO = 1f
 
+/** The same on a big screen (`header_page_h_aspect_ratio`, w600dp): square, it was all there was to see. */
+private const val ARTIST_PHOTO_RATIO_BIG = 2.28f
+
+/** Which part of a square picture a wide header shows: faces are in its upper half. */
+private val WideHeaderPart = androidx.compose.ui.BiasAlignment(0f, -0.45f)
+
 /** A release's sleeve, given a little more height than the artist photo. */
 private const val SLEEVE_RATIO = 0.92f
 
@@ -1027,6 +1033,8 @@ fun DetailScreen(
                 // editorial photo, not the square sleeve the old shell used.
                 // A page without one keeps the sleeve ratio.
                 val wideHero = !isArtist && page.appleCatalogue && page.heroArtworkUrl != null
+                val bigScreen = com.music.bitchord.ui.components.LocalBigScreen.current
+                val songsAcross = if (bigScreen) com.music.bitchord.ui.components.WideGrid.songs(maxWidth) else 1
                 // Musicify's "uber" collection header is the full-bleed 3:4
                 // editorial treatment. On Apple's own phone player that is
                 // the editorial playlist page; a user-made playlist falls
@@ -1048,7 +1056,7 @@ fun DetailScreen(
                     )
                 val artHeight = (
                     maxWidth / when {
-                        isArtist -> ARTIST_PHOTO_RATIO
+                        isArtist -> if (bigScreen) ARTIST_PHOTO_RATIO_BIG else ARTIST_PHOTO_RATIO
                         wideHero -> COLLECTION_HERO_RATIO
                         else -> SLEEVE_RATIO
                     }
@@ -1281,7 +1289,9 @@ fun DetailScreen(
 
             // The first release on the shelves below, pulled out as a card of its own.
             val topRelease = if (isArtist) page.sections.topRelease() else null
-            if (topRelease != null) {
+            // With room for three columns the release is the first of them, beside the songs.
+            val besideSongs = topRelease != null && songsAcross > 2 && page.appleCatalogue && songs.isNotEmpty()
+            if (topRelease != null && !besideSongs) {
                 item(key = "top-release") {
                     TopReleaseCard(
                         item = topRelease,
@@ -1363,6 +1373,8 @@ fun DetailScreen(
                         val top = remember(state.data) { state.data.take(MAX_ARTIST_SONGS) }
                         val topColumns = remember(top) { top.chunked(SONGS_PER_COLUMN) }
                         val topKeys = remember(topColumns) { uniqueKeys(topColumns) { it.first().videoId } }
+                        @Composable
+                        fun songsUnderName(columns: Int) = Column {
                         val songsTitle = stringResource(R.string.top_songs)
                         SectionHeading(
                             chevron = page.appleCatalogue,
@@ -1392,7 +1404,8 @@ fun DetailScreen(
                         )
                         if (page.appleCatalogue) {
                             AppleTopSongs(
-                                songs = top.take(APPLE_TOP_SONGS),
+                                songs = top.take(if (columns > 1) columns * BIG_SONG_ROWS else APPLE_TOP_SONGS),
+                                columns = columns,
                                 palette = palette,
                                 downloadedTint = downloadedTint,
                                 currentSong = currentSong,
@@ -1426,6 +1439,25 @@ fun DetailScreen(
                                     }
                                 }
                             }
+                        }
+                        }
+                        if (besideSongs && topRelease != null) {
+                            Row(Modifier.padding(end = 4.dp)) {
+                                ReleaseBesideSongs(
+                                    item = topRelease,
+                                    palette = palette,
+                                    onClick = { onSectionItemClick(topRelease) },
+                                    onLongPress = onSectionItemLongPress?.let { { it(topRelease) } },
+                                    saved = topRelease.browseId?.let { releaseLibrary[it]?.saved },
+                                    onToggleSaved = onToggleReleaseLibrary?.let { toggle ->
+                                        topRelease.browseId?.let { id -> { toggle(id) } }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Box(Modifier.weight(2f)) { songsUnderName(2) }
+                            }
+                        } else {
+                            songsUnderName(songsAcross)
                         }
                     }
                 } else if (state.data.isEmpty() && page.songsStillComing()) {
@@ -3370,6 +3402,32 @@ private fun AppleTopSongs(
     isPlaying: Boolean,
     onSongClick: (Song) -> Unit,
     onSongLongPress: (Song) -> Unit,
+    /** Side by side on a big screen, read downwards one after the other, as Apple has them. */
+    columns: Int = 1,
+) {
+    if (columns <= 1) {
+        AppleTopSongColumn(songs, palette, downloadedTint, currentSong, isPlaying, onSongClick, onSongLongPress)
+        return
+    }
+    val rows = ((songs.size + columns - 1) / columns).coerceAtLeast(1)
+    Row {
+        songs.chunked(rows).forEach { part ->
+            Box(Modifier.weight(1f)) {
+                AppleTopSongColumn(part, palette, downloadedTint, currentSong, isPlaying, onSongClick, onSongLongPress)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleTopSongColumn(
+    songs: List<Song>,
+    palette: ArtworkPalette,
+    downloadedTint: Color?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+    onSongClick: (Song) -> Unit,
+    onSongLongPress: (Song) -> Unit,
 ) = Column(Modifier.padding(top = 4.dp)) {
     songs.forEachIndexed { index, song ->
         val from = listOfNotNull(song.albumName?.takeIf { it.isNotBlank() }, song.releaseYear).joinToString(" • ")
@@ -3409,6 +3467,9 @@ private val InfoLetter: ImageVector by lazy {
 
 /** How many of them Apple shows under the name; the heading opens the rest. */
 private const val APPLE_TOP_SONGS = 5
+
+/** Songs under each other where there is more than one column. */
+private const val BIG_SONG_ROWS = 4
 
 /** "Essential Albums" as Apple has them: one under the other, each with what makes it one. */
 @Composable
@@ -4281,6 +4342,7 @@ private fun PageBackground(
     heroUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val part = if (page.type == BrowseType.ARTIST && com.music.bitchord.ui.components.LocalBigScreen.current) WideHeaderPart else Alignment.Center
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // The picture has no arrival of its own: the page grows and fades in as one
     // piece, and a second fade in here left a grey block where the picture
@@ -4343,6 +4405,7 @@ private fun PageBackground(
                     model = quick,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = part,
                     onState = {
                         if (it is AsyncImagePainter.State.Success) com.music.bitchord.data.TransitionLog.note { "header preview in, from ${it.result.dataSource}" }
                     },
@@ -4354,6 +4417,7 @@ private fun PageBackground(
                     model = before,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = part,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -4361,6 +4425,7 @@ private fun PageBackground(
                 model = art,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                    alignment = part,
                 // The sleeve a card's cover flies into — see ArtworkFlight — and
                 // the moment it has drawn is the moment that cover may let go of it.
                 onState = {
@@ -4396,6 +4461,7 @@ private fun PageBackground(
                     model = settledArt ?: art,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = part,
                     modifier = Modifier
                         .matchParentSize()
                         // Offscreen so the mask cuts the blurred result rather
@@ -5303,6 +5369,86 @@ private fun TopReleaseCard(
                 )
             }
         }
+    }
+}
+
+/** [TopReleaseCard] as the first of three columns: its cover large, its name under it. */
+@Composable
+private fun ReleaseBesideSongs(
+    item: ShelfItem,
+    palette: ArtworkPalette,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    saved: Boolean?,
+    onToggleSaved: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val shape = RoundedCornerShape(18.dp)
+    val coverShape = RoundedCornerShape(10.dp)
+    Column(
+        modifier = modifier
+            .padding(start = ARTIST_CONTENT_GUTTER)
+            .clip(shape)
+            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
+            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(148.dp)
+                    .clip(coverShape)
+                    .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                    .background(palette.elevated),
+            )
+            Spacer(Modifier.weight(1f))
+            if (onToggleSaved != null && saved != null) Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+                    .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                    .clickable {
+                        haptics.play(if (saved) Haptic.ToggleOff else Haptic.ToggleOn)
+                        onToggleSaved()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (saved) Icons.Rounded.Check else Icons.Rounded.Add,
+                    contentDescription = stringResource(if (saved) R.string.remove_from_library else R.string.add_to_library),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = item.releaseDay() ?: item.subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onBackgroundVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = item.trackCount?.takeIf { it > 0 }
+                ?.let { pluralStringResource(R.plurals.song_count_plural, it, it) }
+                ?: stringResource(item.recentLabel()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.onBackgroundVariant,
+            maxLines = 1,
+        )
     }
 }
 

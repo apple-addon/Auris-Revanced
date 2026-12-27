@@ -19,7 +19,6 @@ import com.music.bitchord.data.account.Turn
 import com.music.bitchord.data.account.PlayingDevice
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -185,7 +184,7 @@ internal fun ThreePlayingAlert(
             delay(3_000)
         }
     }
-    BackHandler(onBack = Turn::putAway)
+    com.music.bitchord.ui.player.PlayerBackHandler(enabled = true, onBack = Turn::putAway)
     AlertScaffold(hazeState = hazeState, onDismiss = Turn::putAway) {
         QuestionText(uiText("Playing now"), uiText("Stop one of them to play here."))
         // Sideways with large text the three do not fit: they scroll, "Not now" stays.
@@ -373,7 +372,7 @@ private fun QuestionText(title: String, body: String) {
 
 @Composable
 private fun Question(hazeState: HazeState, title: String, body: String, onDismiss: () -> Unit, actions: List<Choice>) {
-    BackHandler(onBack = onDismiss)
+    com.music.bitchord.ui.player.PlayerBackHandler(enabled = true, onBack = onDismiss)
     AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
         QuestionText(title, body)
         actions.forEachIndexed { index, action ->

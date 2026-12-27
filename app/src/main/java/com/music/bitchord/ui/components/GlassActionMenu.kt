@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.components
 
 import com.music.bitchord.ui.appText
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
@@ -116,7 +115,8 @@ fun GlassActionMenu(
         )
     }
 
-    BackHandler(onBack = onDismiss)
+    // Over the player too: a plain BackHandler loses there to the lyrics or the queue under the menu.
+    com.music.bitchord.ui.player.PlayerBackHandler(enabled = true, onBack = onDismiss)
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     // The same plate and hairline as the held menu, so the two read as one

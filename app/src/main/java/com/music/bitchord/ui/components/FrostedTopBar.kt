@@ -456,7 +456,7 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
 /** The navbar's exact material choice, reusable by every floating top control. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
-private fun artworkPageSurface(
+internal fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
@@ -482,16 +482,9 @@ private fun artworkPageSurface(
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
-/**
- * The profile button at the right end of every page's bar, with the picture
- * [AppleAccountAvatar] chooses. It opens Settings.
- */
+/** Keeps the listener's picture and the number of our answers up to date, wherever their picture stands; gives that number. */
 @Composable
-fun TopBarAccountButton(
-    account: Account?,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun accountUpkeep(): Int {
     val context = androidx.compose.ui.platform.LocalContext.current
     remember { com.music.bitchord.data.apple.AppleFace.load(context) }
     val apple by com.music.bitchord.data.apple.AppleFace.face.collectAsStateWithLifecycle()
@@ -511,6 +504,20 @@ fun TopBarAccountButton(
             kotlinx.coroutines.delay(INBOX_CHECK_MS)
         }
     }
+    return unread
+}
+
+/**
+ * The profile button at the right end of every page's bar, with the picture
+ * [AppleAccountAvatar] chooses. It opens Settings.
+ */
+@Composable
+fun TopBarAccountButton(
+    account: Account?,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val unread = accountUpkeep()
     val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings)
     IconButton(
         onClick = onOpen,

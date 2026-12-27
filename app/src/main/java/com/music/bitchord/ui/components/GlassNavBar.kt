@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -66,6 +68,9 @@ internal fun GlassNowPlaying(
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
     modifier: Modifier = Modifier,
+    /** On a big screen there is room for these: a step back, and the player's words and its queue. */
+    onLyrics: (() -> Unit)? = null,
+    onQueue: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
@@ -188,6 +193,28 @@ internal fun GlassNowPlaying(
                     )
                 }
             }
+            val live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
+            if (onQueue != null) {
+                val backSource = remember { MutableInteractionSource() }
+                IconButton(
+                    interactionSource = backSource,
+                    onClick = {
+                        haptics.play(Haptic.SkipPrevious)
+                        onPrevious()
+                    },
+                    enabled = !controlsLocked && !live,
+                    modifier = Modifier.size(glyphSlot),
+                ) {
+                    val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.widget_previous)
+                    Box(
+                        Modifier
+                            .pressFeedback(backSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
+                            .graphicsLayer { scaleX = -1f }
+                            .semantics(mergeDescendants = true) { contentDescription = name },
+                    ) { MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (controlsLocked || live) 0.3f else 1f)) }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             if (isLoading) {
                 Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
@@ -239,6 +266,28 @@ internal fun GlassNowPlaying(
                     )
                     }
                 }
+            }
+            if (onQueue != null) {
+                Spacer(Modifier.width(10.dp))
+                @Composable
+                fun way(icon: com.music.bitchord.ui.player.PlayerIcon, name: String, on: Boolean, onClick: () -> Unit) {
+                    val source = remember { MutableInteractionSource() }
+                    IconButton(onClick = onClick, enabled = on, interactionSource = source, modifier = Modifier.size(glyphSlot)) {
+                        androidx.compose.material3.Icon(
+                            icon.painter(), name,
+                            tint = contentColor.copy(alpha = if (on) 0.85f else 0.3f),
+                            modifier = Modifier.pressFeedback(source, com.music.bitchord.ui.motion.PressSize.GLYPH).size(22.dp),
+                        )
+                    }
+                }
+                if (onLyrics != null) way(
+                    com.music.bitchord.ui.player.PlayerIcons.Lyrics,
+                    androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
+                )
+                way(
+                    com.music.bitchord.ui.player.PlayerIcons.Queue,
+                    androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
+                )
             }
         }
     }

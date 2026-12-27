@@ -1,5 +1,8 @@
 package com.music.bitchord.lab
 
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.music.bitchord.ui.bigscreen.SideMenuHost
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.asImageBitmap
@@ -162,6 +165,9 @@ class ScreenLab {
         Look("small", "en-rUS-w320dp-%s-night-320dpi", font = 1.15f),
         Look("short", "en-rUS-w360dp-%s-night-320dpi"),
         Look("desk", "en-rUS-w1280dp-%s-land-night-160dpi"),
+        Look("tabhi", "hi-rIN-w753dp-%s-night-213dpi"),
+        Look("tabur", "ur-rPK-ldrtl-w753dp-%s-notnight-213dpi", font = 1.15f),
+        Look("tablarge", "en-rUS-w1204dp-%s-land-night-213dpi", font = 1.5f),
     )
 
     private val looks = listOf(
@@ -206,7 +212,51 @@ class ScreenLab {
         )
     }
 
+    /** The foot of a big screen, and the menu beside or over a page. */
+    @Composable
+    private fun BigFoot(playing: Boolean, menu: Boolean) {
+        val config = androidx.compose.ui.platform.LocalConfiguration.current
+        val wide = config.screenWidthDp.dp
+        val big = remember {
+            com.music.bitchord.ui.bigscreen.BigScreen().apply {
+                active = true
+                docks = wide >= com.music.bitchord.ui.bigscreen.BigScreen.DOCKS_FROM
+                wanted = menu
+                over = menu
+                width = wide
+                kotlinx.coroutines.runBlocking { place.snapTo(if (menu) 1f else 0f) }
+            }
+        }
+        val icons = listOf(R.drawable.apple_tab_home, R.drawable.apple_tab_new, R.drawable.apple_tab_radio, R.drawable.apple_tab_library, R.drawable.apple_tab_search)
+            .map { androidx.compose.ui.graphics.vector.ImageVector.Companion.vectorResource(it) }
+        val names = listOf(R.string.home, R.string.apple_new_tab, R.string.radio, R.string.library, R.string.search)
+        val tabs = names.mapIndexed { index, name -> com.music.bitchord.ui.components.BottomTab(androidx.compose.ui.res.stringResource(name), icons[index]) }
+        val plate = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(percent = 50))
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).width(big.pageWidth(wide))) {
+                com.music.bitchord.ui.bigscreen.BigBar(big, tabs, 1, {}, plate, glass = false, hasPlayer = playing) { roomy ->
+                    com.music.bitchord.ui.components.GlassNowPlaying(
+                        song = songs[1], isInline = false, isPlaying = true, isLoading = false, contentColor = MaterialTheme.colorScheme.onBackground,
+                        onPlayPause = {}, onNext = {}, onPrevious = {}, onExpand = {}, controlsLocked = false, onBlockedControl = {}, dock = null, pull = null,
+                        modifier = Modifier.fillMaxWidth().then(plate), onLyrics = {}.takeIf { roomy }, onQueue = {}.takeIf { roomy },
+                    )
+                }
+            }
+            with(com.music.bitchord.ui.bigscreen.SideMenuRows(
+                tabs, com.music.bitchord.ui.screens.rememberLibraryCategories(setOf("playlists", "artists", "albums", "songs", "stations", "videos", "genres"), true, true),
+                List(4) { com.music.bitchord.data.model.UserPlaylist("p$it", listOf("Road trip", "Late night drives through the old city", "Gym", "\u0924\u0941\u092e \u0939\u0940")[it], "", null) }, "tab:1",
+            )) {
+                SideMenuHost(big, { null }, this, {}, {}, {}, covered = false) {
+                    com.music.bitchord.ui.bigscreen.SideMenuAccount({ Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)) }, "A Listener", "Settings") {}
+                }
+            }
+        }
+    }
+
     private val pages: Map<String, @Composable () -> Unit> = linkedMapOf(
+        "bigbar" to { BigFoot(playing = true, menu = false) },
+        "bigbar_alone" to { BigFoot(playing = false, menu = false) },
+        "bigmenu" to { BigFoot(playing = true, menu = true) },
         "songmenu" to {
             Sheet {
                 SongActionsSheet(

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -214,6 +215,25 @@ internal fun AccountFace(onOpen: () -> Unit) {
         about = listOfNotNull(handle, ends).filter { it.isNotBlank() }
             .ifEmpty { if (hasAppleAddon) listOf(stringResource(R.string.provider_apple)) else emptyList() },
         onClick = onOpen,
+    )
+}
+
+/** Who listens, at the foot of a big screen's menu; the way to Settings, as the picture on the tabs is. */
+@Composable
+internal fun SideMenuListener(onOpen: () -> Unit) {
+    val session by AppAuth.session.collectAsStateWithLifecycle()
+    val face by AppleFace.face.collectAsStateWithLifecycle()
+    val unread = com.music.bitchord.ui.components.accountUpkeep()
+    com.music.bitchord.ui.bigscreen.SideMenuAccount(
+        picture = {
+            Box {
+                com.music.bitchord.ui.components.AppleAccountAvatar(size = 34.dp)
+                if (unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-5).dp)) { UnreadCount(unread) }
+            }
+        },
+        name = face?.name?.takeIf { it.isNotBlank() } ?: session?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.accounts),
+        about = stringResource(R.string.settings),
+        onOpen = onOpen,
     )
 }
 

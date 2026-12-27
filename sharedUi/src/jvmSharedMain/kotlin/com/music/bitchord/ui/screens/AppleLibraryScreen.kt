@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.clickable
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.sharedui.resources.apple_library_downloaded
 import com.music.bitchord.sharedui.resources.downloaded
@@ -137,6 +138,9 @@ fun AppleLibraryScreen(
     val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty(), hasDownloads)
         .filter { it.id !in hiddenCategories }
         .filter { onlyCategories == null || it.id in onlyCategories }
+    val big = com.music.bitchord.ui.components.windowWidth() >= 600.dp
+    // The menu beside the page has them all; offline it leads elsewhere, and they stay.
+    val listed = com.music.bitchord.ui.components.LocalSideMenuStands.current && onlyCategories == null
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -177,8 +181,8 @@ fun AppleLibraryScreen(
                     }
                 }
             }
-            item(key = "apple-library:categories") {
-                Column {
+            if (!listed) item(key = "apple-library:categories") {
+                if (big) LibraryTiles(categories, onCategoryClick) else Column {
                     categories.forEach { category ->
                         AppleLibraryCategoryRow(
                             label = category.label,
@@ -232,6 +236,50 @@ fun AppleLibraryScreen(
     }
 }
 
+/** The shelves on a big screen: four across, where a row each left a hand's width of nothing beside every name. */
+@Composable
+private fun LibraryTiles(categories: List<AppleLibraryCategory>, onClick: (String) -> Unit) = Column(
+    modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    categories.chunked(TILES_ACROSS).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { category ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onClick(category.id) }
+                        .padding(horizontal = 10.dp),
+                ) {
+                    val glyph = category.glyph
+                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                        if (glyph != null) {
+                            Icon(org.jetbrains.compose.resources.painterResource(glyph), null, tint = MaterialTheme.colorScheme.onBackground)
+                        } else if (category.icon != null) {
+                            Icon(category.icon, null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = category.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            repeat(TILES_ACROSS - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private const val TILES_ACROSS = 4
+
 @Composable
 private fun ApplePinCard(
     item: ShelfItem,
@@ -284,8 +332,9 @@ private fun ApplePinCard(
     }
 }
 
+/** The library's shelves, in Apple's order: the rows of its page, and of a big screen's menu. */
 @Composable
-private fun rememberLibraryCategories(
+fun rememberLibraryCategories(
     supported: Set<String>,
     hasPins: Boolean,
     hasDownloads: Boolean,

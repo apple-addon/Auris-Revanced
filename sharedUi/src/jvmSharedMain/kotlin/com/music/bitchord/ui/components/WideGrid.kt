@@ -1,10 +1,12 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 
 /**
  * How many stand side by side in a window this wide: Apple's own numbers, from the resources of its Android app
@@ -47,10 +49,32 @@ object WideGrid {
         else -> 4
     }
 
+    /** Songs side by side under an artist's name (`grid_a_column_count`; one on a phone, however it is held). */
+    fun songs(window: Dp): Int = when {
+        window < 600.dp -> 1
+        window < 834.dp -> 2
+        else -> 3
+    }
+
     /** Apple's six live stations. */
     fun stations(window: Dp): Int = if (window < 600.dp) 3 else 6
 }
 
-/** The window's width, which is not the screen's: a tablet's half, or a window on a desktop. */
+/** What the pages have of the window where a menu stands beside them; unspecified where they have all of it. */
+val LocalPageWidth = compositionLocalOf { Dp.Unspecified }
+
+/** A tablet's window, a Chromebook's or a PC's: its tabs are at the top or in the menu at the side, never at the bottom. */
+val LocalBigScreen = compositionLocalOf { false }
+
+/** The library stands in the menu beside the page, and need not stand on the page as well. */
+val LocalSideMenuStands = compositionLocalOf { false }
+
+/** From this size on, both ways: no phone has it, upright or on its side (Apple's own tablet layouts start at 600). */
+fun isBigScreen(width: Dp, height: Dp): Boolean = width >= 700.dp && height >= 480.dp
+
+/** The width a page is laid out in, which is not the screen's: a tablet's half, a window on a desktop, what the menu leaves. */
 @Composable
-fun windowWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+fun windowWidth(): Dp {
+    val page = LocalPageWidth.current
+    return if (page.isSpecified) page else with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+}

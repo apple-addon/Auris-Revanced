@@ -2,7 +2,6 @@ package com.music.bitchord.ui.components
 
 import com.music.bitchord.ui.motion.letsTouchesThrough
 import android.provider.Settings
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -130,7 +129,8 @@ fun <T : Any> HeldContextMenu(
         }
     }
 
-    BackHandler(enabled = open, onBack = onDismiss)
+    // Over the queue too: a plain BackHandler loses there to the queue under the menu.
+    com.music.bitchord.ui.player.PlayerBackHandler(enabled = open, onBack = onDismiss)
 
     val pageColor = MaterialTheme.colorScheme.background
     val dark = pageColor.luminance() < 0.5f

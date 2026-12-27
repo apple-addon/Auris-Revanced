@@ -142,6 +142,8 @@ internal fun LandscapeNowPlaying(
     dockT: () -> Float,
     docking: () -> Boolean,
     dockMoving: () -> Boolean,
+    /** The player is fully open and stands still. */
+    sheetSettled: Boolean,
     dockFade: () -> Float,
     sleeveLayer: GraphicsLayer,
     dockHost: Modifier,
@@ -181,17 +183,15 @@ internal fun LandscapeNowPlaying(
         val offset = (dock.offset() ?: return null).toInt().toFloat()
         val travel = dock.sheetTravel.takeIf { it > 0f } ?: return null
         if (sleeve.size.width <= 0) return null
-        val open = Rect(
-            offset = anchor + host.localPositionOf(sleeve, Offset.Zero),
-            size = Size(sleeve.size.width.toFloat(), sleeve.size.height.toFloat()),
-        )
+        // Where it is drawn: beside the words of a big screen it is smaller than it is laid out.
+        val open = host.localBoundingBoxOf(sleeve, clipBounds = false).translate(anchor)
         val ride = ((mini.top - open.top) / travel).coerceIn(0f, 1f)
         val rect = lerp(mini, open.translate(0f, offset * ride), t)
         // In the player's own pixels, where it sits this frame.
         return LandscapeDockPose(
             left = rect.left - anchor.x,
             top = rect.top - anchor.y - offset,
-            scale = rect.width / open.width,
+            scale = rect.width / sleeve.size.width,
         )
     }
     // The sleeve's corner as laid out, rounding off into the cover's as it
@@ -209,6 +209,7 @@ internal fun LandscapeNowPlaying(
 
     Box(modifier = modifier.fillMaxSize().then(dockHost)) {
         LandscapePlayerLayout(
+            settled = sheetSettled,
             pane = when {
                 panels.lyricsOpen -> PlayerPane.Lyrics
                 panels.queueOpen -> PlayerPane.Queue
@@ -227,6 +228,7 @@ internal fun LandscapeNowPlaying(
                 LandscapeArtwork(
                     artRequest = shownArt.request,
                     artLoaded = shownArt.loaded,
+                    smallRequest = shownArt.smallRequest,
                     onArtState = shownArt::onState,
                     canvas = canvas,
                     canvasRendered = clipState.rendered,
@@ -325,7 +327,8 @@ internal fun LandscapeNowPlaying(
                     },
                     lyricStrip = if (showLyricStrip()) {
                         // Beside the whole lyrics the one line says nothing new; its place is kept, so nothing moves.
-                        { Box(Modifier.graphicsLayer { alpha = if (panels.lyricsOpen) 0f else 1f }) {
+                        { val seen = animateFloatAsState(if (panels.lyricsOpen) 0f else 1f, tween(220), label = "strip")
+                          Box(Modifier.graphicsLayer { alpha = seen.value }) {
                             CurrentLyricStrip(
                                 lines = lyricsTranslation.displayedLyrics,
                                 trackKey = song.videoId,

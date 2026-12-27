@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -60,8 +61,8 @@ import com.music.bitchord.ui.components.AppNotice
 import kotlinx.coroutines.launch
 
 /**
- * The first page of Settings: who is signed in, the three things they come for most, and the settings in three
- * short groups. All of it stands on one screen (2026-12-27, user): it was one block of eleven rows a finger
+ * The first page of Settings under its search field: the settings in three short groups. Over the field stand
+ * [SettingsHead]'s picture and doors, where a thumb reaches it (2026-12-28, user). All of it stands on one screen (2026-12-27, user): it was one block of eleven rows a finger
  * taller than the phone, so that every touch moved the title and folded the bars.
  */
 @Composable
@@ -69,31 +70,16 @@ internal fun SettingsCategoryIndex(
     onOpen: (String) -> Unit,
     onOpenAudiophiles: () -> Unit,
     onSupport: () -> Unit,
-    onOpenAccounts: () -> Unit,
-    onOpenPlan: () -> Unit,
-    onOpenMessages: () -> Unit,
+    /** The page open beside the list on a big screen; null on a phone. */
+    chosen: String? = null,
 ) {
-    val unread by SupportInbox.unread.collectAsStateWithLifecycle()
-    val session by AppAuth.session.collectAsStateWithLifecycle()
-    LaunchedEffect(session?.subject) { if (session != null) SupportInbox.load() }
-    InTurn { AccountFace(onOpenAccounts) }
-    InTurn {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp).height(IntrinsicSize.Min),
-        ) {
-            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts)
-            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan)
-            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, unread)
-        }
-    }
     @Composable
-    fun page(page: SettingsPage, icon: ImageVector) = IndexRow(icon, stringResource(page.titleRes)) { onOpen(page.id) }
+    fun page(page: SettingsPage, icon: ImageVector) = IndexRow(icon, stringResource(page.titleRes), chosen == page.id) { onOpen(page.id) }
     InTurn {
         SettingsGroup(topSpacing = 10.dp) {
             page(SettingsPage.GENERAL, Icons.Rounded.Settings)
             RowDivider()
-            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), onOpenAudiophiles)
+            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), onClick = onOpenAudiophiles)
             RowDivider()
             page(SettingsPage.PLAYBACK, Icons.Rounded.PlayArrow)
         }
@@ -111,7 +97,26 @@ internal fun SettingsCategoryIndex(
         SettingsGroup(topSpacing = 8.dp) {
             page(SettingsPage.ADVANCED, Icons.Rounded.Tune)
             RowDivider()
-            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), onSupport)
+            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), onClick = onSupport)
+        }
+    }
+}
+
+/** Who is signed in and the three doors under their picture: what stands over the search field on the first page. */
+@Composable
+internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, onOpenMessages: () -> Unit) = Column {
+    val unread by SupportInbox.unread.collectAsStateWithLifecycle()
+    val session by AppAuth.session.collectAsStateWithLifecycle()
+    LaunchedEffect(session?.subject) { if (session != null) SupportInbox.load() }
+    InTurn { AccountFace(onOpenAccounts) }
+    InTurn {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp).height(IntrinsicSize.Min),
+        ) {
+            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts)
+            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan)
+            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, unread)
         }
     }
 }
@@ -146,11 +151,15 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
 }
 
 @Composable
-private fun IndexRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+private fun IndexRow(icon: ImageVector, title: String, chosen: Boolean = false, onClick: () -> Unit) {
+    val mark by androidx.compose.animation.animateColorAsState(
+        MaterialTheme.colorScheme.onBackground.copy(alpha = if (chosen) 0.12f else 0f), androidx.compose.animation.core.tween(180), label = "indexMark",
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .drawBehind { drawRect(mark) }
             .clickable(onClick = onClick)
             // Eight of these and the line under them stand on one screen of the S24, over the mini player.
             .heightIn(min = 43.dp)

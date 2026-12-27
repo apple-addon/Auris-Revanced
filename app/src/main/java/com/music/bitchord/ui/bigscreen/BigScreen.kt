@@ -1,0 +1,134 @@
+package com.music.bitchord.ui.bigscreen
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.isBigScreen
+import com.music.bitchord.ui.motion.MotionSpec
+import com.music.bitchord.ui.motion.rememberMotionMode
+import kotlin.math.roundToInt
+
+/**
+ * How the app is laid out on a tablet, a Chromebook or a PC (2026-12-27). Apple's Android app has the tabs in a pill
+ * at the top there (`layout-w600dp/fragment_music_content`, `top_nav_tabs`), a menu of 320 dp behind a button in it
+ * (`drawer_nav_view`), and the player as one pill at the bottom, 420 dp wide. Ours is that; and where the window is
+ * wide enough the menu may stand beside the pages, which is how it begins.
+ */
+@Stable
+internal class BigScreen {
+    /** The window is a big one. */
+    var active by mutableStateOf(false)
+
+    /** There is room for the menu beside a page. */
+    var docks by mutableStateOf(false)
+
+    /** The menu is laid over the page, where there is no room beside it. */
+    var over by mutableStateOf(false)
+
+    /** Whether the listener wants it beside the page. */
+    var wanted by mutableStateOf(true)
+
+    /** Where the tabs' pill stands in the window: what the menu grows out of. */
+    var pill = Rect.Zero
+
+    /** Tabs and player in one row at the foot: on a big screen, and on a phone lying on its side, whose page is low. */
+    var oneRow by mutableStateOf(false)
+
+    /** The whole window's width. */
+    var width by mutableStateOf(0.dp)
+
+    /** The window in pixels, for the way between the two. */
+    var windowWidth = 0f
+    var windowHeight = 0f
+
+    /** 0 folded into the pill, 1 the whole menu. */
+    val place = Animatable(0f)
+
+    /** The menu stands beside the page, or is on its way there. */
+    val stands: Boolean get() = active && docks && wanted
+    val open: Boolean get() = active && if (docks) wanted else over
+
+    fun show(open: Boolean) {
+        if (docks) AppSettings.setSideMenu(open) else over = open
+    }
+
+    /** What the pages have of a window of [width]. */
+    fun pageWidth(width: Dp): Dp = if (stands) width - MENU_ROOM else width
+
+    companion object {
+        val MENU_WIDTH = 264.dp
+        val MENU_MARGIN = 10.dp
+
+        /** The menu with the air round it. */
+        val MENU_ROOM = MENU_WIDTH + MENU_MARGIN * 2
+
+        /** A page keeps at least a standing tablet's width beside the menu. */
+        val DOCKS_FROM = 960.dp
+    }
+}
+
+/** What the menu's rows do: the same as the bar's tabs, given to it where that is known. */
+internal class MenuDoings {
+    var tab: (Int) -> Unit = {}
+}
+
+@Composable
+internal fun rememberBigScreen(width: Dp, height: Dp): BigScreen {
+    val big = remember { BigScreen() }
+    val wanted by AppSettings.sideMenu.collectAsStateWithLifecycle()
+    val active = isBigScreen(width, height)
+    val docks = active && width >= BigScreen.DOCKS_FROM
+    // Written before anything below reads them, so a turned tablet never draws a frame in the old layout.
+    if (big.active != active) big.active = active
+    if (big.width != width) big.width = width
+    val oneRow = active || (width >= 640.dp && height < 480.dp)
+    if (big.oneRow != oneRow) big.oneRow = oneRow
+    if (big.docks != docks) {
+        big.docks = docks
+        big.over = false
+    }
+    if (big.wanted != wanted) big.wanted = wanted
+    val mode = rememberMotionMode()
+    val seen = remember { arrayOf<Pair<Dp, Dp>?>(null) }
+    val open = big.open
+    LaunchedEffect(open, width, height) {
+        val to = if (open) 1f else 0f
+        // Turned, or a window drawn to another size: it stands where it belongs, nothing travels.
+        if (seen[0] != width to height) big.place.snapTo(to)
+        else big.place.animateTo(to, MotionSpec.spring(mode, MotionSpec.PageStiffness, 0.9f, 0.0005f))
+        seen[0] = width to height
+    }
+    val density = LocalDensity.current
+    SideEffect {
+        big.windowWidth = with(density) { width.toPx() }
+        big.windowHeight = with(density) { height.toPx() }
+    }
+    return big
+}
+
+/** The room beside the pages. Its width is read in layout, so the pages are laid out again and nothing is built again. */
+@Composable
+internal fun SideMenuRoom(big: BigScreen) {
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val width = if (big.docks) (BigScreen.MENU_ROOM.toPx() * big.place.value).roundToInt().coerceAtLeast(0) else 0
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(width, placeable.height) { placeable.place(0, 0) }
+        },
+    )
+}
