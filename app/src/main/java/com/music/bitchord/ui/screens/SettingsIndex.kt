@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +80,7 @@ internal fun SettingsCategoryIndex(
     InTurn {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp).height(IntrinsicSize.Min),
         ) {
             Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts)
             Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan)
@@ -121,6 +124,7 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
         modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clip(GroupShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)

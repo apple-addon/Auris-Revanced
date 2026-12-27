@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.RowScope
@@ -475,7 +477,8 @@ fun SongActionsSheet(
         recording()
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            // As tall as one another, also where a name needs two lines: a small phone, large text, Urdu.
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(IntrinsicSize.Min),
         ) {
             onAddToFolder?.let { ActionTile(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.add_to_folder), ink, it) }
             if (song.radioKind == null) downloadLook(song, palette, isOffline, onDownload, onDownloadDeleted)?.let { look ->
@@ -854,6 +857,7 @@ private fun RowScope.ActionTile(icon: ImageVector, label: String, ink: Color, on
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .clip(RoundedCornerShape(12.dp))
             .background(ink.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
