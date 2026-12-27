@@ -622,7 +622,7 @@ object AppSettings {
     val bottomBarTone = MutableStateFlow(BottomBarTone.AUTO)
 
     /** Whether the menu stands beside the pages where there is room for it: a tablet on its side, a PC. */
-    val sideMenu = MutableStateFlow(true)
+    val sideMenu = MutableStateFlow(false)
 
     /**
      * Hides the device status bar (clock, battery, notifications) while the
@@ -1624,7 +1624,7 @@ object AppSettings {
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
         bottomBarLook.value = BottomBarLook.of(prefs.getString(KEY_BOTTOM_BAR_LOOK, null))
         bottomBarTone.value = BottomBarTone.of(prefs.getString(KEY_BOTTOM_BAR_TONE, null))
-        sideMenu.value = prefs.getBoolean(KEY_SIDE_MENU, true)
+        sideMenu.value = prefs.getBoolean(KEY_SIDE_MENU, false)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
