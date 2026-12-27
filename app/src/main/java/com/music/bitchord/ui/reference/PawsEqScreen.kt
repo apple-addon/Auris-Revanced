@@ -438,7 +438,12 @@ private fun PawsTabBar(page: PowerampEqPage, onPage: (PowerampEqPage) -> Unit, m
         page.ordinal.toFloat(),
         com.music.bitchord.ui.motion.MotionSpec.spring(mode, com.music.bitchord.ui.motion.MotionSpec.SnappyStiffness, 0.86f, 0.001f), label = "pawsTab",
     )
-    val chosen = com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(!PawsTheme.light)
+    // Red on the glass bar and the accent on the plain one, as the app's own.
+    val chosen = if (com.music.bitchord.ui.components.LocalLiquidGlassEnabled.current) {
+        com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(!PawsTheme.light)
+    } else {
+        PawsColors.Accent
+    }
     val mark = pawsTone(Color(0x24FFFFFF))
     Row(
         modifier

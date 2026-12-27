@@ -116,8 +116,9 @@ internal object PawsColors {
     val Rail get() = pawsTone(Color(0x24FFFFFF))
     val Outline get() = pawsTone(Color(0xFFE6E6E6))
     val Text get() = pawsTone(Color(0xFFFFFFFF))
-    val TextDim get() = pawsTone(Color(0xFFA8A8A8))
-    val TextOff get() = pawsTone(Color(0xFF6A6A6A))
+    // By how much shows through, so that they keep their distance from a page that is lighter in one place.
+    val TextDim get() = pawsTone(Color(0xB3FFFFFF))
+    val TextOff get() = pawsTone(Color(0x73FFFFFF))
     val Track get() = pawsTone(Color(0xFF555555))
     val Tick get() = pawsTone(Color(0xFF6A6A6A))
     val Thumb get() = pawsTone(Color(0xFF262626))
