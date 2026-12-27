@@ -545,7 +545,11 @@ fun AudioPipelineDialog(
                 )
                 PipelineRow(stringResource(R.string.pipeline_stereo_expand), stereoExpandText)
                 PipelineRow(stringResource(R.string.pipeline_buffers), buffersText)
-                PipelineRow(stringResource(R.string.pipeline_output_api), outputStatus.sink.ifBlank { "AAudio" })
+                PipelineRow(
+                    stringResource(R.string.pipeline_output_api),
+                    // Straight to the DAC there is no Android output in between, whatever stands by for it.
+                    if (outputStatus.exclusiveUsbActive) "USB Exclusive (usbdevfs)" else outputStatus.sink.ifBlank { "AAudio" },
+                )
                 // The verdict, rather than the settings. Names whichever
                 // stage is altering samples — or, when none is, whether
                 // the route can carry the decoder's own encoding —
