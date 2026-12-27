@@ -111,9 +111,17 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
                             sending = true
                             scope.launch {
                                 val sent = SupportInbox.sendLog(it)
-                                AppNotice.say(context.getString(if (sent) R.string.system_log_sent else R.string.system_log_not_sent))
+                                AppNotice.say(
+                                    context.getString(
+                                        when (sent) {
+                                            SupportInbox.LogSent.YES -> R.string.system_log_sent
+                                            SupportInbox.LogSent.ENOUGH_TODAY -> R.string.system_log_enough_today
+                                            SupportInbox.LogSent.NO -> R.string.system_log_not_sent
+                                        },
+                                    ),
+                                )
                                 sending = false
-                                if (sent) onDismiss()
+                                if (sent != SupportInbox.LogSent.NO) onDismiss()
                             }
                         }
                     },

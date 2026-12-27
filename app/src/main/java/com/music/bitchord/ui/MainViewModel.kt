@@ -522,8 +522,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (ids.isEmpty()) continue
                 val written = com.music.bitchord.data.apple.AppleCatalogue
                     .addToPlaylist(handle.baseUrl, playlist.playlistId, ids)
-                    .isSuccess
-                if (written) added += ids.size else failed += ids.size
+                    .getOrNull()
+                val left = written?.left?.size?.coerceAtMost(ids.size) ?: ids.size
+                added += ids.size - left
+                failed += left
             }
             if (playlists.isEmpty()) {
                 onResult(0, songs.size)
@@ -570,8 +572,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ids.isNotEmpty()) {
                 val written = com.music.bitchord.data.apple.AppleCatalogue
                     .addToPlaylist(handle.baseUrl, playlistId, ids)
-                    .isSuccess
-                if (written) added += ids.size
+                    .getOrNull()
+                if (written != null) added += ids.size - written.left.size.coerceAtMost(ids.size)
             }
             // The list the picker shows is the listener's own, and it has
             // just changed: it is read again, or the new playlist is missing

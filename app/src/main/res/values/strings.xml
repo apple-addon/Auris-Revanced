@@ -2178,6 +2178,7 @@
     <string name="system_log_share_dev">Share to dev</string>
     <string name="system_log_sent">Sent. Thank you.</string>
     <string name="system_log_not_sent">Couldn\'t send it. Check your connection.</string>
+    <string name="system_log_enough_today">Five logs were sent today already. Please send the next one tomorrow.</string>
     <string name="use_account">Use this account</string>
     <string name="app_sign_in">Appix</string>
     <string name="cover_choose_photo">Choose photo</string>

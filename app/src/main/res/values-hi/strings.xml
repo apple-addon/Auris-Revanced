@@ -2325,6 +2325,7 @@
     <string name="system_log_share_dev">डेवलपर को भेजें</string>
     <string name="system_log_sent">भेज दिया गया। धन्यवाद।</string>
     <string name="system_log_not_sent">भेजा नहीं जा सका। अपना कनेक्शन जाँचें।</string>
+    <string name="system_log_enough_today">आज पाँच लॉग भेजे जा चुके हैं। अगला कल भेजें।</string>
     <string name="use_account">यह खाता इस्तेमाल करें</string>
     <string name="app_sign_in">Appix</string>
     <string name="cover_choose_photo">फ़ोटो चुनें</string>

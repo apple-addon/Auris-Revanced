@@ -2034,6 +2034,8 @@ data class AppleWriteResponse(
     @kotlinx.serialization.SerialName("id") val id: String? = null,
     @kotlinx.serialization.SerialName("removed") val removed: Int = 0,
     @kotlinx.serialization.SerialName("added") val added: Int = 0,
+    /** The songs Apple did not take into the playlist. */
+    @kotlinx.serialization.SerialName("left") val left: List<String> = emptyList(),
 )
 
 /** The addon's answer to saving or resetting an Auris playlist cover. */

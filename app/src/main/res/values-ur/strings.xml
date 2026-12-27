@@ -2090,6 +2090,7 @@
     <string name="system_log_share_dev">ڈیولپر کو بھیجیں</string>
     <string name="system_log_sent">بھیج دیا گیا۔ شکریہ۔</string>
     <string name="system_log_not_sent">بھیجا نہیں جا سکا۔ اپنا کنکشن چیک کریں۔</string>
+    <string name="system_log_enough_today">آج پانچ لاگ بھیجے جا چکے ہیں۔ اگلا کل بھیجیں۔</string>
     <string name="use_account">یہ اکاؤنٹ استعمال کریں</string>
     <string name="app_sign_in">Appix</string>
     <string name="cover_choose_photo">تصویر منتخب کریں</string>

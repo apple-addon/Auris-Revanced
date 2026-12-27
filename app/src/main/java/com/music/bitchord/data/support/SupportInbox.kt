@@ -1,5 +1,8 @@
 package com.music.bitchord.data.support
 
+import java.util.zip.GZIPOutputStream
+import java.io.ByteArrayOutputStream
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import android.content.Context
 import android.os.Build
 import com.music.bitchord.BuildConfig
@@ -70,10 +73,49 @@ internal object SupportInbox {
         call(PATH, Request.Builder().post(body.toString().toRequestBody(JSON))) != null
     }
 
-    /** The system log, to our own inbox. Its last pages, where the fault is: the inbox takes 12,000 characters. */
-    suspend fun sendLog(text: String): Boolean = send("System log\n" + text.takeLast(LOG_LIMIT), crash = true)
+    enum class LogSent { YES, NO, ENOUGH_TODAY }
 
-    private const val LOG_LIMIT = 11_900
+    /** The whole system log, to our own inbox; the member's thread shows one line of it. */
+    suspend fun sendLog(text: String): LogSent = withContext(Dispatchers.IO) {
+        val token = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return@withContext LogSent.NO
+        val url = (AurisModuleIdentity.SITE + "$PATH/log").toHttpUrl().newBuilder()
+            .addQueryParameter("version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            .addQueryParameter("device", Build.MODEL)
+            .build()
+        val answer = runCatching {
+            val call = Http.client.newCall(
+                Request.Builder().url(url).header("Authorization", "Bearer $token").post(packed(text).toRequestBody(GZIP)).build(),
+            )
+            call.timeout().timeout(60, TimeUnit.SECONDS)
+            call.execute().use { it.code }
+        }.getOrNull()
+        when (answer) {
+            200 -> LogSent.YES
+            429 -> LogSent.ENOUGH_TODAY
+            // Its last pages at least, where the fault is, as an ordinary message.
+            else -> if (send("System log\n" + text.takeLast(MESSAGE_LIMIT), crash = true)) LogSent.YES else LogSent.NO
+        }
+    }
+
+    /** Packed, and from the front cut to what the inbox takes: the end is where the fault is. */
+    internal fun packed(text: String, whole: Int = LOG_WHOLE, most: Int = LOG_PACKED): ByteArray {
+        var bytes = text.toByteArray()
+        var keep = minOf(bytes.size, whole)
+        while (true) {
+            // Never in the middle of a character.
+            var from = bytes.size - keep
+            while (from < bytes.size && bytes[from].toInt() and 0xC0 == 0x80) from++
+            bytes = bytes.copyOfRange(from, bytes.size)
+            val out = ByteArrayOutputStream().also { sink -> GZIPOutputStream(sink).use { it.write(bytes) } }.toByteArray()
+            if (out.size <= most) return out
+            keep = (bytes.size * 0.8).toInt()
+        }
+    }
+
+    private val GZIP = "application/gzip".toMediaType()
+    private const val LOG_WHOLE = 2_900_000
+    private const val LOG_PACKED = 1_000_000
+    private const val MESSAGE_LIMIT = 11_900
 
     private fun call(path: String, request: Request.Builder): String? = runCatching {
         val token = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return null
