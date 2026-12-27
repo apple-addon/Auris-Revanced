@@ -5795,6 +5795,9 @@ class PlaybackService : MediaLibraryService() {
     }
     private var renditionTarget = ""
 
+    /** The other version started too far off to be let through; see [switchBeside]. */
+    private var switchMissed = false
+
     /**
      * The lossless address a track had before it was switched to Atmos, by
      * media id. Switching back returns to it: the bytes are cached under that
@@ -6096,7 +6099,11 @@ class PlaybackService : MediaLibraryService() {
                     swapRenditionDirect(switched, guess)
                     return@launch
                 }
-                when (val how = switchBeside(mediaId, switched, guess, toDolby)) {
+                switchMissed = false
+                var how = switchBeside(mediaId, switched, guess, toDolby)
+                // The first time on an output its start is a guess: measured by now, and the version is loaded.
+                if (switchMissed) how = switchBeside(mediaId, switched, guess, toDolby, again = true)
+                when (how) {
                     UpgradeSwap.Crossfaded ->
                         TrackLog.d("BitChord", "$target: $how ${SystemClock.elapsedRealtime() - asked}ms after the tap", about = mediaId)
                     // Abandoned as well: this was asked for by hand, and a blend that would
@@ -6159,7 +6166,13 @@ class PlaybackService : MediaLibraryService() {
      * the spot found on the new one is handed to the output, just ahead of the listener. It is let go when they come
      * by, and the blend is over before a syllable is. The old version plays on through all of it.
      */
-    private suspend fun switchBeside(mediaId: String, other: MediaItem, guessMs: Long, toDolby: Boolean): UpgradeSwap {
+    private suspend fun switchBeside(
+        mediaId: String,
+        other: MediaItem,
+        guessMs: Long,
+        toDolby: Boolean,
+        again: Boolean = false,
+    ): UpgradeSwap {
         // Bit Perfect lets nothing touch a sample, a party plays on one player, and a cast is not here.
         if (AppSettings.bitPerfect.value || ListenTogether.state.value.inParty || castPlayback.active) return UpgradeSwap.Fallback
         // An exclusive USB DAC belongs to one player: the second one would play from the phone's speaker.
@@ -6267,6 +6280,14 @@ class PlaybackService : MediaLibraryService() {
             }
             if (!standby.isProducingAudio()) return UpgradeSwap.Abandoned
             val late = behind ?: 0.0
+            if (behind != null && abs(late) > SWITCH_NEAR_MS && !again) {
+                // Nobody has heard anything of this one yet.
+                TrackLog.d("BitChord", "it runs ${late.toLong()}ms behind (allowed ${allowed}ms for its start): once more", about = mediaId)
+                switchStarts.remove(startKey)
+                learnSwitchStart(startKey, allowed + late.toLong())
+                switchMissed = true
+                return UpgradeSwap.Abandoned
+            }
             val sure = (heard != null || VersionShift.named(mediaId) != null) && abs(late) <= SWITCH_NEAR_MS
             val fadeMs = if (!sure) SWITCH_DIP_MS else if (abs(late) <= SWITCH_CLOSE_MS) SWITCH_BLEND_MS else SWITCH_BLEND_MS / 2
             TrackLog.d("BitChord", "it runs ${late.toLong()}ms behind (allowed ${allowed}ms for its start), blend ${fadeMs}ms; the old one says ${(reported() - live()).toLong()}ms more than is heard of it", about = mediaId)

@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -140,7 +143,12 @@ internal fun PlaylistCoverSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background,
     ) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // On a phone on its side the cover is smaller, so that the rows under it show; the rest scrolls.
+        val side = (LocalConfiguration.current.screenHeightDp.dp * 0.42f).coerceIn(120.dp, COVER)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 Text(
@@ -157,15 +165,15 @@ internal fun PlaylistCoverSheet(
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 HorizontalPager(
                     state = pager,
-                    pageSize = PageSize.Fixed(COVER),
+                    pageSize = PageSize.Fixed(side),
                     pageSpacing = 14.dp,
-                    contentPadding = PaddingValues(horizontal = (maxWidth - COVER) / 2),
-                    modifier = Modifier.height(COVER),
+                    contentPadding = PaddingValues(horizontal = (maxWidth - side) / 2),
+                    modifier = Modifier.height(side),
                 ) { page ->
                     val said = stringResource(R.string.cover_page, page + 1, pager.pageCount)
                     Box(
                         Modifier
-                            .size(COVER)
+                            .size(side)
                             .clip(COVER_SHAPE)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .thumbnailBorder(COVER_SHAPE)

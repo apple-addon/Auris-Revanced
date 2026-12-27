@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -57,8 +60,13 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
     DisposableEffect(Unit) { onDispose { LogFile.clear(context) } }
     val title = stringResource(R.string.system_log_title)
     val shareLabel = stringResource(R.string.system_log_share)
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Half open, a small phone or one on its side showed the first row and no sign of the others.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,

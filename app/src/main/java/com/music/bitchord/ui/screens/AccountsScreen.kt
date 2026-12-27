@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import com.music.bitchord.ui.components.MenuAnchor
 import com.music.bitchord.ui.components.AnchoredMenu
@@ -207,8 +211,8 @@ internal fun AccountFace(onOpen: () -> Unit) {
         name = appleFace?.name?.takeIf { it.isNotBlank() }
             ?: session?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.accounts),
-        subtitle = listOfNotNull(handle, ends).filter { it.isNotBlank() }.joinToString(" · ")
-            .ifBlank { if (hasAppleAddon) stringResource(R.string.provider_apple) else "" },
+        about = listOfNotNull(handle, ends).filter { it.isNotBlank() }
+            .ifEmpty { if (hasAppleAddon) listOf(stringResource(R.string.provider_apple)) else emptyList() },
         onClick = onOpen,
     )
 }
@@ -233,7 +237,7 @@ private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -
 }
 
 @Composable
-private fun AccountHeader(name: String, subtitle: String, onClick: () -> Unit) {
+private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -253,15 +257,31 @@ private fun AccountHeader(name: String, subtitle: String, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),
         )
-        if (subtitle.isNotBlank()) Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (about.isNotEmpty()) BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val style = MaterialTheme.typography.bodyMedium
+            val room = rememberTextMeasurer()
+                .measure(aboutOnOneLine(about), style, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                for (part in aboutLines(about, room, LocalLayoutDirection.current == LayoutDirection.Rtl)) Text(
+                    text = part,
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
+
+private fun aboutOnOneLine(about: List<String>): String = about.joinToString(" · ")
+
+/**
+ * Side by side where there is room: on a narrower phone the date a plan ends was cut off. In Urdu always a line
+ * each: beside the address, which is read the other way, the day of the date changed its place.
+ */
+internal fun aboutLines(about: List<String>, room: Boolean, rtl: Boolean): List<String> =
+    if (room && !rtl) listOf(aboutOnOneLine(about)) else about
 
 /** From a row's edge to its words, past the round mark; the lines between the rows begin there too. */
 private val MARK_SIZE = 34.dp
