@@ -133,6 +133,7 @@ fun AppleLibraryScreen(
     /** The grid's heading when it is not Apple's Recently Added. */
     gridTitle: String? = null,
 ) {
+    val columns = com.music.bitchord.ui.components.WideGrid.covers(com.music.bitchord.ui.components.windowWidth())
     val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty(), hasDownloads)
         .filter { it.id !in hiddenCategories }
         .filter { onlyCategories == null || it.id in onlyCategories }
@@ -212,13 +213,14 @@ fun AppleLibraryScreen(
                             )
                         }
                         itemsIndexed(
-                            items = visible.chunked(2),
+                            items = visible.chunked(columns),
                             key = { index, row ->
                                 "apple-library:recent:$index:${row.first().browseId ?: row.first().title}"
                             },
                         ) { _, row ->
                             AppleTileRow(
                                 items = row,
+                                columns = columns,
                                 onItemClick = onItemClick,
                                 onItemLongPress = onItemLongPress,
                             )
@@ -319,6 +321,7 @@ private fun rememberLibraryCategories(
 @Composable
 private fun AppleTileRow(
     items: List<ShelfItem>,
+    columns: Int,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
@@ -385,7 +388,7 @@ private fun AppleTileRow(
                 }
             }
         }
-        repeat((2 - items.size).coerceAtLeast(0)) {
+        repeat((columns - items.size).coerceAtLeast(0)) {
             Spacer(Modifier.weight(1f))
         }
     }

@@ -1248,7 +1248,8 @@ private fun AppleRadioLogoWall(
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleEditorialHeading(element.title)
-        element.items.chunked(3).forEach { row ->
+        val columns = com.music.bitchord.ui.components.WideGrid.stations(com.music.bitchord.ui.components.windowWidth())
+        element.items.chunked(columns).forEach { row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1277,7 +1278,7 @@ private fun AppleRadioLogoWall(
                         )
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

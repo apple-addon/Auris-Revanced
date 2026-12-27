@@ -919,6 +919,7 @@ private fun TvPlusCollectionPage(
                 }
         }
     }
+    val columns = com.music.bitchord.ui.components.WideGrid.wide(com.music.bitchord.ui.components.windowWidth())
     LazyColumn(
         state = TvPlusMemory.list("page:$route"),
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -1004,7 +1005,7 @@ private fun TvPlusCollectionPage(
                                 AppleSectionHeader(title = "${shelf.title} (${shelf.items.size})")
                             }
                         }
-                        val rows = shelf.items.chunked(2)
+                        val rows = shelf.items.chunked(columns)
                         items(rows.size, key = { r -> "tvplus:page:$index:$r" }) { r ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
@@ -1018,7 +1019,7 @@ private fun TvPlusCollectionPage(
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
-                                if (rows[r].size == 1) Spacer(Modifier.weight(1f))
+                                repeat(columns - rows[r].size) { Spacer(Modifier.weight(1f)) }
                             }
                             // Within a few rows of the end: fetch the next page.
                             if (more != null && index == all.lastIndex && r >= rows.size - 4) {

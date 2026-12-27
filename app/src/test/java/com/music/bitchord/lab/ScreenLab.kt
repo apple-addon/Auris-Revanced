@@ -161,6 +161,7 @@ class ScreenLab {
         Look("tablet", "en-rUS-w800dp-%s-night-320dpi"),
         Look("small", "en-rUS-w320dp-%s-night-320dpi", font = 1.15f),
         Look("short", "en-rUS-w360dp-%s-night-320dpi"),
+        Look("desk", "en-rUS-w1280dp-%s-land-night-160dpi"),
     )
 
     private val looks = listOf(
@@ -656,7 +657,7 @@ class ScreenLab {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
             if (look.name == "side" && name.endsWith("_land")) continue // that is this look already
             runCatching {
-                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else if (look.name == "side") "h400dp" else if (look.name.startsWith("side")) "h360dp" else if (look.name == "tablet") "h1280dp" else if (look.name == "small") "h568dp" else if (look.name == "short") "h640dp" else "h850dp")
+                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else if (look.name == "side") "h400dp" else if (look.name.startsWith("side")) "h360dp" else if (look.name == "desk") "h720dp" else if (look.name == "tablet") "h1280dp" else if (look.name == "small") "h568dp" else if (look.name == "short") "h640dp" else "h850dp")
                 RuntimeEnvironment.setQualifiers(
                     if (name.endsWith("_land")) upright.replace(Regex("w\\d+dp-h\\d+dp"), "w850dp-h400dp-land").replace("-land-land", "-land") else upright,
                 )

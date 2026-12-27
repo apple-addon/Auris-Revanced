@@ -350,6 +350,7 @@ fun SearchScreen(
     // Playback order, the promoted hit and section membership belong to the
     // response/filter snapshot, not to each lazy item's composition.
     val resultRows = (results as? UiState.Success)?.data.orEmpty()
+    val genreColumns = com.music.bitchord.ui.components.WideGrid.genres(com.music.bitchord.ui.components.windowWidth())
     val presentation = remember(resultRows, filter, query, topResults, sectionOrder) {
         searchPresentation(resultRows, filter, query, topResults, sectionOrder)
     }
@@ -548,10 +549,10 @@ fun SearchScreen(
                     }
                     if (!searching && genres.isNotEmpty()) {
                         itemsIndexed(
-                            items = genres.chunked(2),
+                            items = genres.chunked(genreColumns),
                             key = { index, row -> "genre-row:$index:${row.first().id}" },
                         ) { index, row ->
-                            GenreGridRow(row = row, first = index == 0, onGenreClick = onGenreClick)
+                            GenreGridRow(row = row, columns = genreColumns, first = index == 0, onGenreClick = onGenreClick)
                         }
                     }
                     if (genres.isEmpty() && !searching) {
@@ -1674,7 +1675,7 @@ private fun SearchResult.lazyContentType(): String = when (this) {
  * stable gradient of its own rather than a hole, so the wall is whole.
  */
 @Composable
-private fun GenreGridRow(row: List<GenreTile>, first: Boolean, onGenreClick: (GenreTile) -> Unit) {
+private fun GenreGridRow(row: List<GenreTile>, columns: Int, first: Boolean, onGenreClick: (GenreTile) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1689,7 +1690,11 @@ private fun GenreGridRow(row: List<GenreTile>, first: Boolean, onGenreClick: (Ge
             )
             if (index != row.lastIndex) Spacer(Modifier.width(GENRE_GAP))
         }
-        if (row.size == 1) Spacer(Modifier.weight(1f))
+        // Each empty place with the gap before it, or the last row's tiles were wider than the others.
+        repeat(columns - row.size) {
+            Spacer(Modifier.width(GENRE_GAP))
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 

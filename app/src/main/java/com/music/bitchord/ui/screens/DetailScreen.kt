@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
@@ -268,6 +269,15 @@ private val PILL_SHAPE = RoundedCornerShape(12.dp)
 /** The cover beside the title, and the room of the page's buttons, on a phone held sideways. */
 private val SIDEWAYS_COVER = 150.dp
 private val SIDEWAYS_BUTTONS = 170.dp
+
+/**
+ * From here on a page has Apple's header for tablets: a cover of 300 dp and everything else beside it
+ * (`layout-w600dp/ep_collection_page_header`). Not a phone on its side, which is as wide but has no height for it.
+ */
+private val WIDE_HEADER_FROM = 600.dp
+private val WIDE_HEADER_HEIGHT = 480.dp
+private val WIDE_COVER = 300.dp
+private val WIDE_BESIDE_FROM = 900.dp
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -614,7 +624,11 @@ fun DetailScreen(
         }
     }
     val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
-    val mosaic = remember(page.thumbnailUrl, songs) { placeholderMosaic(page.thumbnailUrl, songs) }
+    // A page without a picture is a list of the library, the charts, the phone's own songs: it has no colour, and took
+    // its first song's (seen on Library > Songs, 2026-12-27). Only a playlist stands for its songs' covers.
+    val mosaic = remember(page.thumbnailUrl, page.type, songs) {
+        if (page.thumbnailUrl.isNullOrBlank() && page.type != BrowseType.PLAYLIST) emptyList() else placeholderMosaic(page.thumbnailUrl, songs)
+    }
     val paletteImage = mosaic.firstOrNull() ?: appleArt?.heroUrl
         ?: page.heroArtworkUrl?.takeIf {
             // The editorial picture only. Without one the addon names the
@@ -1024,8 +1038,9 @@ fun DetailScreen(
                 // it the square-cover header, cover on top. An album with one
                 // gets it too (After Hours, 2026-12-16, user side by side).
                 // Nor sideways: 3:4 of that width is twice the screen's height.
-                val sideways = maxWidth > maxHeight
-                val uberRelease = page.appleCatalogue && !isArtist && !sideways &&
+                val wide = page.appleCatalogue && !isArtist && maxWidth >= WIDE_HEADER_FROM && maxHeight >= WIDE_HEADER_HEIGHT
+                val sideways = maxWidth > maxHeight && !wide
+                val uberRelease = page.appleCatalogue && !isArtist && !sideways && !wide &&
                     (page.type == BrowseType.PLAYLIST || page.type == BrowseType.ALBUM) &&
                     com.music.bitchord.data.apple.ReleaseLooks.tallHeader(
                         album = page.type == BrowseType.ALBUM,
@@ -1179,6 +1194,7 @@ fun DetailScreen(
                         },
                         uber = uberRelease,
                         sideways = sideways,
+                        wide = wide,
                         coverLimit = if (uberRelease) releasePictureHeight * 0.75f - 144.dp else coverLimit,
                         appleScheme = applePagePalette && page.appleCatalogue && !isAppleEditorial,
                         description = page.description,
@@ -1538,7 +1554,8 @@ fun DetailScreen(
                             // Musicify's collection rows are title, credit
                             // and ⋮; the running time belongs to the player,
                             // not this list.
-                            showDuration = !page.appleCatalogue,
+                            // Apple's rows name the length where there is room for it.
+                            showDuration = !page.appleCatalogue || wide,
                             // The header names the album's artist; a row names
                             // only someone else, as Apple's does.
                             showArtist = videoWord != null && !appleAlbum || !numbered || !song.artist.equals(credit, ignoreCase = true),
@@ -2256,6 +2273,7 @@ private fun AppleLibrarySearchField(query: String, onQueryChange: (String) -> Un
 private fun AppleLibraryPlayPills(onPlay: () -> Unit, onShuffle: () -> Unit) {
     Row(
         modifier = Modifier
+            .widthIn(max = 560.dp)
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 30.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -2298,6 +2316,7 @@ private fun AppleLibraryPill(
 @Composable
 private fun AppleLibraryAlbumRow(
     row: List<ShelfItem>,
+    columns: Int,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
@@ -2354,7 +2373,7 @@ private fun AppleLibraryAlbumRow(
                 }
             }
         }
-        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -2501,7 +2520,9 @@ private fun AppleLibraryShelfCategory(
     // shape instead of being cut into posters.
     val wideCards = posterGrid && rawItems.firstOrNull()?.browseId
         ?.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX) == true
-    val perRow = if (wideCards) 2 else 3
+    val window = com.music.bitchord.ui.components.windowWidth()
+    val covers = com.music.bitchord.ui.components.WideGrid.covers(window)
+    val perRow = if (wideCards) com.music.bitchord.ui.components.WideGrid.wide(window) else com.music.bitchord.ui.components.WideGrid.posters(window)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     // They stay; only the list under them scrolls, as in Apple's library.
     AppleLibraryCategoryTitle(
@@ -2542,13 +2563,14 @@ private fun AppleLibraryShelfCategory(
                 if (collection == "albums") {
                     item(key = "apple-library-category:grid-top") { Spacer(Modifier.height(32.dp)) }
                     itemsIndexed(
-                        items = items.chunked(2),
+                        items = items.chunked(covers),
                         key = { index, row ->
                             "apple-library-category:albums:$index:${row.first().browseId ?: row.first().title}"
                         },
                     ) { _, row ->
                         AppleLibraryAlbumRow(
                             row = row,
+                            columns = covers,
                             onItemClick = onItemClick,
                             onItemLongPress = onItemLongPress,
                         )
@@ -2699,6 +2721,8 @@ private fun AppleReleaseHeader(
      * of a phone held sideways, and one under the other left the title and Play behind them.
      */
     sideways: Boolean,
+    /** Apple's header for tablets, see [WIDE_HEADER_FROM]. */
+    wide: Boolean,
     /** The largest the cover may be, so that what is under it stays on the first screen. */
     coverLimit: Dp,
     description: String?,
@@ -2878,20 +2902,40 @@ private fun AppleReleaseHeader(
                 Spacer(Modifier.height(coverSide))
             }
         }
+        val edge = if (wide) 0.dp else 16.dp
+        val lines = if (wide) TextAlign.Start else TextAlign.Center
+        val notes: @Composable (Dp?) -> Unit = { gutter ->
+            if (!description.isNullOrBlank()) {
+                // The card's own line is not the page's text: shown first, it was changed for another
+                // one and the songs moved down a line with it. Two lines are kept free instead.
+                val coming = page.appleCatalogue && page.songs is UiState.Loading
+                Box(if (coming) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier) {
+                    AppleNotesPreview(
+                        title = page.title,
+                        text = description.sentencesInOrder(),
+                        ink = palette.onBackground,
+                        quiet = palette.appleQuiet(),
+                        inline = isPlaylist,
+                        minLines = if (coming) 2 else 1,
+                        edge = gutter,
+                    )
+                }
+            }
+        }
         val words: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = edge)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .align(Alignment.Center)
+                        .align(if (wide) Alignment.CenterStart else Alignment.Center)
                         // Apple's runs to 35dp from the screen's edges before it takes a second line.
-                        .padding(horizontal = if (page.appleCatalogue) 16.dp else 36.dp),
+                        .padding(horizontal = if (wide) 0.dp else if (page.appleCatalogue) 16.dp else 36.dp),
                 ) {
                     Text(
                         text = page.title,
-                        style = appleHeaderTitle(isPlaylist),
+                        style = appleHeaderTitle(isPlaylist).let { if (wide) it.copy(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold) else it },
                         color = palette.onBackground,
-                        textAlign = TextAlign.Center,
+                        textAlign = lines,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -2911,11 +2955,11 @@ private fun AppleReleaseHeader(
                     text = credit,
                     style = appleHeaderCredit(isPlaylist),
                     color = palette.onBackground,
-                    textAlign = TextAlign.Center,
+                    textAlign = lines,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = edge)
                         .padding(top = if (isPlaylist) 0.dp else 2.5.dp)
                         .then(
                             if (curatorId != null) {
@@ -2938,7 +2982,7 @@ private fun AppleReleaseHeader(
                     words = albumWords,
                     badges = badges,
                     color = palette.appleQuiet(),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = edge, vertical = 4.dp),
                 )
             } else if (page.appleCatalogue && (isPlaylist || page.songs is UiState.Loading)) {
                 // The tapped card carries the title and credit but not Apple's
@@ -2950,8 +2994,13 @@ private fun AppleReleaseHeader(
                     words = if (isPlaylist) emptyList() else listOf("Pop", "2000"),
                     badges = if (isPlaylist) emptyList() else listOf("Lossless"),
                     color = Color.Transparent,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {},
+                    modifier = Modifier.padding(horizontal = edge, vertical = 4.dp).clearAndSetSemantics {},
                 )
+            }
+
+            if (wide) {
+                Spacer(Modifier.height(10.dp))
+                notes(0.dp)
             }
 
             // Musicify's uber header always carries the transport. Keeping it
@@ -2962,7 +3011,7 @@ private fun AppleReleaseHeader(
                 Row(
                     modifier = Modifier.fillMaxWidth().restingWhen(page.songs is UiState.Error),
                     // Apple's playlists have them a little further apart than its albums.
-                    horizontalArrangement = Arrangement.spacedBy(if (isPlaylist) 16.dp else 12.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(if (isPlaylist) 16.dp else 12.dp, if (wide) Alignment.Start else Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircleIconButton(
@@ -3007,7 +3056,25 @@ private fun AppleReleaseHeader(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (sideways) {
+            if (wide) {
+                // Beside the page's own buttons where the window has the room, else under them, and the cover
+                // no wider than leaves shuffle, Play and the third button theirs.
+                val beside = this@BoxWithConstraints.maxWidth >= WIDE_BESIDE_FROM
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = if (beside) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp else topPadding,
+                            bottom = 20.dp,
+                        )
+                        .padding(start = if (beside) 84.dp else 24.dp, end = if (beside) SIDEWAYS_BUTTONS else 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    cover(minOf(WIDE_COVER, coverLimit * 0.84f, this@BoxWithConstraints.maxWidth * 0.36f))
+                    Spacer(Modifier.width(28.dp))
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start, content = words)
+                }
+            } else if (sideways) {
                 // Between the back button and the page's own buttons, level with them.
                 Row(
                     modifier = Modifier
@@ -3034,21 +3101,7 @@ private fun AppleReleaseHeader(
                 words()
             }
 
-            if (!description.isNullOrBlank()) {
-                // The card's own line is not the page's text: shown first, it was changed for another
-                // one and the songs moved down a line with it. Two lines are kept free instead.
-                val coming = page.appleCatalogue && page.songs is UiState.Loading
-                Box(if (coming) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier) {
-                    AppleNotesPreview(
-                        title = page.title,
-                        text = description.sentencesInOrder(),
-                        ink = palette.onBackground,
-                        quiet = palette.appleQuiet(),
-                        inline = isPlaylist,
-                        minLines = if (coming) 2 else 1,
-                    )
-                }
-            }
+            if (!wide) notes(null)
             if (page.appleCatalogue && page.songs !is UiState.Error) {
                 if (isPlaylist) {
                     AppleLine(palette, start = APPLE_LIST_GUTTER, end = APPLE_LIST_GUTTER, thickness = 0.5.dp)
@@ -3074,6 +3127,8 @@ private fun AppleNotesPreview(
     /** A playlist's: MORE right after the last word that fits. An album's fades out before it. */
     inline: Boolean,
     minLines: Int = 1,
+    /** From the edge of where it stands, if not the page's own. */
+    edge: Dp? = null,
 ) {
     var cut by remember(text) { mutableStateOf(false) }
     // Where the words themselves end: English notes on an Urdu page end on the right.
@@ -3081,7 +3136,7 @@ private fun AppleNotesPreview(
     var moreWidth by remember { mutableIntStateOf(0) }
     var open by remember(text) { mutableStateOf(false) }
     val more = stringResource(R.string.notes_more)
-    val gutter = if (inline) APPLE_LIST_GUTTER else PAGE_GUTTER
+    val gutter = edge ?: if (inline) APPLE_LIST_GUTTER else PAGE_GUTTER
     val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
     val room = airy(text, 0.6.sp)
     if (inline && leftToRight) {

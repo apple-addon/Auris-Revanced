@@ -57,6 +57,11 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Chromebooks and PCs without a touch screen. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+
     <application
         android:name=".BitChordApplication"
         android:allowBackup="true"
@@ -159,9 +164,17 @@
             android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|touchscreen"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.BitChord">
+            <!-- In a window of its own (a Chromebook, a PC) no smaller than a small phone. A mouse or a keyboard that
+                 is plugged in does not build the page again: that is what the last three above are for. -->
+            <layout
+                android:defaultWidth="1080dp"
+                android:defaultHeight="720dp"
+                android:gravity="center"
+                android:minWidth="320dp"
+                android:minHeight="440dp" />
             <!--
               The pre-Lollipop spelling of the same request. Deprecated, and
               still what some OEM shortcuts and headset "open music" buttons

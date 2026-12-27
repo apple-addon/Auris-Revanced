@@ -279,6 +279,7 @@ import com.music.bitchord.ui.components.BottomFadeScrim
 import com.music.bitchord.ui.components.FloatingBarsTapGuard
 import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
+import com.music.bitchord.ui.components.centred
 import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.components.GlassFoldingNavBar
 import com.music.bitchord.ui.components.NavSearchState
@@ -438,7 +439,19 @@ open class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        return super.dispatchKeyEvent(event)
+        // Whatever has the keyboard first: a field that is written in, a button it stands on.
+        return super.dispatchKeyEvent(event) || deskInput.key(event)
+    }
+
+    /** A mouse and a keyboard, on a Chromebook, a tablet or a PC. */
+    private val deskInput by lazy { com.music.bitchord.ui.DeskInput(this) }
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        super.dispatchGenericMotionEvent(deskInput.wheel(ev))
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(deskInput.shortcuts())
     }
 
     /** The density the pages were laid out at; see [com.music.bitchord.ui.theme.AppDensity]. */
@@ -690,7 +703,8 @@ open class MainActivity : AppCompatActivity() {
     }
 
     /** Every touch is noted before the page hears it, so a menu knows which button it hangs from. */
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        val ev = deskInput.touch(event, ::dispatchTouchEvent) ?: return true
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             com.music.bitchord.ui.components.LongPressOrigin.touchDown(ev.x, ev.y)
             rateRest.finger(true)
@@ -1358,6 +1372,16 @@ private fun BitChordApp(
         }
     }
     val controller = rememberMediaController()
+    LaunchedEffect(controller) {
+        val session = controller ?: return@LaunchedEffect
+        com.music.bitchord.ui.DeskInput.pressed.collect { key ->
+            when (key) {
+                com.music.bitchord.ui.DeskInput.Key.PLAY -> if (session.isPlaying) session.pause() else if (session.mediaItemCount > 0) session.play()
+                com.music.bitchord.ui.DeskInput.Key.NEXT -> session.seekToNext()
+                com.music.bitchord.ui.DeskInput.Key.PREVIOUS -> session.seekToPrevious()
+            }
+        }
+    }
     val player = rememberPlayerReads(controller)
     // One player, as in Apple Music: a video takes over from the music
     // queue rather than pausing beside it, so the music bar (and, after a
@@ -5786,6 +5810,9 @@ private fun RootPage(
     val replay = inputs.replay
     val pageActions = inputs.pageActions
     val listPadding = inputs.listPadding
+    val formPadding = remember(listPadding, inputs.windowWidth) {
+        listPadding.centred(inputs.windowWidth)
+    }
     val context = LocalContext.current
     // The page's own scope, for the work a tap starts that has to outlive
     // the click: reading a station's songs, for instance.
@@ -6199,12 +6226,12 @@ private fun RootPage(
             durationMs = player.durationMs,
             onOpenLogin = { sheets.showDiscordLogin = true },
             onOpenDialog = { sheets.discordDialog = it },
-            contentPadding = listPadding,
+            contentPadding = formPadding,
         )
     } else if (key == "accounts") {
         AccountsScreen(
             viewModel = viewModel,
-            contentPadding = listPadding,
+            contentPadding = formPadding,
             onOpenDiscord = { sheets.showDiscord = true },
             onAddYoutubeAccount = { sheets.webSession = WebSessionMode.SIGN_IN },
             onConnectSpotify = { sheets.showSpotifyLogin = true },
@@ -6221,7 +6248,7 @@ private fun RootPage(
         )
     } else if (key == "addon_dashboard") {
         AppleAddonDashboardScreen(
-            contentPadding = listPadding,
+            contentPadding = formPadding,
             onOpenPlans = { nav.settingsSubScreen = "addon_plans" },
             onContact = {
                 com.music.bitchord.ui.screens.PlanPayment.leaving {
@@ -6236,19 +6263,19 @@ private fun RootPage(
         )
     } else if (key == "support") {
         com.music.bitchord.ui.screens.SupportScreen(
-            contentPadding = listPadding,
+            contentPadding = formPadding,
             onWriteMessage = { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.messageFrom(nav.settingsSubScreen) },
             onOpenHelp = { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.helpFrom(nav.settingsSubScreen) },
         )
     } else if (key == "support_message") {
-        com.music.bitchord.ui.screens.SupportMessageScreen(contentPadding = listPadding)
+        com.music.bitchord.ui.screens.SupportMessageScreen(contentPadding = formPadding)
     } else if (key == "support_help") {
-        com.music.bitchord.ui.screens.HelpScreen(contentPadding = listPadding)
+        com.music.bitchord.ui.screens.HelpScreen(contentPadding = formPadding)
     } else if (key == "addon_plans") {
         com.music.bitchord.ui.screens.AddonPlansScreen(contentPadding = listPadding)
     } else if (key == "sources") {
         SourcesScreen(
-            contentPadding = listPadding,
+            contentPadding = formPadding,
             onEditSource = { sheets.editingSource = it },
             onEditWebDav = { sheets.showWebDavEditor = true },
             onEditSmb = { sheets.showSmbEditor = true },
@@ -6267,7 +6294,7 @@ private fun RootPage(
                 nav.showSettings = false
                 sheets.webSession = WebSessionMode.SIGN_IN
             },
-            contentPadding = listPadding,
+            contentPadding = formPadding,
             onEditServer = { sheets.editingPartyServer = true },
         )
     } else if (key == "settings") {
@@ -6345,7 +6372,7 @@ private fun RootPage(
                             AudiophileAudioScreen(
                                 // The lists scroll under the app's bars, so they
                                 // take the root list padding as every category does.
-                                contentPadding = listPadding,
+                                contentPadding = formPadding,
                                 inPage = true,
                                 initialPage = page,
                                 // A second Back in quick succession reaches
@@ -6440,7 +6467,7 @@ private fun RootPage(
             // included — a hidden shelf stays in the editor
             // so it can be put back. Quick Picks is one of
             // them: it is a shelf like any other.
-            contentPadding = listPadding,
+            contentPadding = formPadding,
         )
     } else if (page != null && page.browseId.isDeviceFolder()) {
         // Local Music and Downloads — both the tabbed Songs / Artists /
