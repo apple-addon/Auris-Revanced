@@ -79,7 +79,7 @@ internal fun SettingsCategoryIndex(
         SettingsGroup(topSpacing = 10.dp) {
             page(SettingsPage.GENERAL, Icons.Rounded.Settings)
             RowDivider()
-            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), onClick = onOpenAudiophiles)
+            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), chosen == SettingsBeside.AUDIOPHILES, onOpenAudiophiles)
             RowDivider()
             page(SettingsPage.PLAYBACK, Icons.Rounded.PlayArrow)
         }
@@ -97,33 +97,34 @@ internal fun SettingsCategoryIndex(
         SettingsGroup(topSpacing = 8.dp) {
             page(SettingsPage.ADVANCED, Icons.Rounded.Tune)
             RowDivider()
-            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), onClick = onSupport)
+            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), chosen == SettingsBeside.SUPPORT, onSupport)
         }
     }
 }
 
 /** Who is signed in and the three doors under their picture: what stands over the search field on the first page. */
 @Composable
-internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, onOpenMessages: () -> Unit) = Column {
+internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, onOpenMessages: () -> Unit, chosen: String? = null) = Column {
     val unread by SupportInbox.unread.collectAsStateWithLifecycle()
     val session by AppAuth.session.collectAsStateWithLifecycle()
     LaunchedEffect(session?.subject) { if (session != null) SupportInbox.load() }
-    InTurn { AccountFace(onOpenAccounts) }
+    InTurn { AccountFace(onOpenAccounts, beside = chosen != null) }
     InTurn {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp).height(IntrinsicSize.Min),
         ) {
-            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts)
-            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan)
-            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, unread)
+            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts, chosen == SettingsBeside.ACCOUNTS)
+            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan, chosen == SettingsBeside.PLAN)
+            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, chosen == SettingsBeside.MESSAGES, unread)
         }
     }
 }
 
 /** One of the three doors under the picture. */
 @Composable
-private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit, unread: Int = 0) {
+private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit, chosen: Boolean = false, unread: Int = 0) {
+    val mark by chosenMark(chosen)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
@@ -132,6 +133,7 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
             .fillMaxHeight()
             .clip(GroupShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .drawBehind { drawRect(mark) }
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(horizontal = 6.dp, vertical = 5.dp),
@@ -150,11 +152,15 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
     }
 }
 
+/** How a row or a door is marked whose page stands beside the list. */
+@Composable
+private fun chosenMark(chosen: Boolean) = androidx.compose.animation.animateColorAsState(
+    MaterialTheme.colorScheme.onBackground.copy(alpha = if (chosen) 0.14f else 0f), androidx.compose.animation.core.tween(180), label = "indexMark",
+)
+
 @Composable
 private fun IndexRow(icon: ImageVector, title: String, chosen: Boolean = false, onClick: () -> Unit) {
-    val mark by androidx.compose.animation.animateColorAsState(
-        MaterialTheme.colorScheme.onBackground.copy(alpha = if (chosen) 0.12f else 0f), androidx.compose.animation.core.tween(180), label = "indexMark",
-    )
+    val mark by chosenMark(chosen)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

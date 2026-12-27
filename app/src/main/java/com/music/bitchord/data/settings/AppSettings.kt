@@ -624,6 +624,10 @@ object AppSettings {
     /** Whether the menu stands beside the pages where there is room for it: a tablet on its side, a PC. */
     val sideMenu = MutableStateFlow(false)
 
+    /** Whether the menu's two groups show their rows. */
+    val sideMenuLibrary = MutableStateFlow(true)
+    val sideMenuPlaylists = MutableStateFlow(true)
+
     /**
      * Hides the device status bar (clock, battery, notifications) while the
      * main player is open.
@@ -1625,6 +1629,8 @@ object AppSettings {
         bottomBarLook.value = BottomBarLook.of(prefs.getString(KEY_BOTTOM_BAR_LOOK, null))
         bottomBarTone.value = BottomBarTone.of(prefs.getString(KEY_BOTTOM_BAR_TONE, null))
         sideMenu.value = prefs.getBoolean(KEY_SIDE_MENU, false)
+        sideMenuLibrary.value = prefs.getBoolean(KEY_SIDE_MENU_LIBRARY, true)
+        sideMenuPlaylists.value = prefs.getBoolean(KEY_SIDE_MENU_PLAYLISTS, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2236,6 +2242,16 @@ object AppSettings {
     fun setSideMenu(value: Boolean) {
         sideMenu.value = value
         prefs.edit().putBoolean(KEY_SIDE_MENU, value).apply()
+    }
+
+    fun setSideMenuLibrary(open: Boolean) {
+        sideMenuLibrary.value = open
+        prefs.edit().putBoolean(KEY_SIDE_MENU_LIBRARY, open).apply()
+    }
+
+    fun setSideMenuPlaylists(open: Boolean) {
+        sideMenuPlaylists.value = open
+        prefs.edit().putBoolean(KEY_SIDE_MENU_PLAYLISTS, open).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3624,6 +3640,8 @@ object AppSettings {
     private const val KEY_BOTTOM_BAR_LOOK = "bottom_bar_look"
     private const val KEY_BOTTOM_BAR_TONE = "bottom_bar_tone"
     private const val KEY_SIDE_MENU = "side_menu"
+    private const val KEY_SIDE_MENU_LIBRARY = "side_menu_library"
+    private const val KEY_SIDE_MENU_PLAYLISTS = "side_menu_playlists"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"

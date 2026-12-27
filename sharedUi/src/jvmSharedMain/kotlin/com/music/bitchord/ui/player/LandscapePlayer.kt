@@ -157,10 +157,13 @@ private const val DESK_STIFFNESS = 190f
 
 /** The cover and the way down are done by here, and the way across begins there. */
 private const val DESK_FIRST = 0.66f
-private const val DESK_LAST = 0.30f
+private const val DESK_LAST = 0.34f
 
 /** How far to the side the words begin. */
 private val DESK_WORDS_WAY = 56.dp
+
+/** How far under the middle the controls stand. */
+private val DESK_LOWER = 44.dp
 private const val DESK_COVER = "cover"
 private const val DESK_MAIN = "main"
 private const val DESK_ACTIONS = "actions"
@@ -399,6 +402,7 @@ private fun DeskColumns(
             gap = (if (close) 14.dp else 26.dp).toPx(),
             rowGap = (if (close) 8.dp else 20.dp).toPx(),
             least = DESK_COVER_LEAST.toPx(),
+            lower = DESK_LOWER.toPx(),
         )
         val rtl = layoutDirection == LayoutDirection.Rtl
         fun side(x: Float, width: Float) = if (rtl) wide - x - width else x
@@ -448,11 +452,14 @@ internal class DeskWay(
     gap: Float,
     private val rowGap: Float,
     least: Float,
+    /** How far under the middle of the window the controls stand by themselves. */
+    lower: Float = 0f,
 ) {
     // By themselves: the two side by side, in the middle of the window together.
     private val restLeft = (wide - cover - between - column) / 2f
     private val restTop = (tall - cover) / 2f
-    private val restMain = (tall - main - restGap - row) / 2f
+    // A little under the middle, where the right hand is, and never lower than the cover's own foot.
+    private val restMain = (tall - main - restGap - row) / 2f + ((cover - main - restGap - row) / 2f).coerceIn(0f, lower)
     private val restControls = restLeft + cover + between
 
     // Beside the words: one under the other, the cover with what height is left.
@@ -479,8 +486,8 @@ internal fun deskPlaces(width: Float, height: Float): DeskPlaces {
     val edge = maxOf((width - DESK_ACROSS) / 2f, (width * 0.046f).coerceIn(24f, 56f))
     val between = (width * 0.06f).coerceIn(36f, 80f)
     val controls = (width * 0.36f).coerceIn(320f, 520f)
-    // As large as the height lets it be, with air above and below.
-    val cover = minOf(height * 0.87f, width - edge * 2 - between - controls).coerceIn(200f, 760f)
+    // What it was while paused is its size while it plays now, and paused it steps back from there (2026-12-28, user: too large).
+    val cover = (minOf(height * 0.87f, width - edge * 2 - between - controls) * 0.88f).coerceIn(200f, 680f)
     return DeskPlaces(cover, controls, edge, between)
 }
 

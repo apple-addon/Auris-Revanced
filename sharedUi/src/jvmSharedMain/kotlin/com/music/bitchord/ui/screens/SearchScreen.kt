@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.songColumns
+import com.music.bitchord.ui.components.itemsInColumns
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.LayoutDirection
@@ -468,6 +470,7 @@ fun SearchScreen(
             }
         }
 
+        val songColumns = songColumns()
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -501,6 +504,7 @@ fun SearchScreen(
                     onSongClick = onLibrarySongClick,
                     onSongLongPress = onSongLongPress,
                     onSongSwipe = onSongSwipe,
+                    songColumns = songColumns,
                 )
                 suggesting || showTypeahead -> {
                     if (suggesting) searchSuggestions(
@@ -644,8 +648,9 @@ fun SearchScreen(
                                 )
                             }
                         }
-                        itemsIndexed(
+                        itemsInColumns(
                             items = section.rows,
+                            columns = songColumns,
                             // Top Results repeats a row that also sits in its
                             // own section, so the section is part of the key.
                             key = { index, row ->
@@ -657,7 +662,7 @@ fun SearchScreen(
                                 }
                             },
                             contentType = { _, row -> row.lazyContentType() },
-                        ) { index, row ->
+                        ) { _, row, last ->
                             // Only a list of several kinds says what each row is.
                             val mixed = section.title == "Top Results" || section.title == "More"
                             when (row) {
@@ -692,7 +697,7 @@ fun SearchScreen(
                                     onLongPress = onBrowseLongPress?.let { { it(row.item) } },
                                 )
                             }
-                            if (index < section.rows.lastIndex) SearchRowDivider()
+                            if (!last) SearchRowDivider()
                         }
                     }
                     if (loadingMore) {
@@ -896,6 +901,7 @@ private fun LazyListScope.librarySearchResults(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    songColumns: Int,
 ) {
     when (results) {
         null -> item(key = "library:empty") {
@@ -909,11 +915,12 @@ private fun LazyListScope.librarySearchResults(
             }
         } else {
             val tracks = results.data
-            itemsIndexed(
+            itemsInColumns(
                 tracks,
+                songColumns,
                 key = { index, song -> "library_${song.videoId}_$index" },
                 contentType = { _, _ -> LazyContent.SONG_ROW },
-            ) { index, song ->
+            ) { index, song, last ->
                 SongRow(
                     song = song,
                     onClick = { onSongClick(tracks, index) },
@@ -924,7 +931,7 @@ private fun LazyListScope.librarySearchResults(
                     searchPlayingStyle = true,
                     activeTint = PlayingAccent,
                 )
-                if (index < tracks.lastIndex) {
+                if (!last) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                         thickness = 0.5.dp,

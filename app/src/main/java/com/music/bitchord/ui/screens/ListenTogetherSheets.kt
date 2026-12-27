@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -234,7 +235,7 @@ internal fun PartyLanding(
             onClick = onCreate,
             enabled = enabled,
             shape = RoundedCornerShape(percent = 50),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(52.dp),
         ) {
             Text(
                 text = stringResource(R.string.listen_together_create_action),

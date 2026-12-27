@@ -19,10 +19,15 @@ class BigScreenTest {
     }
 
     @Test
-    fun `tablets and desktop windows are`() {
-        listOf(753 to 1204, 1204 to 753, 800 to 1280, 1280 to 800, 1920 to 1200, 962 to 601).forEach { (w, h) ->
+    fun `tablets on their side and desktop windows are`() {
+        listOf(1204 to 753, 1280 to 800, 1920 to 1200, 962 to 601).forEach { (w, h) ->
             assertTrue("$w x $h", isBigScreen(w.dp, h.dp))
         }
+    }
+
+    @Test
+    fun `a tablet held upright is a large phone`() {
+        listOf(753 to 1204, 800 to 1280, 1200 to 1920).forEach { (w, h) -> assertFalse("$w x $h", isBigScreen(w.dp, h.dp)) }
     }
 
     @Test

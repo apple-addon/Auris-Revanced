@@ -1540,6 +1540,7 @@ fun DetailScreen(
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             chartPosition = originalTrackNumbers[song.videoId].takeIf { page.showsPositions && !numbered },
+                            album = if (bigScreen && !numbered) song.albumName.orEmpty() else null,
                             subtitleColor = if (appleAlbum || appleList) {
                                 palette.appleQuiet()
                             } else if (page.appleCatalogue) {

@@ -138,7 +138,7 @@ fun AppleLibraryScreen(
     val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty(), hasDownloads)
         .filter { it.id !in hiddenCategories }
         .filter { onlyCategories == null || it.id in onlyCategories }
-    val big = com.music.bitchord.ui.components.windowWidth() >= 600.dp
+    val big = com.music.bitchord.ui.components.windowWidth() >= 600.dp && com.music.bitchord.ui.components.windowLies()
     // The menu beside the page has them all; offline it leads elsewhere, and they stay.
     val listed = com.music.bitchord.ui.components.LocalSideMenuStands.current && onlyCategories == null
     PullToRefresh(

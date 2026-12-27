@@ -1,5 +1,17 @@
 package com.music.bitchord.ui.bigscreen
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.lazy.LazyItemScope
+import com.music.bitchord.data.settings.MotionMode
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.draw.drawWithContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -139,6 +151,8 @@ internal fun BoxScope.SideMenuHost(
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val still by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
         val rest = remember { RoundedCornerShape(MENU_CORNER) }
+        val scope = rememberCoroutineScope()
+        val mode = rememberMotionMode()
         Box(
             Modifier
                 .align(Alignment.TopStart)
@@ -147,8 +161,28 @@ internal fun BoxScope.SideMenuHost(
                 .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
                 .drawBehind {
                     if (over) return@drawBehind
-                    val width = size.width * big.place.value.coerceAtLeast(0f)
+                    val width = size.width * big.part.coerceAtLeast(0f)
                     drawRect(under, Offset(if (rtl) size.width - width else 0f, 0f), Size(width, size.height))
+                }
+                // Pushed out at its side it goes with the finger (2026-12-28, user). Asked here and not on the menu
+                // itself: that moves under the finger, and would be measuring its own way.
+                .pointerInput(big, rtl) {
+                    val speed = VelocityTracker()
+                    var at = 0f
+                    val outwards = if (rtl) 1f else -1f
+                    fun letGo(perSecond: Float) {
+                        scope.launch { big.letGo(perSecond * outwards / size.width, mode) }
+                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { speed.resetTracking(); at = big.away.value },
+                        onDragEnd = { letGo(speed.calculateVelocity().x) },
+                        onDragCancel = { letGo(0f) },
+                    ) { change, by ->
+                        speed.addPosition(change.uptimeMillis, change.position)
+                        change.consume()
+                        at = (at + by * outwards / size.width).coerceIn(0f, 1f)
+                        scope.launch { big.away.snapTo(at) }
+                    }
                 },
         ) {
             val growing by remember(big) { derivedStateOf { big.place.value < 1f } }
@@ -156,7 +190,10 @@ internal fun BoxScope.SideMenuHost(
                 Modifier
                     .padding(BigScreen.MENU_MARGIN)
                     .fillMaxSize()
-                    .offset { growth(big, rtl).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }
+                    .offset {
+                        val pushed = big.away.value * BigScreen.MENU_ROOM.toPx() * (if (rtl) 1f else -1f)
+                        growth(big, rtl).let { IntOffset((it.x + pushed).roundToInt(), it.y.roundToInt()) }
+                    }
                     .graphicsLayer {
                         if (growing) {
                             clip = true
@@ -168,18 +205,7 @@ internal fun BoxScope.SideMenuHost(
                         // Thicker than a menu's glass: a dozen names must be read over whatever covers lie under it.
                         if (over) Modifier.heldMenuSurface(rest, plate, hairline, still).background(under.copy(alpha = 0.45f), rest)
                         else Modifier.background(plate, rest).border(0.5.dp, hairline, rest),
-                    )
-                    // Pushed back to its side, as a drawer is.
-                    .pointerInput(big) {
-                        var gone = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { gone = 0f },
-                            onDragEnd = { if ((if (rtl) gone else -gone) > 56.dp.toPx()) big.show(false) },
-                        ) { change, by ->
-                            gone += by
-                            change.consume()
-                        }
-                    },
+                    ),
             ) {
                 Column(
                     Modifier
@@ -267,7 +293,10 @@ private fun MenuRows(
     val list = rememberLazyListState()
     val mode = rememberMotionMode()
     val key = MaterialTheme.colorScheme.primary
-    // The mark slides from the row it lay on to the one just chosen, and scrolls with them.
+    val libraryOpen by AppSettings.sideMenuLibrary.collectAsStateWithLifecycle()
+    val playlistsOpen by AppSettings.sideMenuPlaylists.collectAsStateWithLifecycle()
+    // The mark slides from the row it lay on to the one just chosen, and scrolls with them. Lying still it is the
+    // row's own, so it goes along when a group over it is folded.
     val from = remember { mutableFloatStateOf(0f) }
     val travel = remember { Animatable(1f) }
     var marked by remember { mutableStateOf(rows.chosen) }
@@ -281,6 +310,7 @@ private fun MenuRows(
         marked = rows.chosen
         travel.animateTo(1f, MotionSpec.spring(mode, MotionSpec.SnappyStiffness, MotionSpec.SnappyDamping, 0.001f))
     }
+    val lies = { travel.value >= 1f }
     LazyColumn(
         state = list,
         contentPadding = PaddingValues(bottom = 8.dp),
@@ -297,6 +327,7 @@ private fun MenuRows(
                 )
             }
             .drawBehind {
+                if (travel.value >= 1f) return@drawBehind
                 val row = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == marked } ?: return@drawBehind
                 val inset = ROW_INSET.toPx()
                 val top = row.offset + from.floatValue * (1f - travel.value) + 1.dp.toPx()
@@ -307,12 +338,14 @@ private fun MenuRows(
     ) {
         items(rows.tabs.size, key = { "tab:$it" }, contentType = { "row" }) { index ->
             val tab = rows.tabs[index]
-            MenuRow(tab.label, marked == "tab:$index", { onTab(index) }) { ink -> MenuGlyph(tab.icon, ink) }
+            MenuRow(tab.label, marked == "tab:$index", lies, { onTab(index) }) { ink -> MenuGlyph(tab.icon, ink) }
         }
         if (rows.library.isNotEmpty()) {
-            item(key = "head:library", contentType = "head") { MenuHeading(stringResource(R.string.library)) }
-            items(rows.library, key = { "library:${it.id}" }, contentType = { "row" }) { category ->
-                MenuRow(category.label, marked == "library:${category.id}", { onLibrary(category.id) }) { ink ->
+            item(key = "head:library", contentType = "head") {
+                MenuHeading(stringResource(R.string.library), libraryOpen, Modifier.moves(mode, this)) { AppSettings.setSideMenuLibrary(!libraryOpen) }
+            }
+            if (libraryOpen) items(rows.library, key = { "library:${it.id}" }, contentType = { "row" }) { category ->
+                MenuRow(category.label, marked == "library:${category.id}", lies, { onLibrary(category.id) }, Modifier.moves(mode, this)) { ink ->
                     val glyph = category.glyph
                     if (glyph != null) Icon(painterResource(glyph), null, tint = ink, modifier = Modifier.size(28.dp))
                     else category.icon?.let { MenuGlyph(it, ink) }
@@ -320,9 +353,11 @@ private fun MenuRows(
             }
         }
         if (rows.playlists.isNotEmpty()) {
-            item(key = "head:playlists", contentType = "head") { MenuHeading(stringResource(R.string.playlists)) }
-            items(rows.playlists, key = { "playlist:${it.playlistId}" }, contentType = { "playlist" }) { playlist ->
-                MenuRow(playlist.title, marked == "playlist:${playlist.playlistId}", { onPlaylist(playlist) }) {
+            item(key = "head:playlists", contentType = "head") {
+                MenuHeading(stringResource(R.string.playlists), playlistsOpen, Modifier.moves(mode, this)) { AppSettings.setSideMenuPlaylists(!playlistsOpen) }
+            }
+            if (playlistsOpen) items(rows.playlists, key = { "playlist:${it.playlistId}" }, contentType = { "playlist" }) { playlist ->
+                MenuRow(playlist.title, marked == "playlist:${playlist.playlistId}", lies, { onPlaylist(playlist) }, Modifier.moves(mode, this)) {
                     com.music.bitchord.ui.components.AppleCollectionArtwork(
                         item = remember(playlist) { playlist.asCard() },
                         artPx = 120,
@@ -341,17 +376,63 @@ internal fun UserPlaylist.asCard() = ShelfItem(
 @Composable
 private fun MenuGlyph(icon: ImageVector, ink: Color) = Icon(icon, null, tint = ink, modifier = Modifier.size(22.dp))
 
+/** A row of a group that folds: the others close up over it. */
+private fun Modifier.moves(mode: MotionMode, items: LazyItemScope): Modifier = if (mode == MotionMode.OFF) this else with(items) {
+    this@moves.animateItem(
+        fadeInSpec = tween(FOLD_MS, delayMillis = FOLD_MS / 3),
+        placementSpec = MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, IntOffset(1, 1)),
+        fadeOutSpec = tween(FOLD_MS / 2),
+    )
+}
+
+/** A group's name and the arrow that folds it (2026-12-28, user): it points at the name while the group is away, and down at its rows. */
 @Composable
-private fun MenuHeading(text: String) = Text(
-    text = text,
-    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-    maxLines = 1,
-    modifier = Modifier.padding(start = ROW_INSET + 12.dp, end = 16.dp, top = 14.dp, bottom = 5.dp),
-)
+private fun MenuHeading(text: String, open: Boolean, modifier: Modifier, onFold: () -> Unit) {
+    val haptics = rememberHaptics()
+    val mode = rememberMotionMode()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val turn by animateFloatAsState(if (open) 90f else 0f, MotionSpec.spring(mode, MotionSpec.SnappyStiffness, 1f, 0.1f), label = "menuFold")
+    val ink = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = ROW_INSET, end = ROW_INSET, top = 8.dp)
+            .clip(RoundedCornerShape(ROW_CORNER))
+            .clickable(role = Role.Button) {
+                haptics.play(if (open) Haptic.ToggleOff else Haptic.ToggleOn)
+                onFold()
+            }
+            .semantics { if (open) collapse { onFold(); true } else expand { onFold(); true } }
+            .padding(start = 12.dp, end = 8.dp)
+            .height(34.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = ink,
+            modifier = Modifier.padding(start = 2.dp).size(20.dp).graphicsLayer { rotationZ = if (rtl) -turn else turn },
+        )
+    }
+}
 
 @Composable
-private fun MenuRow(label: String, chosen: Boolean, onClick: () -> Unit, picture: @Composable (Color) -> Unit) {
+private fun MenuRow(
+    label: String,
+    chosen: Boolean,
+    /** The mark has arrived, and is this row's own. */
+    lies: () -> Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    picture: @Composable (Color) -> Unit,
+) {
+    val key = MaterialTheme.colorScheme.primary
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val click by rememberUpdatedState(onClick)
@@ -361,12 +442,12 @@ private fun MenuRow(label: String, chosen: Boolean, onClick: () -> Unit, picture
     val lit by animateColorAsState(plain.copy(alpha = if (hovered && !chosen) 0.07f else 0f), tween(INK_MS), label = "menuHover")
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(ROW_HEIGHT)
             .padding(horizontal = ROW_INSET, vertical = 1.dp)
             .clip(RoundedCornerShape(ROW_CORNER))
-            .drawBehind { drawRect(lit) }
+            .drawBehind { drawRect(if (chosen && lies()) key else lit) }
             .hoverable(source)
             .selectable(selected = chosen, role = Role.Tab) {
                 haptics.play(Haptic.ToggleOn)
@@ -434,3 +515,4 @@ private val ROW_CORNER = 12.dp
 private const val PLATE = 0.075f
 private const val COLOUR_MS = 260
 private const val INK_MS = 160
+private const val FOLD_MS = 180

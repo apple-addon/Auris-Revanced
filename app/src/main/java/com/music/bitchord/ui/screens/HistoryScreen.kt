@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.songColumns
+import com.music.bitchord.ui.components.itemsInColumns
 import com.music.bitchord.ui.components.LazyContent
 import com.music.bitchord.ui.components.rememberSongKeys
 import com.music.bitchord.R
@@ -71,6 +73,7 @@ fun HistoryScreen(
     // play at the top shifted for every row below it — the list then rebuilt
     // the whole history rather than slotting one row in.
     val keys = rememberSongKeys((state as? UiState.Success)?.data.orEmpty())
+    val columns = songColumns()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -100,10 +103,8 @@ fun HistoryScreen(
                 val today = LocalDate.now()
                 fun dayOf(song: Song): LocalDate? = heardAt[song.videoId]
                     ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
-                itemsIndexed(songs, keys) { index, song ->
-                    val day = dayOf(song)
-                    val before = songs.getOrNull(index - 1)?.let(::dayOf)
-                    if (day != null && (index == 0 || day != before)) DayHeading(day, today, first = index == 0)
+                fun row(index: Int, last: Boolean): @Composable () -> Unit = {
+                    val song = songs[index]
                     SongRow(
                         song = song,
                         onClick = { onSongClick(songs, index) },
@@ -114,12 +115,32 @@ fun HistoryScreen(
                         searchPlayingStyle = true,
                         activeTint = PlayingAccent,
                     )
-                    if (index < songs.lastIndex && dayOf(songs[index + 1]) == day) {
+                    if (!last) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                             thickness = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         )
+                    }
+                }
+                if (columns == 1) {
+                    itemsIndexed(songs, keys) { index, song ->
+                        val day = dayOf(song)
+                        val before = songs.getOrNull(index - 1)?.let(::dayOf)
+                        if (day != null && (index == 0 || day != before)) DayHeading(day, today, first = index == 0)
+                        row(index, last = index == songs.lastIndex || dayOf(songs[index + 1]) != day)()
+                    }
+                } else {
+                    // Every day starts a line of its own.
+                    var from = 0
+                    while (from < songs.size) {
+                        val start = from
+                        val day = dayOf(songs[start])
+                        while (from < songs.size && dayOf(songs[from]) == day) from++
+                        if (day != null) item(key = "history:day:${keys[start]}") { DayHeading(day, today, first = start == 0) }
+                        itemsInColumns(songs.subList(start, from), columns, key = { index, _ -> keys[start + index] }) { index, _, last ->
+                            row(start + index, last)()
+                        }
                     }
                 }
             }

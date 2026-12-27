@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.songColumns
+import com.music.bitchord.ui.components.itemsInColumns
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -80,6 +82,7 @@ fun AppleChartsScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val songColumns = songColumns()
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -135,10 +138,11 @@ fun AppleChartsScreen(
                     item(key = "charts:songs-header") {
                         AppleSectionHeader(title = "Top Songs", showDivider = false)
                     }
-                    itemsIndexed(
+                    itemsInColumns(
                         state.data,
+                        songColumns,
                         key = { index, song -> "charts:song:$index:${song.videoId}" },
-                    ) { index, song ->
+                    ) { index, song, _ ->
                         ChartSongRow(
                             position = index + 1,
                             song = song,

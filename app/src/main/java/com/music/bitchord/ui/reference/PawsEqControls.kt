@@ -82,13 +82,17 @@ import kotlin.math.sin
  */
 internal object PawsTheme {
     @Volatile var light: Boolean = false
+
+    /** The app's face and its accent: the hub was the one page set in the phone's own face and in green (2026-12-28, user). */
+    @Volatile var family: androidx.compose.ui.text.font.FontFamily? = null
+    @Volatile var accent: Color = Color(0xFF0A84FF)
 }
 
 /**
  * A neutral grey of the black design, as the light theme draws it: the same
  * step from the page, the other way (black page to white, white ink to black,
  * a near-black panel to a near-white one). Only greys go through here; the
- * green faders, the value spectrum and the band colours are the same in both.
+ * colours of the bands are the same in both.
  */
 internal fun pawsTone(colour: Color): Color =
     if (!PawsTheme.light) colour else Color(1f - colour.red, 1f - colour.green, 1f - colour.blue, colour.alpha)
@@ -97,13 +101,19 @@ internal fun pawsTone(colour: Color): Color =
 @Composable
 internal fun FollowAppThemeForPaws() {
     PawsTheme.light = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() > 0.5f
+    PawsTheme.accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    PawsTheme.family = androidx.compose.material3.MaterialTheme.typography.bodyLarge.fontFamily
 }
 
 internal object PawsColors {
     val Page get() = pawsTone(Color(0xFF000000))
-    val Bar get() = pawsTone(Color(0xFF1B1B1B))
-    val Panel get() = pawsTone(Color(0xFF151515))
-    val PillOff get() = pawsTone(Color(0xFF101010))
+
+    /** Panels and buttons let the page's colour through, and have the fine edge of the app's bars. */
+    val Bar get() = if (PawsTheme.light) Color(0x14000000) else Color(0x26FFFFFF)
+    val Panel get() = if (PawsTheme.light) Color(0xB8FFFFFF) else Color(0x1CFFFFFF)
+    val PillOff get() = pawsTone(Color(0x14FFFFFF))
+    val Edge get() = pawsTone(Color(0x1AFFFFFF))
+    val Rail get() = pawsTone(Color(0x24FFFFFF))
     val Outline get() = pawsTone(Color(0xFFE6E6E6))
     val Text get() = pawsTone(Color(0xFFFFFFFF))
     val TextDim get() = pawsTone(Color(0xFFA8A8A8))
@@ -112,24 +122,17 @@ internal object PawsColors {
     val Tick get() = pawsTone(Color(0xFF6A6A6A))
     val Thumb get() = pawsTone(Color(0xFF262626))
     val ThumbEdge get() = pawsTone(Color(0xFF454545))
-    val Green get() = if (PawsTheme.light) Color(0xFF12B012) else Color(0xFF22E522)
-    val KnobBody get() = pawsTone(Color(0xFF242424))
-    val KnobEdge get() = pawsTone(Color(0xFF4A4A4A))
-    val Teal = Color(0xFF22E0B0)
-    val Volume = Color(0xFFFF1A1A)
+    val Accent get() = PawsTheme.accent
+
+    /** A knob is lit from above: its body, and the dish in the middle of it. */
+    val KnobTop get() = if (PawsTheme.light) Color.White else Color(0xFF505054)
+    val KnobFoot get() = if (PawsTheme.light) Color(0xFFDCDCE2) else Color(0xFF2A2A2D)
+    val DishTop get() = if (PawsTheme.light) Color(0xFFE8E8ED) else Color(0xFF313134)
+    val DishFoot get() = if (PawsTheme.light) Color(0xFFFCFCFD) else Color(0xFF414145)
 }
 
-internal val PawsLabel get() = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-internal val PawsValue get() = TextStyle(color = PawsColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-
-/** Value-coloured knob arc: green at the start of travel, yellow, then red at the end. */
-internal fun pawsArcColour(fraction: Float): Color = pawsSpectrum(fraction)
-
-/**
- * Poweramp's value spectrum, measured from its EQ: blue at the bottom of a
- * range, teal, green in the middle, then yellow, orange and red at the top.
- */
-internal fun pawsSpectrum(fraction: Float): Color = pawsHiliteColour(fraction)
+internal val PawsLabel get() = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = PawsTheme.family)
+internal val PawsValue get() = TextStyle(color = PawsColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = PawsTheme.family)
 
 /** How long a control takes to reach a value it was not dragged to: a reset, a preset, an undo. */
 internal const val PAWS_GLIDE_MS = 300
@@ -258,6 +261,14 @@ internal fun PawsKnob(
         val arcSize = Size(arcRadius * 2, arcRadius * 2)
         val arcTopLeft = Offset(centre.x - arcRadius, centre.y - arcRadius)
         val startAngle = 135f
+        // It stands a little over the page.
+        val under = Offset(centre.x, centre.y + radius * 0.07f)
+        drawCircle(
+            Brush.radialGradient(0.80f to Color.Black.copy(alpha = if (PawsTheme.light) 0.16f else 0.42f), 1f to Color.Transparent, center = under, radius = radius * 1.12f),
+            radius = radius * 1.12f, center = under,
+        )
+        // The whole way it can be turned, seen before it is.
+        drawArc(PawsColors.Rail, startAngle, 270f, false, arcTopLeft, arcSize, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
         val (from, sweep) = if (bipolar) {
             val mid = 270f
             val at = startAngle + 270f * fraction
@@ -266,7 +277,7 @@ internal fun PawsKnob(
             startAngle to 270f * fraction
         }
         if (sweep > 0.5f) {
-            val colour = arcColour ?: pawsArcColour(fraction)
+            val colour = arcColour ?: PawsColors.Accent
             drawArc(
                 color = colour.copy(alpha = 0.28f),
                 startAngle = from,
@@ -286,20 +297,19 @@ internal fun PawsKnob(
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
             )
         }
+        val body = radius - 1.5.dp.toPx()
+        drawCircle(Brush.verticalGradient(listOf(PawsColors.KnobTop, PawsColors.KnobFoot), centre.y - body, centre.y + body), body, centre)
+        val edge = pawsTone(Color.White)
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(pawsTone(Color(0xFF2C2C2C)), PawsColors.KnobBody),
-                center = centre,
-                radius = radius,
-            ),
-            radius = radius,
-            center = centre,
+            Brush.verticalGradient(listOf(edge.copy(alpha = if (PawsTheme.light) 0.08f else 0.34f), edge.copy(alpha = if (PawsTheme.light) 0.16f else 0.05f)), centre.y - body, centre.y + body),
+            body, centre, style = Stroke(1.dp.toPx()),
         )
-        drawCircle(PawsColors.KnobEdge, radius = radius, center = centre, style = Stroke(1.5.dp.toPx()))
+        val dish = body * 0.80f
+        drawCircle(Brush.verticalGradient(listOf(PawsColors.DishTop, PawsColors.DishFoot), centre.y - dish, centre.y + dish), dish, centre)
         // The pointer: a short white stroke just inside the rim.
         val a = Math.toRadians((startAngle + 270f * fraction).toDouble())
-        val outer = radius - radius * 0.14f
-        val inner = radius - radius * 0.30f
+        val outer = radius - radius * 0.26f
+        val inner = radius - radius * 0.46f
         drawLine(
             color = pawsTone(Color(0xFFE8E8E8)),
             start = Offset(centre.x + (cos(a) * inner).toFloat(), centre.y + (sin(a) * inner).toFloat()),
@@ -321,7 +331,7 @@ internal fun PawsFader(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    /** Null: no colour bar. Unspecified: Poweramp's blue-to-red colour for the value. */
+    /** Null: no colour bar. Unspecified: the app's own colour. */
     fill: Color? = Color.Unspecified,
     enabled: Boolean = true,
     default: Float = 0f,
@@ -407,7 +417,7 @@ internal fun PawsFader(
             drawLine(PawsFaderColours.Lines13, Offset(x0, zeroY), Offset(x0 + 4.dp.toPx(), zeroY), strokeWidth = stroke)
         }
         // The hole (track).
-        val holeW = 2.dp.toPx()
+        val holeW = 4.dp.toPx()
         val holeTop = g.pad + g.thumbH / 2f
         val holeBottom = g.pad + g.full - g.thumbH / 2f
         val holeColour = when {
@@ -424,8 +434,8 @@ internal fun PawsFader(
         // The colour bar, from the value down to its start point, with the
         // same colour as a soft glow behind it.
         if (fill != null && enabled) {
-            val colour = if (fill == Color.Unspecified) pawsHiliteColour(fraction, pressed) else fill
-            val barW = 2.dp.toPx()
+            val colour = if (fill == Color.Unspecified) PawsColors.Accent else fill
+            val barW = 4.dp.toPx()
             // From the thumb's centre, which is where the value is read.
             val from = g.thumbCentre
             val to = holeBottom - fillStart * (holeBottom - holeTop)
@@ -448,13 +458,23 @@ internal fun PawsFader(
         // The thumb: a 20 x 34 dp capsule with a short indicator bar.
         val thumbLeft = cx - g.thumbW / 2f
         val radius = g.thumbW / 2f
+        // Over the page, and lit from above as the knobs are.
+        for (step in 3 downTo 1) {
+            val out = step * 1.2.dp.toPx()
+            drawRoundRect(
+                Color.Black.copy(alpha = if (PawsTheme.light) 0.035f else 0.09f),
+                topLeft = Offset(thumbLeft - out, g.thumbTop - out + 2.dp.toPx()),
+                size = Size(g.thumbW + out * 2, g.thumbH + out * 2),
+                cornerRadius = CornerRadius(radius + out),
+            )
+        }
         drawRoundRect(
-            PawsFaderColours.ThumbBg,
+            Brush.verticalGradient(listOf(PawsColors.KnobTop, PawsColors.KnobFoot), g.thumbTop, g.thumbTop + g.thumbH),
             topLeft = Offset(thumbLeft, g.thumbTop),
             size = Size(g.thumbW, g.thumbH),
             cornerRadius = CornerRadius(radius),
         )
-        val edgeW = if (pressed) 2.5.dp.toPx() else 1.5.dp.toPx()
+        val edgeW = if (pressed) 2.dp.toPx() else 1.dp.toPx()
         val edge = when {
             !enabled -> PawsFaderColours.ThumbDisabled
             pressed -> PawsFaderColours.ThumbPressed
@@ -494,33 +514,20 @@ private class PawsFaderGeometry(height: Float, density: androidx.compose.ui.unit
 /** Poweramp's Black theme colours for the EQ faders (styles.xml, ActivityTheme_Black). */
 private object PawsFaderColours {
     val Lines13 get() = pawsTone(Color(0xFF5A5A5A))
-    val Hole get() = pawsTone(Color(0xFF3A3A3A))
-    val HolePressed get() = pawsTone(Color(0xFFCCCCCC))
-    val HoleDisabled get() = pawsTone(Color(0x77444444))
-    val ThumbBg get() = pawsTone(Color(0xFF222222))
-    val ThumbEdge get() = pawsTone(Color(0xFF484848))
+    val Hole get() = PawsColors.Rail
+    val HolePressed get() = pawsTone(Color(0x59FFFFFF))
+    val HoleDisabled get() = pawsTone(Color(0x14FFFFFF))
+    val ThumbEdge get() = pawsTone(Color(0x38FFFFFF))
     val ThumbPressed get() = pawsTone(Color(0xFFFFFFFF))
-    val ThumbDisabled get() = pawsTone(Color(0x77444444))
+    val ThumbDisabled get() = pawsTone(Color(0x1FFFFFFF))
     val Indicator get() = pawsTone(Color(0xFFCCCCCC))
     val IndicatorPressed get() = pawsTone(Color(0xFFFFFFFF))
-    val IndicatorDisabled get() = pawsTone(Color(0xFF333333))
+    val IndicatorDisabled get() = pawsTone(Color(0xFF777777))
 }
 
 private val PAWS_HOLE_GLOW = 3.dp
 
-/**
- * Poweramp's "colourful" highlight (EqKnobsHiliteColorful): the colour is a
- * straight HSV blend from blue #0000FF at the bottom of the range to red
- * #FF0000 at the top, so 0 dB is pure green. Pressed blends #8888FF..#FF8888.
- */
-internal fun pawsHiliteColour(fraction: Float, pressed: Boolean = false): Color {
-    val f = fraction.coerceIn(0f, 1f)
-    val hue = 240f * (1f - f)
-    val sat = if (pressed) 0.46666667f else 1f
-    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 1f)))
-}
-
-/** Poweramp's rounded toggle pill: filled when on, dim when off. */
+/** A rounded toggle: the app's accent when on, as its switches are, quiet when off. */
 @Composable
 internal fun PawsTogglePill(
     label: String,
@@ -530,13 +537,15 @@ internal fun PawsTogglePill(
     width: Dp = 72.dp,
     enabled: Boolean = true,
 ) {
+    val fill by androidx.compose.animation.animateColorAsState(if (on) PawsColors.Accent else PawsColors.PillOff, tween(160), label = "pill")
     Box(
         modifier = modifier
             .width(width)
-            .height(34.dp)
+            .height(36.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .clip(CircleShape)
-            .background(if (on) PawsColors.Green.copy(alpha = 0.16f) else PawsColors.PillOff)
-            .border(1.dp, if (on) PawsColors.Green.copy(alpha = 0.55f) else pawsTone(Color(0xFF2A2A2A)), CircleShape)
+            .background(fill)
+            .border(0.5.dp, PawsColors.Edge, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -544,16 +553,14 @@ internal fun PawsTogglePill(
             audioText(label),
             style = PawsLabel.copy(
                 fontSize = 14.sp,
-                // Pale green reads on the black page; on the light one it
-                // vanished into its own tint, so a deep green there.
-                color = if (on) (if (PawsTheme.light) Color(0xFF0B6E0B) else Color(0xFFC8FFC8)) else PawsColors.TextOff,
+                color = if (on) Color.White else PawsColors.TextDim,
             ),
             maxLines = 1,
         )
     }
 }
 
-/** The white-outlined action pill (Preset, Save, Reset…). */
+/** The action pill (Preset, Save, Reset…). */
 @Composable
 internal fun PawsOutlinePill(
     label: String,
@@ -564,10 +571,10 @@ internal fun PawsOutlinePill(
 ) {
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
             .clip(CircleShape)
-            .background(pawsTone(Color(0xFF161616)))
-            .border(1.dp, if (enabled) pawsTone(Color(0x55FFFFFF)) else pawsTone(Color(0x22FFFFFF)), CircleShape)
+            .background(PawsColors.Bar)
+            .border(0.5.dp, PawsColors.Edge, CircleShape)
             .pointerInput(enabled, onLongClick) {
                 detectTapGestures(
                     onTap = { if (enabled) onClick() },
@@ -676,10 +683,11 @@ internal fun PawsTabIcon(
     selected: Boolean,
     modifier: Modifier = Modifier,
     iconSize: Dp = 30.dp,
-    cutout: Color = pawsTone(Color(0xFF1B1B1B)),
+    colour: Color = if (selected) pawsTone(Color.White) else pawsTone(Color(0xFF8A8A8A)),
 ) {
-    val colour = if (selected) pawsTone(Color.White) else pawsTone(Color(0xFF8A8A8A))
-    Canvas(modifier.size(iconSize)) {
+    // What is cut out of a picture is cut out of it, whatever it stands on.
+    Canvas(modifier.size(iconSize).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+        val clear = androidx.compose.ui.graphics.BlendMode.Clear
         val w = size.width
         val h = size.height
         when (page) {
@@ -711,21 +719,22 @@ internal fun PawsTabIcon(
                 val a = Math.toRadians(-50.0)
                 val c = Offset(w / 2f, h / 2f)
                 drawLine(
-                    cutout,
+                    Color.Black,
                     Offset(c.x + (cos(a) * w * 0.14f).toFloat(), c.y + (sin(a) * w * 0.14f).toFloat()),
                     Offset(c.x + (cos(a) * w * 0.32f).toFloat(), c.y + (sin(a) * w * 0.32f).toFloat()),
                     strokeWidth = 3.dp.toPx(),
                     cap = StrokeCap.Round,
+                    blendMode = clear,
                 )
             }
             PowerampEqPage.REVERB -> {
                 drawRoundRect(colour, topLeft = Offset(0f, h * 0.12f), size = Size(w, h * 0.76f), cornerRadius = CornerRadius(5.dp.toPx()))
                 val c = Offset(w / 2f, h / 2f)
-                val bg = cutout
-                drawCircle(bg, radius = w * 0.11f, center = c, style = Stroke(2.4.dp.toPx()))
+                val bg = Color.Black
+                drawCircle(bg, radius = w * 0.11f, center = c, style = Stroke(2.4.dp.toPx()), blendMode = clear)
                 listOf(0.22f, 0.33f).forEach { r ->
-                    drawArc(bg, 140f, 80f, false, Offset(c.x - w * r, c.y - w * r), Size(w * r * 2, w * r * 2), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                    drawArc(bg, -40f, 80f, false, Offset(c.x - w * r, c.y - w * r), Size(w * r * 2, w * r * 2), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                    drawArc(bg, 140f, 80f, false, Offset(c.x - w * r, c.y - w * r), Size(w * r * 2, w * r * 2), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round), blendMode = clear)
+                    drawArc(bg, -40f, 80f, false, Offset(c.x - w * r, c.y - w * r), Size(w * r * 2, w * r * 2), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round), blendMode = clear)
                 }
             }
         }

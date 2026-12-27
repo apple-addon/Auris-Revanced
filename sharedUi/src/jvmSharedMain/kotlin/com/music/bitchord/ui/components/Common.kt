@@ -400,6 +400,8 @@ fun SongRow(
     favourite: Boolean = false,
     /** Of an Apple album's row: the word for the little screen before a video's title. */
     videoMark: String? = null,
+    /** The song's album, in a column of its own, where a playlist has the room for it. */
+    album: String? = null,
 ) {
     val haptics = rememberHaptics()
     val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
@@ -452,6 +454,7 @@ fun SongRow(
             measure = measure,
             favourite = favourite,
             videoMark = videoMark,
+            album = album,
         )
         return
     }
@@ -519,6 +522,7 @@ fun SongRow(
             measure = measure,
             favourite = favourite,
             videoMark = videoMark,
+            album = album,
         )
     }
 }
@@ -609,6 +613,8 @@ private fun SongRowContent(
     favourite: Boolean = false,
     /** Of an Apple album's row: the word for the little screen before a video's title. */
     videoMark: String? = null,
+    /** The song's album, in a column of its own, where a playlist has the room for it. */
+    album: String? = null,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !appleNowPlaying) activeTint else MaterialTheme.colorScheme.onBackground,
@@ -770,6 +776,16 @@ private fun SongRowContent(
                 )
             }
         }
+        if (album != null && !appleAlbum) {
+            Text(
+                text = album,
+                style = subtitleStyle,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(0.6f).padding(start = 24.dp, end = 12.dp),
+            )
+        }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
@@ -816,6 +832,8 @@ private fun SongRowContent(
                 iconSize = measure.moreSize,
                 outset = measure.moreOutset,
             )
+        } else if (album != null) {
+            Spacer(Modifier.width(36.dp - measure.moreOutset))
         }
     }
 }

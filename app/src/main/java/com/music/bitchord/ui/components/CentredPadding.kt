@@ -26,3 +26,16 @@ private class Centred(private val bars: PaddingValues, private val side: Dp) : P
     override fun equals(other: Any?) = other is Centred && other.bars == bars && other.side == side
     override fun hashCode() = 31 * bars.hashCode() + side.hashCode()
 }
+
+/** The same, beginning at [top]: a page beside a list has no bar of its own over it. */
+internal fun PaddingValues.from(top: Dp): PaddingValues = FromTop(this, top)
+
+@Stable
+private class FromTop(private val bars: PaddingValues, private val top: Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = bars.calculateLeftPadding(layoutDirection)
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = bars.calculateRightPadding(layoutDirection)
+    override fun calculateTopPadding() = top
+    override fun calculateBottomPadding() = bars.calculateBottomPadding()
+    override fun equals(other: Any?) = other is FromTop && other.bars == bars && other.top == top
+    override fun hashCode() = 31 * bars.hashCode() + top.hashCode()
+}

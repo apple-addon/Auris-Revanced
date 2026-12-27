@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.bigscreen
 
+import com.music.bitchord.data.settings.MotionMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -24,10 +25,10 @@ import com.music.bitchord.ui.motion.rememberMotionMode
 import kotlin.math.roundToInt
 
 /**
- * How the app is laid out on a tablet, a Chromebook or a PC (2026-12-27). Apple's Android app has the tabs in a pill
- * at the top there (`layout-w600dp/fragment_music_content`, `top_nav_tabs`), a menu of 320 dp behind a button in it
- * (`drawer_nav_view`), and the player as one pill at the bottom, 420 dp wide. Ours is that; and where the window is
- * wide enough the menu may stand beside the pages, which is how it begins.
+ * How the app is laid out on a tablet lying on its side, a Chromebook or a PC (2026-12-27). Apple's Android app has the
+ * tabs in a pill at the top there (`layout-w600dp/fragment_music_content`, `top_nav_tabs`), a menu of 320 dp behind a
+ * button in it (`drawer_nav_view`), and the player as one pill at the bottom. Ours has tabs and player in one row at the
+ * bottom, and the menu stands beside the pages where the window is wide enough. Held upright a tablet is a large phone.
  */
 @Stable
 internal class BigScreen {
@@ -59,12 +60,30 @@ internal class BigScreen {
     /** 0 folded into the pill, 1 the whole menu. */
     val place = Animatable(0f)
 
+    /** How far a finger has pushed it out at its own side: 0 where it stands, 1 behind the edge. */
+    val away = Animatable(0f)
+
+    /** What there is to see of it, whichever way it goes. */
+    val part: Float get() = place.value * (1f - away.value)
+
     /** The menu stands beside the page, or is on its way there. */
     val stands: Boolean get() = active && docks && wanted
     val open: Boolean get() = active && if (docks) wanted else over
 
     fun show(open: Boolean) {
         if (docks) AppSettings.setSideMenu(open) else over = open
+    }
+
+    /** The finger is lifted off it: gone if it was pushed far enough or thrown ([speed], in menus a second), or back. */
+    suspend fun letGo(speed: Float, mode: MotionMode) {
+        val gone = if (speed > 0.6f) true else if (speed < -0.6f) false else away.value > 0.3f
+        away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f), initialVelocity = speed)
+        if (!gone) return
+        // It is behind the edge: folded, without a way there.
+        wanted = false
+        place.snapTo(0f)
+        away.snapTo(0f)
+        show(false)
     }
 
     /** What the pages have of a window of [width]. */
@@ -126,7 +145,7 @@ internal fun rememberBigScreen(width: Dp, height: Dp): BigScreen {
 internal fun SideMenuRoom(big: BigScreen) {
     Box(
         Modifier.layout { measurable, constraints ->
-            val width = if (big.docks) (BigScreen.MENU_ROOM.toPx() * big.place.value).roundToInt().coerceAtLeast(0) else 0
+            val width = if (big.docks) (BigScreen.MENU_ROOM.toPx() * big.part).roundToInt().coerceAtLeast(0) else 0
             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
             layout(width, placeable.height) { placeable.place(0, 0) }
         },

@@ -253,7 +253,32 @@ class ScreenLab {
         }
     }
 
+    /** Settings on a big screen: the list, and beside it a category or one of the other pages. */
+    @Composable
+    private fun BesideSettings(beside: com.music.bitchord.ui.screens.SettingsBeside? = null, category: String? = null) = androidx.compose.runtime.CompositionLocalProvider(
+        com.music.bitchord.ui.components.LocalBigScreen provides true,
+    ) {
+        SettingsScreen(
+            windowWidth = 1200.dp, onAudioEditor = {}, onOpenReplay = {}, onLyricsSources = {}, onTranslationLanguage = {}, onSources = {},
+            onAppLanguage = {}, onSupport = {}, contentPadding = PaddingValues(top = 76.dp, bottom = 90.dp), category = category, beside = beside,
+        )
+    }
+
+    private fun beside(key: String, mark: String?, title: String? = null, page: @Composable (PaddingValues) -> Unit): @Composable () -> Unit =
+        { BesideSettings(com.music.bitchord.ui.screens.SettingsBeside(key, mark, title, page)) }
+
     private val pages: Map<String, @Composable () -> Unit> = linkedMapOf(
+        "bigset" to { BesideSettings() },
+        "eqset_equalizer" to { Equalizer(PowerampEqPage.EQUALIZER, set = true) },
+        "eqset_playback" to { Equalizer(PowerampEqPage.PLAYBACK, set = true) },
+        "eqset_reverb" to { Equalizer(PowerampEqPage.REVERB, set = true) },
+        "bigset_look" to { BesideSettings(category = "appearance") },
+        "bigset_audio" to beside("audio", "audiophiles") { AudiophileAudioScreen(contentPadding = it, inPage = true, onExit = {}) },
+        "bigset_bit" to beside("bit", "audiophiles") { AudiophileAudioScreen(contentPadding = it, inPage = true, initialPage = AudiophileAudioPage.BIT_PERFECT, onExit = {}) },
+        "bigset_sources" to beside("sources", null, "Sources") { SourcesScreen(it, {}, {}, {}) },
+        "bigset_support" to beside("support", "support") { SupportScreen(it, {}, {}) },
+        "bigset_messages" to beside("messages", "messages") { com.music.bitchord.ui.screens.SupportMessageScreen(it) },
+        "bigset_plans" to beside("plans", "plan", "Plans") { com.music.bitchord.ui.screens.AddonPlansScreen(it) },
         "bigbar" to { BigFoot(playing = true, menu = false) },
         "bigbar_alone" to { BigFoot(playing = false, menu = false) },
         "bigmenu" to { BigFoot(playing = true, menu = true) },
@@ -606,8 +631,12 @@ class ScreenLab {
     }
 
     @Composable
-    private fun Equalizer(page: PowerampEqPage) = PawsEqScreen(
-        state = PowerampEqState(), mseb = MsebState(), initialPage = page, presetName = "Bass Extreme", presets = emptyList(), selectedPresetId = null, processing = PowerampProcessingState.LIVE,
+    private fun Equalizer(page: PowerampEqPage, set: Boolean = false) = PawsEqScreen(
+        state = if (!set) PowerampEqState() else PowerampEqState(
+            bands = PowerampEqState().bands.mapIndexed { index, band -> band.copy(gainDb = listOf(7f, 6f, 3.5f, 0f, -2f, -3f, 0f, 2.5f, 4f, 5f)[index % 10]) },
+            preampDb = -4f, bassGain = 0.45f, trebleGain = 0.2f, balance = 0.2f, stereoWidth = 0.4f, tempo = 1.25f, volume = 0.6f,
+            reverb = com.music.bitchord.ui.reference.PowerampReverbState(true, 0.4f, 0.6f, 0.3f, 0.2f, 0.5f, 0.7f, 0.35f),
+        ), mseb = MsebState(), initialPage = page, presetName = "Bass Extreme", presets = emptyList(), selectedPresetId = null, processing = PowerampProcessingState.LIVE,
         openPresets = false, onStateChange = {}, onMsebChange = {}, onRestore = {}, onPresetSelected = {}, onPresetAction = { _, _ -> }, onMenu = {}, onMsebAction = {}, onClose = {},
     )
 
@@ -717,7 +746,14 @@ class ScreenLab {
                 val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
                 val activity = controller.get()
                 activity.setContent {
-                    BitChordTheme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page() } }
+                    BitChordTheme {
+                        // As the app's window says it to every page.
+                        val config = androidx.compose.ui.platform.LocalConfiguration.current
+                        val big = com.music.bitchord.ui.components.isBigScreen(config.screenWidthDp.dp, config.screenHeightDp.dp)
+                        androidx.compose.runtime.CompositionLocalProvider(com.music.bitchord.ui.components.LocalBigScreen provides big) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page() }
+                        }
+                    }
                 }
                 repeat(if (name in SLOW) 40 else 8) {
                     // A page's own waiting runs on the clock on the wall.

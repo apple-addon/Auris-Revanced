@@ -25,13 +25,14 @@ class DeskPlacesTest {
     fun `on a tablet the cover is the largest thing there`() {
         val at = deskPlaces(1204f, 690f)
         assertTrue(at.cover > at.controls)
-        assertTrue(at.cover >= 540f)
+        // As large as it was while paused before (2026-12-28, user: too large).
+        assertTrue(at.cover in 480f..560f, "${at.cover}")
     }
 
     /** The way in a window, with the controls as high as they are on the tablet. */
     private fun way(w: Float, h: Float): Pair<DeskWay, DeskPlaces> {
         val at = deskPlaces(w, h)
-        return DeskWay(w, h, at.edge, at.between, at.cover, at.controls, main = 252f, row = 62f, restGap = 26f, gap = 14f, rowGap = 8f, least = 160f) to at
+        return DeskWay(w, h, at.edge, at.between, at.cover, at.controls, main = 252f, row = 62f, restGap = 26f, gap = 14f, rowGap = 8f, least = 160f, lower = 44f) to at
     }
 
     @Test

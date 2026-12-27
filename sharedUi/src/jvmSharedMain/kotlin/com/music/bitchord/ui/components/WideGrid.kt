@@ -63,14 +63,21 @@ object WideGrid {
 /** What the pages have of the window where a menu stands beside them; unspecified where they have all of it. */
 val LocalPageWidth = compositionLocalOf { Dp.Unspecified }
 
-/** A tablet's window, a Chromebook's or a PC's: its tabs are at the top or in the menu at the side, never at the bottom. */
+/** A tablet's window on its side, a Chromebook's or a PC's: tabs and player in one row, a menu at the side, Settings in two panes. */
 val LocalBigScreen = compositionLocalOf { false }
 
 /** The library stands in the menu beside the page, and need not stand on the page as well. */
 val LocalSideMenuStands = compositionLocalOf { false }
 
-/** From this size on, both ways: no phone has it, upright or on its side (Apple's own tablet layouts start at 600). */
-fun isBigScreen(width: Dp, height: Dp): Boolean = width >= 700.dp && height >= 480.dp
+/**
+ * From this size on, and lying on its side: no phone has it (Apple's own tablet layouts start at 600). A tablet held
+ * upright has the phone's layout in everything (2026-12-28, user).
+ */
+fun isBigScreen(width: Dp, height: Dp): Boolean = width >= 700.dp && height >= 480.dp && width > height
+
+/** Wider than it is high: a tablet, a phone or a window on its side. */
+@Composable
+fun windowLies(): Boolean = LocalWindowInfo.current.containerSize.let { it.width > it.height }
 
 /** The width a page is laid out in, which is not the screen's: a tablet's half, a window on a desktop, what the menu leaves. */
 @Composable

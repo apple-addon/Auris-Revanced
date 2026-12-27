@@ -3720,6 +3720,7 @@ private fun BitChordApp(
         // A tablet, a Chromebook, a PC: tabs and player in one row at the foot, or the tabs in the menu beside the page.
         val big = com.music.bitchord.ui.bigscreen.rememberBigScreen(windowWidth, windowHeight)
         val pageWidth = big.pageWidth(windowWidth)
+        com.music.bitchord.ui.reference.FollowPlayingCover(player.song)
         // What folds [GlassNavBar] between its expanded and inline shapes. Held here
         // rather than inside the bar because the page's scroll is what drives it,
         // and the page is a sibling of the bar rather than a child.
@@ -3961,10 +3962,11 @@ private fun BitChordApp(
         // the end of it, each page a different way (2026-12-22, user).
         // Composed after their plain handlers, so this one answers first;
         // anything it does not cover still falls through to them.
-        val settingsRootKey = rootPageKey(nav, sheets, detail)
+        val settingsRootKey = rootPageKey(nav, sheets, detail, big.active)
+        val besideSettings = if (big.active && nav.showSettings) settingsBesideName(nav, sheets) else null
         val settingsSwipe = when {
             sheets.showDiscord || reducePlayerMotion -> null
-            settingsRootKey == "settings" && nav.settingsSubScreen == null ->
+            settingsRootKey == "settings" && nav.settingsSubScreen == null && besideSettings == null ->
                 if (nav.settingsCategory != null && !big.active) "category" else "settings"
             settingsRootKey == "accounts" -> "accounts"
             settingsRootKey == "sources" -> "sources"
@@ -4045,6 +4047,11 @@ private fun BitChordApp(
                 !nav.replayOverSettings && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen),
         ) {
             nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.back(nav.settingsSubScreen)
+        }
+        // Beside the list, a page the list itself opened is left as a category is: Back goes out of Settings. The others
+        // go back to the page they were opened from, by the handlers above.
+        BackHandler(enabled = besideSettings != null && besideSettings != AUDIO_HUB && !settingsBesideNested(besideSettings, nav)) {
+            nav.leaveSettings(sheets)
         }
         BackHandler(
             enabled = searchVisualActive && nav.selectedTab == TAB_SEARCH && detail == null &&
@@ -4717,7 +4724,7 @@ private fun BitChordApp(
             ) {
                 // Which page is on screen, as one name. The transition runs
                 // on the difference between two of these.
-                val pageKey = rootPageKey(nav, sheets, detail)
+                val pageKey = rootPageKey(nav, sheets, detail, big.active)
                 val rootPageMotion = remember { RootPageMotion(isRoot = { it.startsWith(TAB_KEY) }) }
                 val pageDirection = remember(pageKey) {
                     rootPageMotion.advance(pageKey).also { way ->
@@ -5070,6 +5077,8 @@ private fun BitChordApp(
                         pullFraction = { currentPull?.distanceFraction ?: 0f },
                         onBack = when {
                             nav.showListenTogether && !nav.showAccounts && !nav.showSources -> ({ nav.showListenTogether = false })
+                            // The list's own way back leads out of Settings; what is open beside it has one of its own.
+                            big.active && nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings -> ({ nav.leaveSettings(sheets) })
                             sheets.showDiscord -> ({ sheets.showDiscord = false })
                             sheets.showHistory && detail == null -> ({ sheets.showHistory = false })
                             sheets.showFlow && detail == null -> ({ sheets.showFlow = false })
@@ -5427,7 +5436,7 @@ private fun BitChordApp(
                 val navFieldOpen = glassActive && searchVisualActive && nav.selectedTab != TAB_SEARCH
                 FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
-                    barsWidth = if (big.oneRow) com.music.bitchord.ui.bigscreen.BIG_PLAYER_BAR * (if (big.stands) 1f else 1.7f) else FLOATING_BAR_MAX_WIDTH,
+                    barsWidth = if (!big.oneRow) FLOATING_BAR_MAX_WIDTH else if (big.stands) com.music.bitchord.ui.bigscreen.BIG_PLAYER_BAR else com.music.bitchord.ui.bigscreen.ROW_MOST,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // With the bars, wherever the keyboard leaves them.
@@ -5878,6 +5887,8 @@ private fun BitChordApp(
 private fun RootPage(
     key: String,
     inputs: PageInputs,
+    /** The page's own, when it is not the window's: beside the list of Settings. */
+    besidePadding: PaddingValues? = null,
 ) {
     val planAccess by com.music.bitchord.data.apple.PlanGate.access.collectAsStateWithLifecycle()
     val scroll = inputs.scroll
@@ -5887,8 +5898,8 @@ private fun RootPage(
     val sheets = inputs.sheets
     val replay = inputs.replay
     val pageActions = inputs.pageActions
-    val listPadding = inputs.listPadding
-    val formPadding = remember(listPadding, inputs.windowWidth) {
+    val listPadding = besidePadding ?: inputs.listPadding
+    val formPadding = besidePadding ?: remember(listPadding, inputs.windowWidth) {
         listPadding.centred(inputs.windowWidth)
     }
     val context = LocalContext.current
@@ -6382,13 +6393,15 @@ private fun RootPage(
             onAudioEditor = { target ->
                 // Keep the Settings page and category alive underneath the
                 // editor so back returns to the same page and scroll offset.
-                nav.showSettings = true
-                nav.editorTurn++
-                nav.settingsSubScreen = when (target) {
-                    is com.music.bitchord.ui.audio.AudioEditorTarget.Page ->
-                        "audiophile:${target.page.name}"
-                    is com.music.bitchord.ui.audio.AudioEditorTarget.Reference ->
-                        "reference:${target.editor.name}:${target.powerampPage.name}"
+                nav.turnTo(sheets) {
+                    nav.showSettings = true
+                    nav.editorTurn++
+                    nav.settingsSubScreen = when (target) {
+                        is com.music.bitchord.ui.audio.AudioEditorTarget.Page ->
+                            "audiophile:${target.page.name}"
+                        is com.music.bitchord.ui.audio.AudioEditorTarget.Reference ->
+                            "reference:${target.editor.name}:${target.powerampPage.name}"
+                    }
                 }
             },
             audioHubOpen = nav.audioHubOpen,
@@ -6421,17 +6434,9 @@ private fun RootPage(
                     }
                 }
                 val shownHubSub = hubSub ?: hubShown.value
-                if (shownHubSub != null) {
-                    val page = shownHubSub.substringAfter("audiophile:", "").takeIf { it.isNotBlank() }
-                        ?.let { name ->
-                            runCatching {
-                                com.music.bitchord.ui.audiophile.AudiophileAudioPage.valueOf(name)
-                            }.getOrNull()
-                        }
-                        ?: com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME
-                    // The page's own Back, outside the dialog: inside it, the
-                    // dialog's window has a dispatcher of its own.
-                    val pageBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+                // On a big screen it stands beside the list instead, see [settingsBeside].
+                if (shownHubSub != null && !settingsPanes) {
+                    val page = audioHubPage(shownHubSub)
                     // A page of Settings, under the app's bars like the other
                     // categories: bottom bar, mini player and the app's own
                     // header stay (2026-12-22, user). It was a full-screen
@@ -6448,12 +6453,10 @@ private fun RootPage(
                                 .ignoresEarlyTaps { hubPlace.value },
                             color = MaterialTheme.colorScheme.background,
                         ) {
-                            AudiophileAudioScreen(
-                                // The lists scroll under the app's bars, so they
-                                // take the root list padding as every category does.
+                            SettingsAudioHub(
+                                nav = nav,
+                                page = page,
                                 contentPadding = formPadding,
-                                inPage = true,
-                                initialPage = page,
                                 // A second Back in quick succession reaches
                                 // the page again while it slides away. It
                                 // belongs to Settings under it, so it does
@@ -6462,24 +6465,9 @@ private fun RootPage(
                                 // now the page shares the app's window: a
                                 // loop that overflowed the stack (2026-12-22).
                                 onExit = {
-                                    if (nav.settingsSubScreen == null) {
-                                        if (nav.settingsCategory != null && !settingsPanes) {
-                                            nav.settingsCategory = null
-                                        } else {
-                                            nav.showSettings = false
-                                        }
-                                    } else {
-                                        nav.settingsSubScreen = null
-                                    }
-                                },
-                                // Opened from the hub, so Back comes back to it.
-                                onOpenPowerampEq = {
-                                    nav.editorTurn++
-                                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER$REFERENCE_FROM_HUB"
-                                },
-                                onOpenHibyMseb = {
-                                    nav.editorTurn++
-                                    nav.settingsSubScreen = "reference:MSEB$REFERENCE_FROM_HUB"
+                                    if (nav.settingsSubScreen != null) nav.settingsSubScreen = null
+                                    else if (nav.settingsCategory != null) nav.settingsCategory = null
+                                    else nav.showSettings = false
                                 },
                             )
                         }
@@ -6521,27 +6509,34 @@ private fun RootPage(
                 nav.showSources = true
             },
             onAppLanguage = { sheets.showAppLanguage = true },
-            onSupport = { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.CONTACT + com.music.bitchord.ui.screens.SupportPages.FROM_SETTINGS },
-            onOpenAccounts = {
-                nav.settingsSubScreen = null
-                nav.showAccounts = true
-            },
+            onSupport = { nav.turnTo(sheets) { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.CONTACT + com.music.bitchord.ui.screens.SupportPages.FROM_SETTINGS } },
+            onOpenAccounts = { nav.turnTo(sheets) { nav.showAccounts = true } },
             onOpenPlan = {
-                nav.planFromSettings = true
-                nav.settingsSubScreen = "addon_dashboard"
-                nav.showAccounts = true
+                nav.turnTo(sheets) {
+                    nav.planFromSettings = true
+                    nav.settingsSubScreen = "addon_dashboard"
+                    nav.showAccounts = true
+                }
             },
-            onOpenMessages = {
-                nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP
-            },
+            onOpenMessages = { nav.turnTo(sheets) { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP } },
             onShowUpdate = { sheets.showUpdateDialog = true },
             onImportPlaylists = {
                 nav.showSettings = false
                 viewModel.openPlaylistImport()
             },
             category = nav.settingsCategory,
-            onOpenCategory = { nav.settingsCategory = it },
+            onOpenCategory = { nav.turnTo(sheets) { nav.settingsCategory = it } },
             categoryBack = nav.settingsCategoryBack,
+            beside = if (settingsPanes) settingsBeside(nav, sheets) { name, padding ->
+                if (name == AUDIO_HUB) {
+                    val page = audioHubPage(audioHubOf(nav.settingsSubScreen))
+                    SettingsAudioHub(nav, page, padding) {
+                        // Opened at one of its pages by the search, it steps back to its own first page.
+                        if (page != com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME) nav.settingsSubScreen = "audiophile:HOME"
+                        else nav.leaveSettings(sheets)
+                    }
+                } else RootPage(name, inputs, padding)
+            } else null,
             // Every shelf the feed has brought, hidden ones
             // included — a hidden shelf stays in the editor
             // so it can be put back. Quick Picks is one of
@@ -10400,10 +10395,10 @@ private fun KeptTabPages(
 }
 
 /** Marks an audio editor opened from the Audiophiles hub, so Back returns there. */
-private const val REFERENCE_FROM_HUB = "@hub"
+internal const val REFERENCE_FROM_HUB = "@hub"
 
 /** Where Back from an audio editor lands: the hub it came from, or Settings. */
-private fun referenceEditorReturn(sub: String?): String? =
+internal fun referenceEditorReturn(sub: String?): String? =
     if (sub?.startsWith("reference:") == true && sub.endsWith(REFERENCE_FROM_HUB)) "audiophile:HOME" else null
 
 

@@ -187,6 +187,11 @@ fun AudiophileAudioSettingsScreen(
     if (uiState.page != AudiophileAudioPage.AUDIO_INFO) underInfo[0] = uiState.page
     @Suppress("NAME_SHADOWING")
     val uiState = if (uiState.page == AudiophileAudioPage.AUDIO_INFO) uiState.copy(page = underInfo[0]) else uiState
+    val pane = com.music.bitchord.ui.components.LocalSidePane.current
+    if (pane != null) {
+        val name = audioText(title).takeIf { uiState.page != AudiophileAudioPage.HOME }
+        androidx.compose.runtime.SideEffect { pane.title = name }
+    }
     // As a page of Settings: the app's own bar carries Back, and the title
     // and search field open each page's list, as on the other categories.
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -228,13 +233,9 @@ fun AudiophileAudioSettingsScreen(
                 }
             },
         ) {
-            Column {
-                Text(
-                    text = audioText(title),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-                )
+            // Beside the list of Settings the list has both.
+            if (pane == null) Column {
+                com.music.bitchord.ui.components.PageTitle(audioText(title))
                 com.music.bitchord.ui.components.SearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },

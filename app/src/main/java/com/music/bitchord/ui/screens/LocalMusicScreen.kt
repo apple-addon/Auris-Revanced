@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
+import com.music.bitchord.ui.components.songColumns
+import com.music.bitchord.ui.components.itemsInColumns
 import com.music.bitchord.ui.components.topBarContentPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.luminance
@@ -112,6 +115,9 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
 import java.util.Locale
+
+/** Three tabs across a whole tablet stood a hand apart. */
+private val LOCAL_TABS_MOST = 520.dp
 
 private const val LOCAL_TAB_SONGS = 0
 private const val LOCAL_TAB_ARTISTS = 1
@@ -366,6 +372,7 @@ fun LocalMusicScreen(
             }
 
             TabRow(
+                modifier = if (com.music.bitchord.ui.components.LocalBigScreen.current) Modifier.widthIn(max = LOCAL_TABS_MOST) else Modifier,
                 selectedTabIndex = selectedTab,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.primary,
@@ -561,6 +568,7 @@ private fun SongsTab(
         }
     } else {
         val listState = rememberLazyListState()
+        val columns = songColumns()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -572,11 +580,12 @@ private fun SongsTab(
                     title = pluralStringResource(R.plurals.song_count_plural, songs.size, songs.size),
                 )
             }
-            itemsIndexed(
+            itemsInColumns(
                 songs,
+                columns,
                 key = { index, _ -> songKeys[index] },
                 contentType = { _, _ -> LazyContent.SONG_ROW },
-            ) { index, song ->
+            ) { index, song, last ->
                 SongRow(
                     song = song,
                     selected = song.videoId in selectedIds,
@@ -589,7 +598,7 @@ private fun SongsTab(
                     onMore = onSongMore?.let { more -> { more(song) } },
                     onSwipeToQueue = { onSongSwipe(song) },
                 )
-                if (index < songs.lastIndex) {
+                if (!last) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                         thickness = 0.5.dp,
@@ -1410,6 +1419,7 @@ private fun DrillDownSongList(
         }
     } else {
         val listState = rememberLazyListState()
+        val columns = songColumns()
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -1429,11 +1439,12 @@ private fun DrillDownSongList(
                     onShuffle = onShuffle,
                 )
             }
-            itemsIndexed(
+            itemsInColumns(
                 songs,
+                columns,
                 key = { index, _ -> songKeys[index] },
                 contentType = { _, _ -> LazyContent.SONG_ROW },
-            ) { index, song ->
+            ) { index, song, last ->
                 SongRow(
                     song = song,
                     selected = song.videoId in selectedIds,
@@ -1447,7 +1458,7 @@ private fun DrillDownSongList(
                     onMore = onSongMore?.let { more -> { more(song) } },
                     onSwipeToQueue = { onSongSwipe(song) },
                 )
-                if (index < songs.lastIndex) {
+                if (!last) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = NUMBERED_ROW_DIVIDER_INSET),
                         thickness = 0.5.dp,

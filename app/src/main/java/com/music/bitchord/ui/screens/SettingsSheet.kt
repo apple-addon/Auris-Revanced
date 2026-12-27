@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.components.from
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import com.music.bitchord.ui.components.centred
 import com.music.bitchord.ui.components.LocalBigScreen
 import androidx.compose.ui.draw.clipToBounds
@@ -148,6 +151,8 @@ fun SettingsScreen(
     categoryBack: com.music.bitchord.PageBackGesture? = null,
     /** Brings a Spotify playlist into the account's own playlists. */
     onImportPlaylists: () -> Unit = {},
+    /** On a big screen: the page beside the list when it is none of the categories. */
+    beside: SettingsBeside? = null,
 ) {
     if (!LocalBigScreen.current) {
         SettingsPane(
@@ -179,6 +184,10 @@ fun SettingsScreen(
     val chosen = category ?: SettingsPage.GENERAL.id
     val wide = com.music.bitchord.ui.components.windowWidth()
     val list = if (wide < 860.dp) 316.dp else 360.dp
+    // Opened from one of them, the category is found again where it was left.
+    val last = remember { arrayOfNulls<SettingsBeside>(1) }
+    val back = remember(beside?.key) { last[0]?.title != null && last[0]?.key != beside?.key }
+    androidx.compose.runtime.SideEffect { last[0] = beside }
     Box(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
             SettingsPane(
@@ -202,7 +211,7 @@ fun SettingsScreen(
                 contentPadding = contentPadding,
                 modifier = Modifier.width(list),
                 category = null,
-                chosen = chosen,
+                chosen = beside?.mark ?: chosen,
             )
             Box(
                 Modifier
@@ -211,31 +220,146 @@ fun SettingsScreen(
                     .fillMaxHeight()
                     .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
             )
-            SettingsPane(
-                windowWidth = windowWidth,
-                onAudioEditor = onAudioEditor,
-                audioHubOpen = audioHubOpen,
-                onOpenReplay = onOpenReplay,
-                onLyricsSources = onLyricsSources,
-                onTranslationLanguage = onTranslationLanguage,
-                onSources = onSources,
-                onAppLanguage = onAppLanguage,
-                onSupport = onSupport,
-                onOpenAccounts = onOpenAccounts,
-                onOpenPlan = onOpenPlan,
-                onOpenMessages = onOpenMessages,
-                onShowUpdate = onShowUpdate,
-                onOpenCategory = onOpenCategory,
-                categoryBack = categoryBack,
-                onImportPlaylists = onImportPlaylists,
-                onAudioHubOpenChange = onAudioHubOpenChange,
-                contentPadding = contentPadding.centred(wide - list),
-                modifier = Modifier.weight(1f),
-                category = chosen,
-                beside = true,
-            )
+            SidePanes(beside, chosen, contentPadding, wide - list, Modifier.weight(1f)) { shown, padding ->
+                SettingsPane(
+                    windowWidth = windowWidth,
+                    onAudioEditor = onAudioEditor,
+                    audioHubOpen = audioHubOpen,
+                    onOpenReplay = onOpenReplay,
+                    onLyricsSources = onLyricsSources,
+                    onTranslationLanguage = onTranslationLanguage,
+                    onSources = onSources,
+                    onAppLanguage = onAppLanguage,
+                    onSupport = onSupport,
+                    onOpenAccounts = onOpenAccounts,
+                    onOpenPlan = onOpenPlan,
+                    onOpenMessages = onOpenMessages,
+                    onShowUpdate = onShowUpdate,
+                    onOpenCategory = onOpenCategory,
+                    categoryBack = null,
+                    onImportPlaylists = onImportPlaylists,
+                    onAudioHubOpenChange = onAudioHubOpenChange,
+                    contentPadding = padding,
+                    category = shown,
+                    beside = true,
+                    cameBack = back,
+                )
+            }
         }
         editorOverlay()
+    }
+}
+
+/**
+ * A page that opens beside the list of Settings and is none of its categories: the accounts, the plan, messages, sources,
+ * Audiophiles and help (2026-12-28, user: they still took the whole window).
+ */
+class SettingsBeside(
+    val key: String,
+    /** The row or the door in the list it belongs to; null for the open category's. */
+    val mark: String? = null,
+    /** Its name, when it was opened from another page beside the list and so has a way back to it. */
+    val title: String? = null,
+    val page: @Composable (PaddingValues) -> Unit,
+) {
+    companion object {
+        const val AUDIOPHILES = "audiophiles"
+        const val SUPPORT = "support"
+        const val ACCOUNTS = "accounts"
+        const val PLAN = "plan"
+        const val MESSAGES = "messages"
+    }
+}
+
+/** What stands beside the list. The old page goes before the new one comes, so neither is seen through the other. */
+@Composable
+private fun SidePanes(
+    beside: SettingsBeside?,
+    chosen: String,
+    bars: PaddingValues,
+    width: Dp,
+    modifier: Modifier,
+    category: @Composable (String, PaddingValues) -> Unit,
+) {
+    val mode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+    val still = mode == com.music.bitchord.data.settings.MotionMode.OFF
+    // A page on its way out is drawn as it was.
+    val pages = remember { mutableMapOf<String, SettingsBeside>() }
+    if (beside != null) pages[beside.key] = beside
+    val top = com.music.bitchord.ui.components.topWindowInset() + com.music.bitchord.ui.components.topButtonsDrop()
+    val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+    androidx.compose.animation.AnimatedContent(
+        targetState = beside?.key ?: (CATEGORY + chosen),
+        transitionSpec = {
+            if (still) {
+                androidx.compose.animation.ContentTransform(androidx.compose.animation.EnterTransition.None, androidx.compose.animation.ExitTransition.None)
+            } else {
+                androidx.compose.animation.ContentTransform(
+                    androidx.compose.animation.fadeIn(tween(190, delayMillis = 70)) +
+                        androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 48 },
+                    androidx.compose.animation.fadeOut(tween(70)),
+                )
+            }
+        },
+        modifier = modifier.fillMaxSize().clipToBounds(),
+        label = "settingsBeside",
+    ) { key ->
+        val page = pages[key]
+        val pane = remember { com.music.bitchord.ui.components.SidePane().apply { title = page?.title } }
+        val headed = pane.title != null
+        val padding = remember(bars, width, top, headed) {
+            bars.centred(width).from(if (headed) top + com.music.bitchord.ui.components.TopBarContentHeight + 4.dp else top)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.music.bitchord.ui.components.LocalSidePane provides pane,
+            com.music.bitchord.ui.components.LocalPageWidth provides width,
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                if (page != null) page.page(padding) else category(key.removePrefix(CATEGORY), padding)
+                pane.title?.let { name -> SidePaneHead(name, top, com.music.bitchord.ui.components.sideOf(width)) { dispatcher?.onBackPressedDispatcher?.onBackPressed() } }
+            }
+        }
+    }
+}
+
+private const val CATEGORY = "category:"
+
+/** Over a page that was opened from another one beside the list: back to it, and what this one is. */
+@Composable
+private fun SidePaneHead(title: String, top: Dp, side: Dp, onBack: () -> Unit) {
+    val page = MaterialTheme.colorScheme.background
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            // The rows go by under it.
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to page, 0.72f to page, 1f to page.copy(alpha = 0f)))
+            .padding(top = top, start = side + GROUP_INSET, end = side + GROUP_INSET, bottom = 10.dp)
+            .height(com.music.bitchord.ui.components.TopBarContentHeight),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onBack),
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
+                stringResource(R.string.back),
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -274,6 +398,8 @@ private fun SettingsPane(
     chosen: String? = null,
     /** A category beside the list: it has neither a search field nor a way back of its own. */
     beside: Boolean = false,
+    /** Back from a page that was opened from this one. */
+    cameBack: Boolean = false,
 ) {
     // Opened over a page whose search box had the keyboard up (Search's ⋮
     // menu): that box took focus back as the menu closed and the keyboard
@@ -453,7 +579,7 @@ private fun SettingsPane(
     val scrollState = rememberSettingsScroll(
         scrollPage,
         searchQuery,
-        fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn),
+        fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn && !cameBack),
     )
     // Whole at once where nothing slides, and where the page opens scrolled
     // down: its place can only be found again with every row above it there.
@@ -497,20 +623,14 @@ private fun SettingsPane(
             ),
     ) {
         // The first page needs no large name: its search field stands beside the back button.
-        if (!indexShown) Text(
-            text = openPage?.let { stringResource(it.titleRes) }
-                ?: stringResource(R.string.settings),
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-        )
+        if (!indexShown) com.music.bitchord.ui.components.PageTitle(openPage?.let { stringResource(it.titleRes) } ?: stringResource(R.string.settings))
         // Under who is signed in and their three doors (2026-12-28, user). A search has the page to itself: they fold
         // away as the first letter comes, and the field stands where they began, beside the back button.
         if (indexShown) androidx.compose.animation.AnimatedVisibility(
             visible = !searchActive,
             enter = androidx.compose.animation.expandVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeOut(),
-        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages) }
+        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages, chosen) }
         if (!beside) {
             val aside by androidx.compose.animation.core.animateDpAsState(
                 // In a wide window the button is far from it.

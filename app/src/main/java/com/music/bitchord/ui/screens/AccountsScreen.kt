@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.LayoutDirection
@@ -108,12 +110,7 @@ fun AccountsScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        Text(
-            text = stringResource(R.string.accounts),
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-        )
+        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.accounts))
 
         // A line for each account, what can be done with it behind a tap (2026-12-27, user: a cluster of texts).
         SettingsGroup(topSpacing = 6.dp) {
@@ -186,7 +183,7 @@ fun AccountsScreen(
 
 /** Who is signed in, in the middle of Settings' first page: their picture, name and Apple Music handle. */
 @Composable
-internal fun AccountFace(onOpen: () -> Unit) {
+internal fun AccountFace(onOpen: () -> Unit, beside: Boolean = false) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -215,6 +212,7 @@ internal fun AccountFace(onOpen: () -> Unit) {
         about = listOfNotNull(handle, ends).filter { it.isNotBlank() }
             .ifEmpty { if (hasAppleAddon) listOf(stringResource(R.string.provider_apple)) else emptyList() },
         onClick = onOpen,
+        beside = beside,
     )
 }
 
@@ -257,7 +255,39 @@ private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -
 }
 
 @Composable
-private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit) {
+private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Boolean = false) {
+    // At the head of a big screen's list they stand beside the way back, and the whole list has room under them.
+    if (beside) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 72.dp, end = 16.dp)
+                .clip(GroupShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            AppleAccountAvatar(size = 46.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                for (part in about) Text(
+                    text = part,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier

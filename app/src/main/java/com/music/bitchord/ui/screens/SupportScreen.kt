@@ -283,7 +283,11 @@ internal fun SupportMessageScreen(contentPadding: PaddingValues) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(top = contentPadding.calculateTopPadding(), bottom = bottom),
+            .padding(
+                top = contentPadding.calculateTopPadding(), bottom = bottom,
+                start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+            ),
     ) {
         val shown = messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -525,12 +529,7 @@ private fun SupportPage(title: String, contentPadding: PaddingValues, content: @
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-        )
+        com.music.bitchord.ui.components.PageTitle(title)
         content()
         Spacer(Modifier.height(24.dp))
     }

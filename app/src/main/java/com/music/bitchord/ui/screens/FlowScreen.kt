@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.songColumns
+import com.music.bitchord.ui.components.itemsInColumns
 import androidx.compose.ui.res.pluralStringResource
 import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
@@ -154,6 +156,7 @@ fun FlowScreen(
         draftMemory != tuner.memory || draftExcluded != tuner.excludedGenres ||
         draftSimilarLiked != tuner.similarLiked
     val songs = (tracksState as? UiState.Success)?.data.orEmpty()
+    val columns = songColumns()
 
     LazyColumn(
         state = listState,
@@ -254,11 +257,11 @@ fun FlowScreen(
                         FlowLockedCard(status = status)
                     }
                 } else {
-                    items(
-                        count = songs.size,
-                        key = { "flow:${songs[it].videoId}:$it" },
-                    ) { index ->
-                        val song = songs[index]
+                    itemsInColumns(
+                        songs,
+                        columns,
+                        key = { index, song -> "flow:${song.videoId}:$index" },
+                    ) { index, song, last ->
                         Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
                         SongRow(
                             song = song,
@@ -270,7 +273,7 @@ fun FlowScreen(
                             searchPlayingStyle = true,
                             activeTint = PlayingAccent,
                         )
-                        if (index < songs.lastIndex) {
+                        if (!last) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                                 thickness = 0.5.dp,
@@ -293,6 +296,9 @@ fun FlowScreen(
 
 /** How many genre chips the tuner shows before "more". */
 private const val FLOW_GENRES_COLLAPSED = 10
+
+/** Play, on a big screen: across the whole of it the button was a bar. */
+private val FLOW_PLAY_BIG = 300.dp
 
 /**
  * Compact header with no artwork: the mix art lives on the Listen Now
@@ -443,7 +449,8 @@ private fun FlowHero(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                     interactionSource = press,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1f, fill = !com.music.bitchord.ui.components.LocalBigScreen.current)
+                        .then(if (com.music.bitchord.ui.components.LocalBigScreen.current) Modifier.width(FLOW_PLAY_BIG) else Modifier)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
