@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.mutableIntStateOf
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.appText
@@ -422,12 +423,14 @@ private fun MusicVideoMessage(
                 style = MaterialTheme.typography.titleLarge,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.75f),
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(18.dp))
             TextButton(onClick = onDismiss) {

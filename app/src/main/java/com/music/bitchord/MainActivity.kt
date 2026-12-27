@@ -857,6 +857,11 @@ private fun BitChordApp(
     // A link opens a page: a video left large would keep it out of sight.
     val showPageUnderPlayer: () -> Unit = {
         com.music.bitchord.ui.components.VideoSession.toMini()
+        // One in which nothing plays, still loading or refused, has no small size: it stayed over the page (2026-12-27).
+        if (com.music.bitchord.ui.components.VideoSession.active.value == null) {
+            viewModel.dismissAppleMusicVideo()
+            viewModel.dismissAppleTvPlayback()
+        }
         dismissPlayer()
     }
     // The far end of the relay from a widget's artwork. Cleared here rather than
@@ -2432,6 +2437,11 @@ private fun BitChordApp(
             sheets.songMenu.song = null
             sheets.browseMenu.target = null
             com.music.bitchord.ui.components.AnchoredMenu.close()
+            // The page of a film, and the list that opens from a video, lie over every page as well.
+            if (linkRequest is LinkRequest.Apple || linkRequest is LinkRequest.Page || linkRequest is LinkRequest.Search) {
+                sheets.appleMovie = null
+                sheets.tvList = null
+            }
         }
     }
     LaunchedEffect(linkRequest, controller) {
