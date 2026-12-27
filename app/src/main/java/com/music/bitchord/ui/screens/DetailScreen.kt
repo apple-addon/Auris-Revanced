@@ -1044,7 +1044,7 @@ fun DetailScreen(
                 // it the square-cover header, cover on top. An album with one
                 // gets it too (After Hours, 2026-12-16, user side by side).
                 // Nor sideways: 3:4 of that width is twice the screen's height.
-                val wide = page.appleCatalogue && !isArtist && maxWidth >= WIDE_HEADER_FROM && maxHeight >= WIDE_HEADER_HEIGHT
+                val wide = page.appleCatalogue && !isArtist && bigScreen && maxWidth >= WIDE_HEADER_FROM && maxHeight >= WIDE_HEADER_HEIGHT
                 val sideways = maxWidth > maxHeight && !wide
                 val uberRelease = page.appleCatalogue && !isArtist && !sideways && !wide &&
                     (page.type == BrowseType.PLAYLIST || page.type == BrowseType.ALBUM) &&
@@ -2835,6 +2835,21 @@ private fun AppleReleaseHeader(
                 val top = with(density) { topPadding.toPx() }
                 val w = size.width
                 val h = size.height - top
+                if (w > h * 1.2f) {
+                    // A header wider than it is high: the same light, drawn into its own shape, so that it ends nowhere
+                    // (2026-12-28: it stopped at a line across the songs).
+                    glowPaint.shader = android.graphics.RadialGradient(
+                        0f, 0f, 1f, intArrayOf(color.toArgb(), color.copy(alpha = 0f).toArgb()), null, android.graphics.Shader.TileMode.CLAMP,
+                    )
+                    drawIntoCanvas {
+                        it.nativeCanvas.save()
+                        it.nativeCanvas.translate(w / 2f, size.height / 2f)
+                        it.nativeCanvas.scale(w / 2f, size.height * 0.62f)
+                        it.nativeCanvas.drawRect(-1f, -1f, 1f, 1f, glowPaint)
+                        it.nativeCanvas.restore()
+                    }
+                    return@drawBehind
+                }
                 val coverH = w - with(density) { 136.dp.toPx() }
                 val centre = androidx.compose.ui.geometry.Offset(
                     w / 2f,

@@ -190,7 +190,7 @@ fun SettingsScreen(
     androidx.compose.runtime.SideEffect { last[0] = beside }
     Box(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
-            SettingsPane(
+            FadingPane(Modifier.width(list)) { SettingsPane(
                 windowWidth = windowWidth,
                 onAudioEditor = onAudioEditor,
                 audioHubOpen = audioHubOpen,
@@ -209,10 +209,10 @@ fun SettingsScreen(
                 onImportPlaylists = onImportPlaylists,
                 onAudioHubOpenChange = {},
                 contentPadding = contentPadding,
-                modifier = Modifier.width(list),
+                modifier = Modifier.fillMaxSize(),
                 category = null,
                 chosen = beside?.mark ?: chosen,
-            )
+            ) }
             Box(
                 Modifier
                     .padding(top = com.music.bitchord.ui.components.topBarHeight())
@@ -315,7 +315,7 @@ private fun SidePanes(
             com.music.bitchord.ui.components.LocalPageWidth provides width,
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (page != null) page.page(padding) else category(key.removePrefix(CATEGORY), padding)
+                FadingPane(Modifier.fillMaxSize()) { if (page != null) page.page(padding) else category(key.removePrefix(CATEGORY), padding) }
                 pane.title?.let { name -> SidePaneHead(name, top, com.music.bitchord.ui.components.sideOf(width)) { dispatcher?.onBackPressedDispatcher?.onBackPressed() } }
             }
         }
@@ -581,6 +581,7 @@ private fun SettingsPane(
         searchQuery,
         fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn && !cameBack),
     )
+    TellPane { scrollState.value }
     // Whole at once where nothing slides, and where the page opens scrolled
     // down: its place can only be found again with every row above it there.
     val rowTurns = rememberRowTurns(

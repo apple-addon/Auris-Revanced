@@ -1265,7 +1265,9 @@ private fun BitChordApp(
     // Settings has no tab of its own — it sits on top of whatever tab was
     // selected. A pushed album/artist page (from the player, search, etc.)
     // should surface above it rather than being hidden behind it.
-    LaunchedEffect(detail) { if (detail != null) nav.showSettings = false }
+    // With everything of its own: the page left open in it kept its way back on Home (2026-12-28). By the page's name, as
+    // its songs arriving are no new page, and closed Settings opened meanwhile.
+    LaunchedEffect(detail?.stackKey()) { if (detail != null && nav.showSettings) uncoverPages(nav, sheets) }
     LaunchedEffect(detail?.browseId) { sheets.detailActiveShelf = null }
     LaunchedEffect(nav.showSettings) {
         if (!nav.showSettings) {
@@ -4971,15 +4973,26 @@ private fun BitChordApp(
                 // button as in Apple Music; the tab bars' top fade would
                 // black out its artwork.
                 val roomArtworkPage = detail != null && detail.editorialDestination?.kind == "room"
+                // On a big screen a page's head stands beside the buttons and not under them: the fade lay over an
+                // album's cover and name (2026-12-28). It comes as the page moves. Settings' two lists have their own.
+                val bigPageList = detail?.takeIf { big.active && it.type != BrowseType.ARTIST && !overlayOverTabs(nav, sheets) }
+                    ?.let { detailListStates.forPage(it.stackKey()) }
+                val twoLists = big.active && nav.showSettings && !nav.replayOverSettings && !nav.showListenTogether
                 val topFadeAlpha by remember(
                     artistListState,
+                    bigPageList,
+                    twoLists,
                     tabPageAtTop,
                     searchPageAtTop,
                     roomArtworkPage,
                     currentListState,
                 ) {
                     derivedStateOf {
-                        if (searchPageAtTop || roomArtworkPage) return@derivedStateOf 0f
+                        if (searchPageAtTop || roomArtworkPage || twoLists) return@derivedStateOf 0f
+                        if (bigPageList != null) {
+                            return@derivedStateOf if (bigPageList.firstVisibleItemIndex > 0) 1f
+                            else (bigPageList.firstVisibleItemScrollOffset / tabFadeRampPx).coerceIn(0f, 1f)
+                        }
                         if (artistListState == null && tabPageAtTop) {
                             return@derivedStateOf if (currentListState.firstVisibleItemIndex > 0) {
                                 1f
@@ -5138,7 +5151,8 @@ private fun BitChordApp(
                             detail.isAppleRelease() -> "release"
                             else -> detail.type.name + detail.browseId.substringBeforeLast(':')
                         },
-                        away = { topBarScroll.away && com.music.bitchord.ui.components.Arranging.session == null },
+                        // Settings' own way back belongs to its list, whatever is scrolled beside it.
+                        away = { topBarScroll.away && !twoLists && com.music.bitchord.ui.components.Arranging.session == null },
                         buttonsApart = detail?.isAppleRelease() == true && !nav.showSettings && !nav.showAccounts && !nav.showListenTogether,
                         actionsShown = {
                             // Apple's rooms have a back button and nothing else, and so do
