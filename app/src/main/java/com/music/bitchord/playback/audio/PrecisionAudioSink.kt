@@ -332,6 +332,18 @@ class PrecisionAudioSink(
     }
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        val leadIn = audioSinkConfig.format.encoderDelay
+        if (leadIn > 0 && dspChain.lane.gate.midSong) {
+            // Media3 cuts a file's lead-in off the first sound it is given, wherever in the song that is. Entered in
+            // the middle this was music: the other version came 0.07 s early (recorded on the POCO, 2026-12-27).
+            TrackLog.d("BitChord", "entered in the middle: a lead-in of $leadIn samples is not cut")
+            return configure(
+                AudioSink.AudioSinkConfig.Builder(audioSinkConfig.format.buildUpon().setEncoderDelay(0).build())
+                    .setTimeline(audioSinkConfig.timeline)
+                    .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
+                    .build(),
+            )
+        }
         val format = audioSinkConfig.format
         decoded = format.takeIf { it.sampleMimeType == null || it.sampleMimeType == MimeTypes.AUDIO_RAW }
         foldedBuffer = null

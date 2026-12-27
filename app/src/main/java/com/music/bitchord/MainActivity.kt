@@ -5839,7 +5839,7 @@ private fun RootPage(
     val appleCoverUpdate by viewModel.appleCoverUpdate.collectAsStateWithLifecycle()
     LaunchedEffect(appleCoverUpdate) {
         appleCoverUpdate?.let { update ->
-            Toast.makeText(context, update.message, Toast.LENGTH_SHORT).show()
+            com.music.bitchord.ui.components.AppNotice.say(update.message)
             viewModel.clearAppleCoverUpdate()
         }
     }

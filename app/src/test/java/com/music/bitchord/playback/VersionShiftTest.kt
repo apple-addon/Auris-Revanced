@@ -112,7 +112,9 @@ class VersionShiftTest {
     fun `the gate takes in what is asked for, waits, and lets the sound through from the spot it is told`() {
         val gate = SoundGate()
         assertEquals(SoundGate.Say.THROUGH, gate.ask(10.0))
+        assertFalse(gate.midSong)
         gate.close(untilMs = 5_000.0)
+        assertTrue("its lead-in is music here", gate.midSong)
         assertEquals(SoundGate.Say.SWALLOW, gate.ask(4_960.0))
         assertFalse(gate.waiting)
         assertEquals(SoundGate.Say.WAIT, gate.ask(5_024.0))
@@ -121,6 +123,7 @@ class VersionShiftTest {
         assertEquals(SoundGate.Say.SWALLOW, gate.ask(5_024.0))
         assertEquals(SoundGate.Say.THROUGH, gate.ask(5_312.0))
         assertEquals("open for good", SoundGate.Say.THROUGH, gate.ask(100.0))
+        assertFalse("the next song begins at its beginning", gate.midSong)
     }
 
     @Test

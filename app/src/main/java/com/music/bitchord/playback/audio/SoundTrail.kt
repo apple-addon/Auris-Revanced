@@ -146,6 +146,9 @@ class SoundGate {
         waiting = false
     }
 
+    /** Whether this player is entered in the middle of a song. */
+    val midSong: Boolean get() = closed && untilMs > 0.0
+
     enum class Say { THROUGH, SWALLOW, WAIT }
 
     /** Asked for every piece of sound, beginning at [atMs]. */

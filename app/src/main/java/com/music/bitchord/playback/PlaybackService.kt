@@ -1230,6 +1230,7 @@ class PlaybackService : MediaLibraryService() {
                 consecutiveErrorSkips = 0
             }
             if (isPlaying) registerCurrentPlay()
+            if (isPlaying) claimHeadsetKeys()
             // Nothing to read ahead for while paused, and a pause is often
             // the last thing that happens before the process goes idle.
             if (isPlaying) prefetchAround(exoPlayer) else cancelPrefetch()
@@ -3067,6 +3068,8 @@ class PlaybackService : MediaLibraryService() {
         // decoders is the largest alteration this app can make. The proved
         // stream still goes in; it just goes in on the direct swap.
         if (AppSettings.bitPerfect.value) return UpgradeSwap.Fallback
+        // An exclusive USB DAC belongs to one player, see [crossfadeBlocked].
+        if (crossfadeBlocked()) return UpgradeSwap.Fallback
         // A party plays through one continuous session player — see
         // [PartySync] — so it keeps the direct swap.
         if (ListenTogether.state.value.inParty) return UpgradeSwap.Fallback
@@ -6159,6 +6162,8 @@ class PlaybackService : MediaLibraryService() {
     private suspend fun switchBeside(mediaId: String, other: MediaItem, guessMs: Long, toDolby: Boolean): UpgradeSwap {
         // Bit Perfect lets nothing touch a sample, a party plays on one player, and a cast is not here.
         if (AppSettings.bitPerfect.value || ListenTogether.state.value.inParty || castPlayback.active) return UpgradeSwap.Fallback
+        // An exclusive USB DAC belongs to one player: the second one would play from the phone's speaker.
+        if (crossfadeBlocked()) return UpgradeSwap.Fallback
         if (upgradeFadeActive || versionSwapJob?.isActive == true || crossfade?.isTransitioning() == true) return UpgradeSwap.Abandoned
         if (crossfade == null) return UpgradeSwap.Fallback
         val active = player ?: return UpgradeSwap.Fallback
@@ -6168,10 +6173,11 @@ class PlaybackService : MediaLibraryService() {
         if (!here()) return UpgradeSwap.Abandoned
         if (!active.isPlaying || active.playbackState != Player.STATE_READY || active.playbackParameters.speed != 1f) return UpgradeSwap.Fallback
         if (active.duration > 0 && active.duration - active.currentPosition < SWITCH_LEFT_MS) return UpgradeSwap.Fallback
-        fun live() = active.exactPlayheadMs() ?: active.currentPosition.toDouble()
-
         val own = activeLane
         val lane = spareLane
+        fun reported() = active.exactPlayheadMs() ?: active.currentPosition.toDouble()
+        // Both by the same clock, their audio tracks': Media3's word for a position is some 50 ms beside it.
+        fun live() = reported().let { at -> own.clock.heardMs()?.takeIf { abs(it - at) < 400 } ?: at }
         val tapped = live().toLong()
         val from = tapped - SWITCH_BACK_MS
         // Just begun, or just moved to: there is nothing to compare yet, and Apple's word has to do.
@@ -6263,7 +6269,7 @@ class PlaybackService : MediaLibraryService() {
             val late = behind ?: 0.0
             val sure = (heard != null || VersionShift.named(mediaId) != null) && abs(late) <= SWITCH_NEAR_MS
             val fadeMs = if (!sure) SWITCH_DIP_MS else if (abs(late) <= SWITCH_CLOSE_MS) SWITCH_BLEND_MS else SWITCH_BLEND_MS / 2
-            TrackLog.d("BitChord", "it runs ${late.toLong()}ms behind (allowed ${allowed}ms for its start), blend ${fadeMs}ms", about = mediaId)
+            TrackLog.d("BitChord", "it runs ${late.toLong()}ms behind (allowed ${allowed}ms for its start), blend ${fadeMs}ms; the old one says ${(reported() - live()).toLong()}ms more than is heard of it", about = mediaId)
 
             var progress = 0f
             var tick = SystemClock.elapsedRealtime()
@@ -9878,6 +9884,18 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun crossfadeBlocked(): Boolean = exclusiveUsbWanted()
 
+    private var headsetKeysJob: Job? = null
+
+    /** See [com.music.bitchord.playback.usb.HeadsetKeys]; only once the DAC is ours, or it would hold it open itself. */
+    private fun claimHeadsetKeys() {
+        headsetKeysJob?.cancel()
+        headsetKeysJob = scope.launch {
+            delay(HEADSET_KEYS_AFTER_MS)
+            if (!exclusiveUsb.isActive() || player?.isPlaying != true) return@launch
+            withContext(Dispatchers.IO) { com.music.bitchord.playback.usb.HeadsetKeys.claim() }
+        }
+    }
+
     /** A blend already running when its output stops allowing one ends now. */
     private fun endBlendIfBlocked() {
         if (crossfade?.isTransitioning() == true && crossfadeBlocked()) crossfade?.onSkipRequested()
@@ -12907,6 +12925,9 @@ class PlaybackService : MediaLibraryService() {
         /** Two versions at the same spot, one over the other; and one after the other where the spot is a guess. */
         const val SWITCH_BLEND_MS = 160L
         const val SWITCH_DIP_MS = 260L
+
+        /** After the music starts: the DAC has been taken over by then. */
+        const val HEADSET_KEYS_AFTER_MS = 500L
 
         /**
          * How long the second look waits for the playing track to report its

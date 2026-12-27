@@ -3317,11 +3317,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Saves a real image as the playlist's Auris cover.
+     * Saves a real image as the playlist's cover in Appix.
      *
      * Apple's cloud artwork path needs a store-enrolled account. Until that
      * covers this slot, the addon stores the image and serves it in playlist
-     * metadata; the result says "Saved in Auris only" rather than claiming a
+     * metadata; the message says "Saved in Appix only" rather than claiming a
      * sync Apple did not perform.
      */
     private val _appleCoverUpdate = MutableStateFlow<AppleCoverUpdate?>(null)
@@ -3346,7 +3346,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _appleCoverUpdate.value = AppleCoverUpdate(
                         playlistId = playlistId,
                         ok = true,
-                        message = result.message.ifBlank { appText("Saved in Appix only") },
+                        message = appText("Saved in Appix only"),
                         url = result.url,
                     )
                 },
@@ -3372,7 +3372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _appleCoverUpdate.value = AppleCoverUpdate(
                             playlistId = playlistId,
                             ok = true,
-                            message = result.message.ifBlank { appText("Cover reset in Appix") },
+                            message = appText("Cover reset in Appix"),
                         )
                     },
                     onFailure = { failure ->
@@ -3390,17 +3390,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleCoverUpdate.value = null
     }
 
+    /**
+     * The new cover on every list that shows the playlist, at once. Then the lists are read again: the copies
+     * kept for a first frame must have it too, and after a reset Apple's own cover comes from there.
+     */
     private fun applyAppleCover(playlistId: String, url: String) {
+        showAppleCover(playlistId, url.takeIf { it.isNotBlank() }, emptyList())
+        viewModelScope.launch {
+            com.music.bitchord.data.apple.AppleSources.handle()?.let { handle ->
+                com.music.bitchord.data.apple.AppleSources.libraryAll(handle, "playlists").getOrNull()
+                    ?.firstOrNull { it.id == playlistId }
+                    ?.let { showAppleCover(playlistId, it.artworkURL, it.mosaicArtworkURLs) }
+            }
+            libraryStale = true
+            loadAppleLibrary()
+        }
+    }
+
+    private fun showAppleCover(playlistId: String, url: String?, mosaic: List<String>) {
         val browseId = com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + playlistId
         _detailStack.value = _detailStack.value.map { page ->
-            if (page.browseId == browseId) {
-                page.copy(thumbnailUrl = url.takeIf { it.isNotBlank() })
-            } else {
-                page
-            }
+            val shown = page.copy(sections = page.sections.withPlaylistCover(browseId, url, mosaic))
+            if (page.browseId == browseId) shown.copy(thumbnailUrl = url, mosaicArtworkUrls = mosaic) else shown
         }
-        libraryStale = true
-        loadAppleLibrary()
+        (_appleLibrary.value as? UiState.Success)?.data?.let {
+            _appleLibrary.value = UiState.Success(it.copy(recentlyAdded = it.recentlyAdded.withPlaylistCover(browseId, url, mosaic)))
+        }
+        (_home.value as? UiState.Success)?.data?.let { _home.value = UiState.Success(it.withPlaylistCover(browseId, url, mosaic)) }
+        _applePlaylists.value = _applePlaylists.value.map {
+            if (it.playlistId == playlistId) it.copy(thumbnailUrl = url, mosaicArtworkUrls = mosaic) else it
+        }
     }
 
     /**

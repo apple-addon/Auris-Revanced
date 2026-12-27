@@ -288,6 +288,7 @@ object LocalMediaRepository {
         synchronized(scanLock) {
             if (observersInstalled) return
             observersInstalled = true
+            watchMediaStore(context.applicationContext)
             val dirs = linkedSetOf<File>()
             runCatching {
                 val musicRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
@@ -316,6 +317,23 @@ object LocalMediaRepository {
             // observer: try again on the next read instead of waiting out TTLs.
             observersInstalled = observers.isNotEmpty()
         }
+    }
+
+    private var mediaStoreWatched = false
+
+    /** Music arrives in any folder (Quick Share, a browser, a cable): the phone's own list says when, wherever it is. */
+    private fun watchMediaStore(context: Context) {
+        if (mediaStoreWatched) return
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                true,
+                object : android.database.ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) = invalidateLocalMusicCache()
+                },
+            )
+        }.onSuccess { mediaStoreWatched = true }
+            .onFailure { Log.w(TAG, "Could not watch the phone's music list: ${it.message}") }
     }
 
     private fun scanLocalMusic(context: Context): List<Song> {
