@@ -322,8 +322,18 @@ class PrecisionAudioSink(
      * first, it is an ordinary song to everything after, effects included;
      * folded after the engine, as it was, every effect was skipped.
      */
+    /** The sound as it leaves the decoder, or null for a bitstream. */
+    private var decoded: Format? = null
+    private var notedUs = Long.MIN_VALUE
+
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        dspChain.lane.clock.songStartsUs = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
+        decoded = format.takeIf { it.sampleMimeType == null || it.sampleMimeType == MimeTypes.AUDIO_RAW }
         foldedBuffer = null
         val wide = format.channelCount > MAX_CHANNELS &&
             (format.sampleMimeType == null || format.sampleMimeType == MimeTypes.AUDIO_RAW) &&
@@ -1328,6 +1338,20 @@ class PrecisionAudioSink(
         presentationTimeUs: Long,
         encodedAccessUnitCount: Int,
     ): Boolean {
+        val lane = dspChain.lane
+        val atMs = lane.clock.songMs(presentationTimeUs)
+        val say = lane.gate.ask(atMs)
+        if (say == SoundGate.Say.WAIT) return false
+        // The renderer offers a buffer again until it is taken: noted once.
+        if (presentationTimeUs != notedUs) {
+            notedUs = presentationTimeUs
+            decoded?.let { lane.trail.write(inputBuffer, atMs, it.sampleRate, it.channelCount, it.pcmEncoding) }
+        }
+        if (say == SoundGate.Say.SWALLOW) {
+            inputBuffer.position(inputBuffer.limit())
+            return true
+        }
+        lane.clock.wrote(presentationTimeUs)
         val from = foldFrom ?: return handleEngineBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
         // Refused, the renderer offers the same buffer again: what is left of
         // its folded copy goes first, not a second copy.
@@ -1847,6 +1871,8 @@ class PrecisionAudioSink(
         if (remasterStage != null) remasterResampler.reset()
         processedEndUs = C.TIME_UNSET
         dspChain.lane.leadUs = 0L
+        dspChain.lane.clock.flushed()
+        notedUs = Long.MIN_VALUE
         outputByteBuffer.clear()
         outputByteBuffer.flip()
         audioBlock.clear()

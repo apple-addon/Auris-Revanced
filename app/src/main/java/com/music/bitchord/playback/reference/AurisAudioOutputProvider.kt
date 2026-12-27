@@ -47,6 +47,8 @@ class AurisAudioOutputProvider(
      * as well would give the endpoint two owners.
      */
     private val legacyUsbExclusive: () -> Boolean = { false },
+    /** Every audio track opened for this player. */
+    private val onTrack: (AudioTrack) -> Unit = {},
 ) : ForwardingAudioOutputProvider(
     AudioTrackAudioOutputProvider.Builder(context.applicationContext)
         // Ask the platform for its fast path. Without this the media
@@ -142,7 +144,10 @@ class AurisAudioOutputProvider(
     /** Lets the equalizer shorten this output's queue while it is open. */
     private fun AudioOutput.followed(config: AudioOutputProvider.OutputConfig): AudioOutput {
         (this as? androidx.media3.exoplayer.audio.AudioTrackAudioOutput)
-            ?.let { com.music.bitchord.playback.audio.QuickEffects.follow(it.audioTrack) }
+            ?.let {
+                com.music.bitchord.playback.audio.QuickEffects.follow(it.audioTrack)
+                onTrack(it.audioTrack)
+            }
         return if (com.music.bitchord.BuildConfig.DEBUG) {
             com.music.bitchord.playback.audio.OutputMeter(this, config.encoding, Integer.bitCount(config.channelMask), config.sampleRate)
         } else {

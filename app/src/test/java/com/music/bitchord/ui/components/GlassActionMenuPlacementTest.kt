@@ -35,15 +35,26 @@ class GlassActionMenuPlacementTest {
         val slot = glassMenuSlot(lowTop, lowBottom, top, bottom, gap, minRoom)
         // Far taller than the room: the measured height is the cap.
         val height = slot.maxHeight
-        val y = glassMenuY(slot, height)
+        val y = glassMenuY(slot, height, top, bottom)
         assertEquals("starts exactly at the top of the band", top, y)
         assertEquals("ends one gap above the button", lowTop - gap, y + height)
+    }
+
+    /** The player's menu on the S24: two rows more than the room under its button. */
+    @Test
+    fun aMenuTallerThanTheRoomMovesOverItsButtonInsteadOfScrolling() {
+        val below = glassMenuSlot(anchorTop = 600, anchorBottom = 688, top = top, bottom = bottom, gap = gap, minRoom = minRoom)
+        val tall = below.maxHeight + 150
+        assertEquals("its foot at the band's end", bottom, glassMenuY(below, tall, top, bottom) + tall)
+        val above = glassMenuSlot(lowTop, lowBottom, top, bottom, gap, minRoom)
+        assertEquals("its head at the band's start", top, glassMenuY(above, above.maxHeight + 60, top, bottom))
+        assertEquals("never out of it", top, glassMenuY(below, bottom - top + 500, top, bottom))
     }
 
     @Test
     fun aShortMenuAboveTheButtonStandsOnIt() {
         val slot = glassMenuSlot(lowTop, lowBottom, top, bottom, gap, minRoom)
-        val y = glassMenuY(slot, 400)
+        val y = glassMenuY(slot, 400, top, bottom)
         assertEquals(lowTop - gap - 400, y)
     }
 
@@ -51,7 +62,7 @@ class GlassActionMenuPlacementTest {
     fun aButtonNearTheTopOpensDownwardsAndStaysAboveTheBandsBottom() {
         val slot = glassMenuSlot(100, 188, top, bottom, gap, minRoom)
         assertTrue(slot.below)
-        val y = glassMenuY(slot, slot.maxHeight)
+        val y = glassMenuY(slot, slot.maxHeight, top, bottom)
         assertEquals(188 + gap, y)
         assertEquals(bottom, y + slot.maxHeight)
     }
@@ -68,12 +79,12 @@ class GlassActionMenuPlacementTest {
         // The button sits above the band [40, 60] entirely.
         val slot = glassMenuSlot(anchorTop = 0, anchorBottom = 8, top = 40, bottom = 60, gap = gap, minRoom = minRoom)
         assertTrue(slot.maxHeight >= 0)
-        val y = glassMenuY(slot, slot.maxHeight)
+        val y = glassMenuY(slot, slot.maxHeight, 40, 60)
         assertTrue("top $y inside the band", y >= 40)
         assertTrue("bottom ${y + slot.maxHeight} inside the band", y + slot.maxHeight <= 60)
         // And below it.
         val under = glassMenuSlot(anchorTop = 90, anchorBottom = 98, top = 40, bottom = 60, gap = gap, minRoom = minRoom)
-        val underY = glassMenuY(under, under.maxHeight)
+        val underY = glassMenuY(under, under.maxHeight, 40, 60)
         assertTrue(underY >= 40 && underY + under.maxHeight <= 60)
     }
 
@@ -111,7 +122,7 @@ class GlassActionMenuPlacementTest {
         val safeTop = glassMenuSafeStart(inset = 110, hostStart = 0) + 12
         val safeBottom = glassMenuSafeEnd(2400, 2400, 63, 0) - 12
         val slot = glassMenuSlot(lowTop, lowBottom, safeTop, safeBottom, gap, minRoom)
-        val y = glassMenuY(slot, slot.maxHeight)
+        val y = glassMenuY(slot, slot.maxHeight, safeTop, safeBottom)
         assertEquals(safeTop, y)
     }
 

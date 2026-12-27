@@ -23,4 +23,13 @@ class OutputLane {
      */
     @Volatile
     var leadUs: Long = 0L
+
+    /** What of this player's sound is heard right now. */
+    val clock = TrackClock()
+
+    /** What it has sounded like over the last seconds. */
+    val trail = SoundTrail()
+
+    /** Shut while this player listens ahead in silence; see [SoundGate]. */
+    val gate = SoundGate()
 }

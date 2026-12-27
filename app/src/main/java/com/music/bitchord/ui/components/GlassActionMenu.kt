@@ -189,19 +189,21 @@ fun GlassActionMenu(
                     ) - marginPx
                     val menuWidthPx = menuWidth.roundToPx()
                         .coerceAtMost((right - left).coerceAtLeast(0))
+                    // Never under the status bar, the cutout or the
+                    // gesture bar: the band is the window's safe area
+                    // in this host's coordinates, less the margins.
+                    val highest = glassMenuSafeStart(safeDrawing.getTop(this), hostOffsetInWindow.y) + marginPx
+                    val lowest = glassMenuSafeEnd(
+                        hostSize = heightPx,
+                        windowSize = windowInfo.containerSize.height,
+                        inset = safeDrawing.getBottom(this),
+                        hostStart = hostOffsetInWindow.y,
+                    ) - marginPx
                     val slot = glassMenuSlot(
                         anchorTop = anchor.top,
                         anchorBottom = anchor.bottom,
-                        // Never under the status bar, the cutout or the
-                        // gesture bar: the band is the window's safe area
-                        // in this host's coordinates, less the margins.
-                        top = glassMenuSafeStart(safeDrawing.getTop(this), hostOffsetInWindow.y) + marginPx,
-                        bottom = glassMenuSafeEnd(
-                            hostSize = heightPx,
-                            windowSize = windowInfo.containerSize.height,
-                            inset = safeDrawing.getBottom(this),
-                            hostStart = hostOffsetInWindow.y,
-                        ) - marginPx,
+                        top = highest,
+                        bottom = lowest,
                         gap = gapPx,
                         minRoom = MENU_MIN_ROOM.roundToPx(),
                     )
@@ -210,11 +212,11 @@ fun GlassActionMenu(
                         Constraints(
                             minWidth = menuWidthPx,
                             maxWidth = menuWidthPx,
-                            maxHeight = slot.maxHeight,
+                            maxHeight = (lowest - highest).coerceAtLeast(slot.maxHeight),
                         ),
                     )
                     val x = glassMenuX(anchor.right, left, right, menuWidthPx)
-                    val y = glassMenuY(slot, placeable.height)
+                    val y = glassMenuY(slot, placeable.height, highest, lowest)
                     layout(widthPx, heightPx) { placeable.place(x, y) }
                 }
                 .graphicsLayer {
@@ -302,9 +304,13 @@ internal fun glassMenuSlot(
  */
 internal data class GlassMenuSlot(val below: Boolean, val maxHeight: Int, val edge: Int)
 
-/** The menu's top: hung from the slot's top edge, or standing on its bottom one. */
-internal fun glassMenuY(slot: GlassMenuSlot, menuHeight: Int): Int =
-    if (slot.below) slot.edge else slot.edge - menuHeight
+/**
+ * The menu's top: hung from the slot's top edge, or standing on its bottom one. One that needs more room than
+ * there is on that side moves over its button rather than be cut short and scroll (2026-12-27, user: the
+ * player's menu, two rows short on the S24).
+ */
+internal fun glassMenuY(slot: GlassMenuSlot, menuHeight: Int, top: Int, bottom: Int): Int =
+    (if (slot.below) slot.edge else slot.edge - menuHeight).coerceAtMost(bottom - menuHeight).coerceAtLeast(top)
 
 /**
  * The menu's left: right edge on the button's, kept inside [left]..[right],

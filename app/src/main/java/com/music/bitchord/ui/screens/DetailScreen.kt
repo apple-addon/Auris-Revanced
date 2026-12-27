@@ -2801,7 +2801,8 @@ private fun AppleReleaseHeader(
         val coverSide = (maxWidth - if (uber) 144.dp else 136.dp).coerceAtMost(coverLimit).coerceAtLeast(0.dp)
 
         val cover: @Composable (Dp) -> Unit = { coverSide ->
-            if (page.thumbnailUrl != null) {
+            // A playlist always has one: its songs' covers where it has none of its own, a note until they are there.
+            if (page.thumbnailUrl != null || isPlaylist) {
                 val coverShape = RoundedCornerShape(14.dp)
                 // Never the square first and the tall moving header after
                 // it: until the page says which it has, its place is empty.

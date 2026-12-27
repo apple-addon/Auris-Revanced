@@ -1284,9 +1284,6 @@ object AudioCache {
     /** Set once the player exists; read-ahead resolves streams the same way. */
     private var upstreamFactory: DataSource.Factory? = null
 
-    /** The network itself, for an address already in hand; see [lookInto]. */
-    @Volatile var plainUpstream: DataSource.Factory? = null
-
     fun setUpstream(factory: DataSource.Factory) {
         upstreamFactory = factory
     }
@@ -3333,104 +3330,6 @@ object AudioCache {
      */
     fun dataSourceForKey(uri: Uri, cacheKey: String): MediaDataSource =
         renditionDataSource(uri, Rendition(cacheKey, contentLength = 0L, cachedPrefix = 0L))
-
-    /**
-     * A short look into [uri]'s file: what is on the phone is read there, the rest is fetched and not kept. What
-     * a player is just loading cannot be read yet: its cache file is closed only every few megabytes.
-     *
-     * The rest comes straight from [address], the one the player has for this version. Asked for through the
-     * player's own resolver, the look could be answered first and pin the song to the version that is being left.
-     */
-    fun lookInto(uri: Uri, address: Uri?, headers: Map<String, String>): MediaDataSource = Pieces(
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(
-                plainUpstream?.takeIf { address != null }?.let { plain ->
-                    androidx.media3.datasource.ResolvingDataSource.Factory(plain) { spec ->
-                        spec.buildUpon().setUri(requireNotNull(address)).setHttpRequestHeaders(headers).build()
-                    }
-                } ?: NoUpstream,
-            )
-            .setCacheWriteDataSinkFactory(null)
-            .setCacheKeyFactory(keyFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            .createDataSource(),
-        uri,
-        contentLengthOf(uri),
-    )
-
-    /**
-     * Read in large pieces that are kept: the platform's extractor jumps about in a file by a few bytes at a time,
-     * and with a request for every jump a look at 1.5 s of music took two seconds (POCO, 2026-12-27).
-     */
-    private class Pieces(private val from: DataSource, private val uri: Uri, private var whole: Long) : MediaDataSource() {
-        private val pieces = HashMap<Long, ByteArray>()
-        private var ended = Long.MAX_VALUE
-
-        @Synchronized
-        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-            if (size == 0) return 0
-            if (position >= ended) return -1
-            val number = position / PIECE
-            val piece = pieces[number] ?: fetch(number) ?: return -1
-            val at = (position - number * PIECE).toInt()
-            if (at >= piece.size) return -1
-            val count = minOf(size, piece.size - at)
-            piece.copyInto(buffer, offset, at, at + count)
-            return count
-        }
-
-        /** The head of the file is one piece; of the music itself several are asked for at once. */
-        private fun fetch(number: Long): ByteArray? {
-            val start = number * PIECE
-            val wanted = (if (number == 0L) 1 else AT_ONCE) * PIECE.toLong()
-            val length = if (whole > 0) minOf(wanted, whole - start) else wanted
-            if (length <= 0) return null
-            val got = ByteArray(length.toInt())
-            var read = 0
-            try {
-                if (whole > 0) {
-                    from.open(DataSpec.Builder().setUri(uri).setPosition(start).setLength(length).build())
-                } else {
-                    // Asked for without an end, the answer names the file's length: the extractor takes no file without one.
-                    val rest = from.open(DataSpec.Builder().setUri(uri).setPosition(start).build())
-                    if (rest > 0) whole = start + rest
-                }
-                while (read < got.size) {
-                    val n = from.read(got, read, got.size - read)
-                    if (n == C.RESULT_END_OF_INPUT) break
-                    read += n
-                }
-            } catch (error: IOException) {
-                if (read == 0) return null
-            } finally {
-                runCatching { from.close() }
-            }
-            if (read < got.size) ended = start + read
-            var at = 0
-            while (at < read) {
-                pieces[number + at / PIECE] = got.copyOfRange(at, minOf(at + PIECE, read))
-                at += PIECE
-            }
-            return pieces[number]
-        }
-
-        @Synchronized
-        override fun getSize(): Long {
-            if (whole <= 0) pieces[0L] = pieces[0L] ?: fetch(0L) ?: return -1L
-            return if (whole > 0) whole else -1L
-        }
-
-        @Synchronized
-        override fun close() {
-            pieces.clear()
-        }
-
-        private companion object {
-            const val PIECE = 128 * 1024
-            const val AT_ONCE = 4
-        }
-    }
 
     /**
      * Never fetches. For a fully cached rendition nothing should reach this; for

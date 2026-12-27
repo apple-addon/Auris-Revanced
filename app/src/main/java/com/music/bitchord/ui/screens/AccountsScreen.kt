@@ -239,12 +239,12 @@ private fun AccountHeader(name: String, subtitle: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 60.dp)
-            .padding(top = 12.dp)
+            .padding(top = 8.dp)
             .clip(GroupShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 2.dp),
     ) {
-        AppleAccountAvatar(size = 56.dp)
+        AppleAccountAvatar(size = 52.dp)
         Text(
             text = name,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),

@@ -77,7 +77,7 @@ internal fun SettingsCategoryIndex(
     InTurn {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp),
         ) {
             Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts)
             Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan)
@@ -87,7 +87,7 @@ internal fun SettingsCategoryIndex(
     @Composable
     fun page(page: SettingsPage, icon: ImageVector) = IndexRow(icon, stringResource(page.titleRes)) { onOpen(page.id) }
     InTurn {
-        SettingsGroup(topSpacing = 12.dp) {
+        SettingsGroup(topSpacing = 10.dp) {
             page(SettingsPage.GENERAL, Icons.Rounded.Settings)
             RowDivider()
             IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), onOpenAudiophiles)
@@ -96,7 +96,7 @@ internal fun SettingsCategoryIndex(
         }
     }
     InTurn {
-        SettingsGroup(topSpacing = 10.dp) {
+        SettingsGroup(topSpacing = 8.dp) {
             page(SettingsPage.APPEARANCE, Icons.Rounded.Palette)
             RowDivider()
             page(SettingsPage.HOME_LIBRARY, Icons.Rounded.Home)
@@ -105,7 +105,7 @@ internal fun SettingsCategoryIndex(
         }
     }
     InTurn {
-        SettingsGroup(topSpacing = 10.dp) {
+        SettingsGroup(topSpacing = 8.dp) {
             page(SettingsPage.ADVANCED, Icons.Rounded.Tune)
             RowDivider()
             IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), onSupport)
@@ -124,8 +124,8 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
             .clip(GroupShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 6.dp, vertical = 5.dp),
     ) {
         Box {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(21.dp))
@@ -148,8 +148,9 @@ private fun IndexRow(icon: ImageVector, title: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 46.dp)
-            .padding(horizontal = ROW_INSET, vertical = 4.dp),
+            // Eight of these and the line under them stand on one screen of the S24, over the mini player.
+            .heightIn(min = 43.dp)
+            .padding(horizontal = ROW_INSET, vertical = 3.dp),
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(ICON_SIZE))
         Spacer(Modifier.width(ICON_GAP))
