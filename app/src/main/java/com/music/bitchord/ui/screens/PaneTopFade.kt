@@ -55,11 +55,12 @@ internal fun TellPane(place: () -> Int) {
  * faded while the pane stands at its beginning: its first rows are up there beside the buttons (2026-12-28).
  */
 @Composable
-internal fun FadingPane(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun FadingPane(modifier: Modifier = Modifier, fades: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val moved = remember { PaneMoved() }
     Box(modifier.nestedScroll(moved)) {
         CompositionLocalProvider(LocalPaneMoved provides moved) { content() }
-        BottomFadeScrim(
+        // Asked inside, so that a turned phone keeps the page under it as it is.
+        if (fades) BottomFadeScrim(
             Modifier
                 .align(Alignment.TopCenter)
                 .rotate(180f)

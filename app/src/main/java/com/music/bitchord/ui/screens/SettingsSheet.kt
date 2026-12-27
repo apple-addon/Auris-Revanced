@@ -155,7 +155,7 @@ fun SettingsScreen(
     beside: SettingsBeside? = null,
 ) {
     if (!LocalBigScreen.current) {
-        SettingsPane(
+        val pane = @Composable { SettingsPane(
             windowWidth = windowWidth,
             onAudioEditor = onAudioEditor,
             audioHubOpen = audioHubOpen,
@@ -177,7 +177,10 @@ fun SettingsScreen(
             onOpenCategory = onOpenCategory,
             categoryBack = categoryBack,
             onImportPlaylists = onImportPlaylists,
-        )
+        ) }
+        // The same shape as `BigScreen.oneRow` on a phone: its head stands beside the buttons.
+        val low = com.music.bitchord.ui.theme.windowHeightDp() < 480.dp && com.music.bitchord.ui.theme.windowWidthDp() >= 640.dp
+        FadingPane(Modifier.fillMaxSize(), fades = low) { pane() }
         return
     }
     // On a big screen the list and what is chosen from it stand side by side.

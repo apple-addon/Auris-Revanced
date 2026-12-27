@@ -4978,17 +4978,20 @@ private fun BitChordApp(
                 val bigPageList = detail?.takeIf { big.active && it.type != BrowseType.ARTIST && !overlayOverTabs(nav, sheets) }
                     ?.let { detailListStates.forPage(it.stackKey()) }
                 val twoLists = big.active && nav.showSettings && !nav.replayOverSettings && !nav.showListenTogether
+                // On a phone's side the list's head stands up there as well, and its pages fade by themselves.
+                val lowSettings = !big.active && big.oneRow && settingsRootKey == "settings" && nav.settingsSubScreen == null && !nav.replayOverSettings
                 val topFadeAlpha by remember(
                     artistListState,
                     bigPageList,
                     twoLists,
+                    lowSettings,
                     tabPageAtTop,
                     searchPageAtTop,
                     roomArtworkPage,
                     currentListState,
                 ) {
                     derivedStateOf {
-                        if (searchPageAtTop || roomArtworkPage || twoLists) return@derivedStateOf 0f
+                        if (searchPageAtTop || roomArtworkPage || twoLists || lowSettings) return@derivedStateOf 0f
                         if (bigPageList != null) {
                             return@derivedStateOf if (bigPageList.firstVisibleItemIndex > 0) 1f
                             else (bigPageList.firstVisibleItemScrollOffset / tabFadeRampPx).coerceIn(0f, 1f)
