@@ -180,7 +180,8 @@ internal fun LandscapeNowPlaying(
         val anchor = dockFrame.anchor ?: return null
         val host = dockFrame.host?.takeIf { it.isAttached } ?: return null
         val sleeve = dockFrame.landscapeArt?.takeIf { it.isAttached } ?: return null
-        val offset = (dock.offset() ?: return null).toInt().toFloat()
+        val offset = dock.offset() ?: return null
+        val placed = dock.placedOffset() ?: return null
         val travel = dock.sheetTravel.takeIf { it > 0f } ?: return null
         if (sleeve.size.width <= 0) return null
         // Where it is drawn: beside the words of a big screen it is smaller than it is laid out.
@@ -191,7 +192,7 @@ internal fun LandscapeNowPlaying(
         // In the player's own pixels, where it sits this frame.
         return LandscapeDockPose(
             left = rect.left - anchor.x,
-            top = rect.top - anchor.y - offset,
+            top = rect.top - anchor.y - placed,
             scale = rect.width / sleeve.size.width,
         )
     }

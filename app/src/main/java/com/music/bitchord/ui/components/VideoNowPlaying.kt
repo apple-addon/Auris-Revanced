@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
@@ -122,15 +124,91 @@ fun VideoSessionPlayer() {
     // turns the screen, and the phone's setting is back when it closes.
     val session = active ?: return
     if (stage != VideoSession.Stage.PLAYER) return
+    val mode = com.music.bitchord.ui.motion.rememberMotionMode()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val slide = remember(session, mode) { VideoSlide(scope, mode, fromBar = VideoSession.cameFromBar) }
     Dialog(
-        onDismissRequest = VideoSession::toMini,
+        onDismissRequest = { slide.fold() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        BackHandler(onBack = VideoSession::toMini)
-        Box(Modifier.fillMaxSize()) {
-            VideoPlayerPage(session)
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        // The page moves by itself. The window's own fade lay over that, and its dim was set anew by the system for every
+        // step of a finger: both here are one drawing now.
+        androidx.compose.runtime.SideEffect {
+            window?.setWindowAnimations(0)
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+        BackHandler(onBack = { slide.fold() })
+        LaunchedEffect(slide) { slide.rise() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(Color.Black, alpha = 0.6f * (1f - slide.down)) },
+        ) {
+            VideoPlayerPage(session, slide)
             VideoTurnAsked(onAgain = {}, onClose = {})
         }
+    }
+}
+
+/**
+ * The video's page between the bar and its own place, on the spring the music player goes by. It stood there all at once
+ * and faded, its picture a black square before the rest of it, and a step back cut it off (2026-12-28).
+ */
+internal class VideoSlide(
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val mode: com.music.bitchord.data.settings.MotionMode,
+    fromBar: Boolean,
+    private val folded: () -> Unit = VideoSession::toMini,
+) {
+    /** 0 in its place, 1 below the screen. */
+    var down by mutableFloatStateOf(if (fromBar) 1f else 0f)
+        private set
+
+    private var going: kotlinx.coroutines.Job? = null
+    private var folding = false
+
+    fun rise(speed: Float = 0f) {
+        if (folding || down == 0f) return
+        going?.cancel()
+        going = scope.launch { go(0f, speed) }
+    }
+
+    /** Down into the bar, going on as fast as the finger let go of it ([speed], in screens a second). */
+    fun fold(speed: Float = 0f) {
+        if (folding) return
+        folding = true
+        going?.cancel()
+        going = scope.launch {
+            try {
+                go(1f, speed)
+            } finally {
+                folded()
+            }
+        }
+    }
+
+    /** A finger moves it by [by] of the screen. */
+    fun drag(by: Float) {
+        if (folding) return
+        going?.cancel()
+        down = (down + by).coerceIn(0f, 1f)
+    }
+
+    fun letGo(speed: Float) {
+        if (down > 0.25f || speed > 0.8f) fold(speed) else rise(speed)
+    }
+
+    private suspend fun go(to: Float, speed: Float) {
+        androidx.compose.animation.core.animate(
+            initialValue = down,
+            targetValue = to,
+            initialVelocity = speed,
+            animationSpec = com.music.bitchord.ui.motion.frameSafe(
+                com.music.bitchord.ui.motion.MotionSpec.spring(mode, 195f, 1f, 0.001f),
+            ),
+        ) { value, _ -> down = value.coerceIn(0f, 1f) }
+        down = to
     }
 }
 
@@ -152,7 +230,7 @@ internal fun videoBeside(width: Float, height: Float, aspect: Float, cutoutLeft:
 }
 
 @Composable
-private fun VideoPlayerPage(session: VideoSession.Active) {
+private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
     val player = session.player
     val clock = rememberVideoClock(player, session.durationMs)
     KeepScreenOn(running = clock.playing)
@@ -177,43 +255,21 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
     // finishes. A real layout offset, not a drawn one, so the video's
     // surface moves with the page. The dim over the page behind fades as it
     // is pulled, so the series page shows through as in Apple Music.
-    var pullY by remember { mutableFloatStateOf(0f) }
-    var pageHeightPx by remember { mutableFloatStateOf(1f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-    androidx.compose.runtime.SideEffect {
-        dialogWindow?.setDimAmount(0.6f * (1f - pullY / pageHeightPx).coerceIn(0f, 1f))
-    }
+    val pageHeightPx = remember { mutableFloatStateOf(1f) }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .onSizeChanged { pageHeightPx = it.height.toFloat().coerceAtLeast(1f) }
-            .offset { androidx.compose.ui.unit.IntOffset(0, pullY.toInt()) }
+            .onSizeChanged { pageHeightPx.floatValue = it.height.toFloat().coerceAtLeast(1f) }
+            .layout { measurable, constraints ->
+                val page = measurable.measure(constraints)
+                layout(page.width, page.height) { page.place(0, kotlin.math.round(slide.down * page.height).toInt()) }
+            }
             .draggable(
                 orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
                 state = androidx.compose.foundation.gestures.rememberDraggableState { delta ->
-                    pullY = (pullY + delta).coerceAtLeast(0f)
+                    slide.drag(delta / pageHeightPx.floatValue)
                 },
-                onDragStopped = { velocity ->
-                    if (pullY > pageHeightPx * 0.25f || velocity > 1800f) {
-                        try {
-                            androidx.compose.animation.core.animate(
-                                pullY, pageHeightPx,
-                                animationSpec = androidx.compose.animation.core.tween(160),
-                            ) { value, _ -> pullY = value }
-                        } finally {
-                            VideoSession.toMini()
-                            pullY = 0f
-                        }
-                    } else {
-                        scope.launch {
-                            androidx.compose.animation.core.animate(
-                                pullY, 0f,
-                                animationSpec = androidx.compose.animation.core.spring(),
-                            ) { value, _ -> pullY = value }
-                        }
-                    }
-                },
+                onDragStopped = { velocity -> slide.letGo(velocity / pageHeightPx.floatValue) },
             )
             .background(Color.Black),
     ) {

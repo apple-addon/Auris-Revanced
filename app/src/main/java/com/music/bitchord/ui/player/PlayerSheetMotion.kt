@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.WindowInfo
 import com.music.bitchord.ui.components.GlassMotion
 import com.music.bitchord.ui.components.MiniPlayerPull
@@ -64,6 +65,10 @@ private const val BACK_PREVIEW = 0.1f
 
 /** Longer than any tap: past this a prepared player that was not opened is put away. */
 private const val FORGET_TOUCH_MS = 900L
+
+/** A frame that took no longer than this came on time, on a screen of 60 as well, and after so many it goes anyway. */
+private const val CALM_FRAME_NANOS = 25_000_000L
+private const val CALM_FRAMES = 4
 
 /** How long a panel waits to be laid out before an open starts regardless. */
 private const val LAYOUT_WAIT_MS = 300L
@@ -195,6 +200,7 @@ class PlayerSheetMotion(
             GlassMotion.sheet.moved()
             settle = scope.launch {
                 withTimeoutOrNull(LAYOUT_WAIT_MS) { snapshotFlow { laidOut }.first { it } }
+                calm()
                 slide(from = held, to = 0f)
                 held = Float.NaN
                 GlassMotion.sheet.settled()
@@ -235,10 +241,24 @@ class PlayerSheetMotion(
             // The panel takes a frame or two to be laid out. Started before
             // then, the first stretch of the slide would happen to nothing.
             withTimeoutOrNull(LAYOUT_WAIT_MS) { snapshotFlow { laidOut }.first { it } }
+            calm()
             slide(from = travel, to = 0f)
             held = Float.NaN
             // Open, and still — the glass may capture live again.
             GlassMotion.sheet.settled()
+        }
+    }
+
+    /**
+     * The first frames of a player just built are long ones: its pictures and words are drawn for the first time. Setting
+     * off among them, it went in leaps. It waits on the bar, where nothing of it is seen, for a frame that comes on time.
+     */
+    private suspend fun calm() {
+        var last = withFrameNanos { it }
+        repeat(CALM_FRAMES) {
+            val now = withFrameNanos { it }
+            if (now - last < CALM_FRAME_NANOS) return
+            last = now
         }
     }
 

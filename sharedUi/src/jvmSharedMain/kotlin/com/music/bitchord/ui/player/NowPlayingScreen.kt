@@ -975,26 +975,10 @@ private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
 }
 
 /**
- * How far the title has travelled towards the mini player's own title, for a
- * sheet that is [progress] of the way through its travel.
- *
- * Home by 85% of the way. The sheet's own dimming has cleared the bar by
- * then, so the words this one is replacing are already lit when it arrives —
- * and the rest of the trip is short enough that the title is not sitting on
- * the bar while the player is still over it.
+ * How much of the player's own title and artist shows with the player [open] this far: gone where the bar's own come up,
+ * so the song is never named twice.
  */
-internal fun creditsTravel(progress: Float): Float = smoothStep(0f, 0.85f, progress)
-
-/**
- * How much of the title is still there, for the same [progress].
- *
- * It holds its own for the whole trip — the text must never be missing while
- * the sheet is moving, which is what a fade alone does to it — and dissolves
- * into the bar's own title over the last stretch, where the two are in the
- * same place and much the same size.
- */
-internal fun creditsHandoverAlpha(progress: Float): Float =
-    1f - smoothStep(0.85f, 1f, progress)
+internal fun namesStay(open: Float): Float = smoothStep(PLAYER_NAMES_GONE, 0.85f, open)
 
 /**
  * Whether a player given the whole of a window this wide is still narrow enough
@@ -2383,7 +2367,6 @@ fun NowPlayingScreen(
         p = collapse.p,
         sleeveLayer = sleeveLayer,
         creditsLayer = creditsLayer,
-        density = density,
     )
 
     if (landscape) {

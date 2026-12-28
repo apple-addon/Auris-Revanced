@@ -511,28 +511,6 @@ internal fun Modifier.playerDockPill(dock: PlayerDock?): Modifier {
         .graphicsLayer { alpha = if (dock.panelShown) 0f else 1f }
 }
 
-/**
- * The mini player's title and artist as the other end of the player's own
- * credits — see [PlayerDock].
- *
- * Reports where the text is and how big its title is, so the full player's
- * title can fly into the bar and land on it rather than beside it. Nothing is
- * hidden here: the bar's own text is under the sheet for the whole trip, and
- * what the player draws on its way down is those same words arriving.
- */
-@Composable
-internal fun Modifier.playerDockText(dock: PlayerDock?, titleSizePx: Float): Modifier {
-    if (dock == null) return this
-    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    DisposableEffect(dock) {
-        onDispose { placed[0]?.let(dock::releaseMiniText) }
-    }
-    return this.onPlaced { coordinates ->
-        placed[0] = coordinates
-        dock.reportMiniText(coordinates, titleSizePx)
-    }
-}
-
 /** Frosted mini player that rides just above the floating tab bar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -623,11 +601,6 @@ fun MiniPlayer(
                 MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { dock?.coversMiniArt == true }
             }
             Spacer(Modifier.width(art.gap))
-            // The bar's title, reported for the handover: the player's own
-            // title flies here when the sheet closes, and lands on these words
-            // rather than near them. The title alone, not the whole column —
-            // the title is what has to arrive in the right place, and the
-            // artist line follows it into the bar on its own.
             // Apple: FootnoteEmphasized (13sp medium) over Caption1 (12sp).
             val titleStyle = if (apple) {
                 MaterialTheme.typography.titleMedium.copy(
@@ -638,15 +611,12 @@ fun MiniPlayer(
             } else {
                 MaterialTheme.typography.titleMedium
             }
-            val titlePx = with(LocalDensity.current) { titleStyle.fontSize.toPx() }
             Column(Modifier.weight(1f)) {
-                Box(Modifier.playerDockText(dock, titlePx)) {
-                    ExplicitSongTitle(
-                        song = song,
-                        style = titleStyle,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
+                ExplicitSongTitle(
+                    song = song,
+                    style = titleStyle,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
                 Text(
                     text = song.artist,
                     style = if (apple) {

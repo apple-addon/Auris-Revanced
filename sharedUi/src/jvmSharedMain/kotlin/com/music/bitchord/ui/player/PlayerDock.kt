@@ -54,14 +54,9 @@ class PlayerDock {
      * until the last moment, and lay over the first letters (2026-12-28).
      */
     fun namesAside(rtl: Boolean): Float {
-        // The player's own title flies into the plain bar and lands on these: two of them were seen (2026-12-28).
-        if (namesFly) return 0f
         val open = openFraction()
         return if (rtl) leftGoes.coerceAtMost(0f) * open else rightGoes.coerceAtLeast(0f) * open
     }
-
-    /** The player's own title and artist are on their way into the bar, as of the frame last drawn. */
-    internal var namesFly = false
 
     /** Whose [clipColor] it is: the song, and how the player lay. */
     internal var clipColorOf: String? = null
@@ -108,52 +103,6 @@ class PlayerDock {
     }
 
     internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
-
-    /**
-     * The mini player's title and artist, as last laid out.
-     *
-     * The other end of the credits' journey. The player's own title leaves
-     * the screen when the sheet closes and arrives in the bar, and the bar's
-     * text is in another window: the two are met in screen coordinates, the
-     * same way the cover is.
-     */
-    private var miniText: LayoutCoordinates? = null
-    private var miniTextTitlePx: Float = 0f
-
-    /**
-     * Reported by the mini player's text whenever it is placed.
-     *
-     * [titleSizePx] is the size of the bar's title in pixels, so the title
-     * that flies there can be scaled to meet it rather than to arrive beside
-     * it.
-     */
-    fun reportMiniText(coordinates: LayoutCoordinates, titleSizePx: Float) {
-        miniText = coordinates
-        miniTextTitlePx = titleSizePx
-    }
-
-    /** From the text leaving composition, so a stale rect is never flown to. */
-    fun releaseMiniText(coordinates: LayoutCoordinates) {
-        if (miniText === coordinates) {
-            miniText = null
-            miniTextTitlePx = 0f
-        }
-    }
-
-    internal fun hasMiniText(): Boolean = miniText?.isAttached == true
-
-    /** The bar's title and artist on screen, for the credits to land on. */
-    internal fun miniTextOnScreen(): Rect? {
-        val coordinates = miniText?.takeIf { it.isAttached } ?: return null
-        val size = coordinates.size.toSize()
-        return Rect(
-            coordinates.localToScreen(Offset.Zero),
-            coordinates.localToScreen(Offset(size.width, size.height)),
-        )
-    }
-
-    /** The bar's title size in pixels — see [reportMiniText]. */
-    internal fun miniTextTitlePx(): Float = miniTextTitlePx
 
     /**
      * Both corners mapped through every transform above the cover, not its
@@ -314,17 +263,34 @@ class PlayerDock {
         val offset = offset() ?: 0f
         val pill = miniPillInWindow()
         if (pill == null || pill.top <= 1f) {
-            return Rect(0f, offset, window.width, window.height + offset)
+            val top = kotlin.math.round(offset)
+            return Rect(0f, top, window.width, window.height + top)
         }
-        val progress = panelProgress(pill)
-        // The width catches up faster than the rise, so the screen's corners
-        // are covered well before halfway.
-        val wide = panelWideEase(progress)
-        val left = pill.left * (1f - wide)
-        val right = window.width - (window.width - pill.right) * (1f - wide)
-        val bottom = pill.bottom + (window.height - pill.bottom) * progress
-        return Rect(left, offset, right.coerceAtLeast(left + 1f), bottom.coerceAtLeast(offset + 1f))
+        return panelRect(pill, window, offset, panelProgress(pill))
     }
+
+    /** The head of the panel as it is placed this frame, on [panelRect]'s grid: how far down the player inside it stands. */
+    internal fun placedOffset(): Float? {
+        val offset = offset() ?: return null
+        val pill = miniPillInWindow()
+        if (pill == null || pill.top <= 1f) return kotlin.math.round(offset)
+        return onGrid(offset, panelGrid(pill.top, panelProgress(pill)))
+    }
+
+    /**
+     * Down to where the page is still to be seen while the panel lies over the whole width of the window; null while there
+     * is page beside the panel too. Below that nobody sees it, and it was painted all the same, under everything the player
+     * paints: a budget phone had time for every second frame (2026-12-28).
+     */
+    fun pageSeenDown(sheetCornerPx: Float): Float? {
+        if (!attached || !panelShown || panelFade < 1f) return null
+        val pill = miniPillInWindow() ?: return null
+        if (pill.top <= 1f || panelProgress(pill) < PANEL_WIDE_AT) return null
+        return (placedOffset() ?: return null) + panelCornerPx(sheetCornerPx) + 1f
+    }
+
+    /** What lies under the player on the panel. */
+    val floor: Color get() = clipColor ?: panelColor
 
     /** 0 on the pill (all glass), 1 once the plain panel has fully covered the glass. */
     fun panelFill(until: Float = PANEL_FILL_UNTIL): Float = (openFraction() / until).coerceIn(0f, 1f)
@@ -416,6 +382,34 @@ private const val PANEL_FILL_UNTIL = 0.2f
 
 /** How far open the panel is once it is the window's full width. */
 private const val PANEL_WIDE_AT = 0.8f
+
+/** The player's own title is gone by here, and the bar's own comes up from here: the song is never named twice. */
+const val PLAYER_NAMES_GONE = 0.45f
+
+/** The fraction of a pixel the panel's edges stand on: the bar's own on the lower half of the way, none above it. */
+private fun panelGrid(edge: Float, progress: Float): Float = if (progress < 0.5f) edge - kotlin.math.floor(edge) else 0f
+
+private fun onGrid(value: Float, grid: Float): Float = kotlin.math.round(value - grid) + grid
+
+/**
+ * The panel on its way between the bar ([pill]) and the whole [window].
+ *
+ * Every edge goes in whole pixels, counted from where the bar's own edge is. Placed at fractions and measured in whole
+ * pixels, its right and lower edges swung to and fro by up to a pixel from frame to frame, and so did the bar's names and
+ * buttons, which are placed from its edges and should not move at all (2026-12-28, user: "still jitter").
+ */
+internal fun panelRect(pill: Rect, window: Size, offset: Float, progress: Float): Rect {
+    // The width catches up faster than the rise, so the screen's corners
+    // are covered well before halfway.
+    val wide = panelWideEase(progress)
+    val across = panelGrid(pill.left, progress)
+    val down = panelGrid(pill.top, progress)
+    val left = onGrid(pill.left * (1f - wide), across)
+    val right = onGrid(window.width - (window.width - pill.right) * (1f - wide), across)
+    val top = onGrid(offset, down)
+    val bottom = onGrid(pill.bottom + (window.height - pill.bottom) * progress, down)
+    return Rect(left, top, right.coerceAtLeast(left + 1f), bottom.coerceAtLeast(top + 1f))
+}
 
 /** The panel's fill before the cover's colour is known. */
 val PANEL_FALLBACK_COLOR = Color(0xFF151517)

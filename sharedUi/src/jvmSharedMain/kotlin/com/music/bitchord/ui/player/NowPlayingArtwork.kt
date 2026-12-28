@@ -231,7 +231,10 @@ internal class SleeveGeometry(
         val mini = dock.miniArtOnScreen() ?: return null
         val anchor = dockFrame.anchor ?: return null
         val offset = dock.offset() ?: return null
-        dockFrame.offset = offset.toInt().toFloat()
+        // The player goes down in whole pixels and the cover between them. Worked out from one number cut to whole pixels,
+        // the cover missed its way by up to one, another one in every frame, and trembled as it landed (2026-12-28).
+        dockFrame.offset = dock.placedOffset() ?: return null
+        dockFrame.slide = offset
         return mini.translate(
             -(anchor.x + boxLeftPx),
             -(anchor.y + dockFrame.offset - bannerTopPx),
@@ -262,7 +265,7 @@ internal class SleeveGeometry(
     // the sheet has gone.
     fun towardsDock(rect: Rect, mini: Rect?): Rect {
         if (mini == null) return rect
-        val unridden = dockFrame.offset * (1f - dockFrame.ride)
+        val unridden = dockFrame.offset - dockFrame.slide * dockFrame.ride
         return lerp(mini, rect.translate(0f, -unridden), dockT())
     }
     // The banner's dissolve, firmed up into the cover's hard edge as
@@ -368,8 +371,9 @@ internal fun BoxScope.PortraitSleeve(
                 layout(0, 0) {
                     val x = rect.left.roundToInt()
                     val y = rect.top.roundToInt()
-                    dockFrame.portalLeft = (geometry.boxLeftPx + x).toFloat()
-                    dockFrame.portalScale = 1f
+                    // Laid out in whole pixels, drawn on its way between them.
+                    dockFrame.portalLeft = geometry.boxLeftPx + rect.left
+                    dockFrame.portalScale = if (placeable.width > 0) rect.width / placeable.width else 1f
                     // The box this sleeve sits in is lifted by the panel's
                     // header lift (a draw-time translation, see the player),
                     // and the portal draws outside the box, so it has to
@@ -379,7 +383,7 @@ internal fun BoxScope.PortraitSleeve(
                     // as the flight ended (2026-12-22, user). Blended by the
                     // flight, so the cover still starts exactly on the mini
                     // player's.
-                    dockFrame.portalTop = (y - geometry.bannerTopPx).toFloat() -
+                    dockFrame.portalTop = rect.top - geometry.bannerTopPx -
                         PANEL_HEADER_LIFT.toPx() * p() * dockT().coerceIn(0f, 1f)
                     placeable.place(x, y)
                 }

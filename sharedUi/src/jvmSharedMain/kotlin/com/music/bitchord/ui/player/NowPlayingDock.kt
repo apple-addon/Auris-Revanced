@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,25 +53,7 @@ internal fun Modifier.playerDockHost(
     p: () -> Float,
     sleeveLayer: GraphicsLayer,
     creditsLayer: GraphicsLayer,
-    density: Density,
 ): Modifier {
-    // Whether the title and artist are on their way into the mini player.
-    // Both ends of that decision have to agree: the credits are recorded
-    // instead of drawn, and the recorded layer is drawn over the sleeve, so
-    // one of them without the other loses the text entirely.
-    val creditsHandover: () -> Boolean = {
-        docking() && dock?.hasMiniText() == true
-    }
-
-    // How big the bar's title is compared with the player's. The title that
-    // flies between them is scaled by this, so it arrives at the size it is
-    // going to be rather than at the size it left.
-    val creditsTitleRatio: () -> Float = {
-        val mini = dock?.miniTextTitlePx() ?: 0f
-        val full = with(density) { CREDITS_TITLE_SIZE.toPx() }
-        if (mini > 0f && full > 0f) (mini / full).coerceIn(0.4f, 1.2f) else 1f
-    }
-
     return this
         .then(
             if (dock != null) {
@@ -94,7 +77,7 @@ internal fun Modifier.playerDockHost(
                     // (left and up): every close then parked the cover that
                     // much above the bar's own for as long as the panel stood
                     // on it, and the cover jumped down as the bar took over.
-                    val offset = dock.offset() ?: return@onGloballyPositioned
+                    val offset = dock.placedOffset() ?: return@onGloballyPositioned
                     val atRest = offset == 0f && dock.openFraction() >= 1f
                     if (dockFrame.anchor != null && dockFrame.anchorFor == coordinates.size &&
                         (dockFrame.anchorAtRest || !atRest)
@@ -103,7 +86,7 @@ internal fun Modifier.playerDockHost(
                     }
                     dockFrame.anchorFor = coordinates.size
                     dockFrame.anchorAtRest = atRest
-                    dockFrame.anchor = coordinates.positionOnScreen() - Offset(0f, offset.toInt().toFloat())
+                    dockFrame.anchor = coordinates.positionOnScreen() - Offset(0f, offset)
                     if (!dock.attached) dock.attached = true
                 }
             } else {
@@ -120,53 +103,12 @@ internal fun Modifier.playerDockHost(
                     val portalScale = dockFrame.portalScale
                     scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                 }
-                // ...and then the title and the artist, on their way into the
-                // bar. Everything else on the player is allowed to be behind
-                // the artwork while it leaves; these are not, because the band
-                // the artwork's lower edge crosses is theirs.
-                //
-                // They travel rather than fade: the position and the size are
-                // worked out against the mini player's own title, which is in
-                // another window and is found in screen coordinates. The sheet
-                // is `offset` below where it was when it was open, so a screen
-                // point is that much further down the player's own box.
-                val anchor = dockFrame.anchor
-                val offset = dock?.offset()
-                val target = dock?.miniTextOnScreen()
-                val fly = creditsHandover() && anchor != null && offset != null && target != null && dockFrame.creditsKnown
-                dock?.namesFly = fly
-                if (fly) {
-                    val progress = (1f - dockT()).coerceIn(0f, 1f)
-                    // The title travels first and hands over last. It is home
-                    // by the time the sheet's own dimming has cleared the bar
-                    // — so the words it is replacing are already lit when it
-                    // arrives — and the dissolve into them happens in place,
-                    // over the last stretch of the trip.
-                    val travel = creditsTravel(progress)
-                    val from = Offset(dockFrame.creditsLeft, dockFrame.creditsTop)
-                    val to = creditsDockTarget(target, anchor, offset)
-                    val at = Offset(
-                        from.x + (to.x - from.x) * travel,
-                        from.y + (to.y - from.y) * travel,
-                    )
-                    // The bar's title is smaller than the player's. The title
-                    // that flies there has to end up the size it is going to
-                    // be, or it arrives as the right words at the wrong size.
-                    val ratio = creditsTitleRatio()
-                    val size = 1f + (ratio - 1f) * travel
-                    creditsLayer.alpha = creditsHandoverAlpha(progress)
-                    translate(at.x, at.y) {
-                        scale(size, size, pivot = Offset.Zero) { drawLayer(creditsLayer) }
-                    }
-                } else if (dockFrame.creditsKnown) {
-                    // Nothing to fly to this trip: the mini player's own title
-                    // has not been laid out, so there is no target and no
-                    // dissolve to run. Keep the recorded words where they are
-                    // — on top of the sleeve drawn a few lines up, which is
-                    // the point. Left to the layout, they were under the
-                    // artwork for the whole of the open, and the title and
-                    // artist slid out from behind the cover when it settled.
-                    creditsLayer.alpha = 1f
+                // ...and then the title and the artist, where they stand: the band the artwork's lower edge crosses is
+                // theirs. They used to fly into the bar, onto a title that was already there: for a fifth of a second the
+                // song was named twice, a few pixels apart, and the cover lay on its first letters (2026-12-28).
+                val shown = namesStay(dockT())
+                if (shown > 0f && dockFrame.creditsKnown) {
+                    creditsLayer.alpha = shown
                     val inPlace = 1f - 0.2f * p()
                     translate(dockFrame.creditsLeft, dockFrame.creditsTop) {
                         scale(inPlace, inPlace, pivot = Offset.Zero) { drawLayer(creditsLayer) }
@@ -174,17 +116,27 @@ internal fun Modifier.playerDockHost(
                 }
             }
         }
-        // Never quite zero while docking. A layer at alpha 0 is skipped
-        // outright, children and all — and the sleeve records itself for
-        // the draw above from inside it, so for the last stretch of the
-        // way home the cover went on being drawn from a stale recording,
-        // bigger and higher than the bar's. One step of 255 is nothing to
-        // look at and keeps the subtree drawing.
-        .graphicsLayer { alpha = if (docking()) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f }
+        // The rest of the player goes by the panel's own colour coming over it, not by growing thin: a thin layer of the
+        // whole window is painted beside the screen first and then onto it, in every frame of the slide.
+        .drawWithContent {
+            val fade = if (docking()) dockFade() else 1f
+            when {
+                // Nothing of it is to be seen, but it goes on being drawn, into nothing: the cover and the names above are
+                // recorded from inside it.
+                fade <= 0f -> clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() }
+                fade < 1f && dock != null && dock.panelFill() >= 1f -> {
+                    drawContent()
+                    drawRect(dock.floor, alpha = 1f - fade)
+                }
+                else -> drawContent()
+            }
+        }
+        .graphicsLayer {
+            // Only where the panel is still glass, and its colour would hide what is seen through it.
+            val fade = if (docking() && dock != null && dock.panelFill() < 1f) dockFade() else 1f
+            alpha = if (fade <= 0f) 1f else fade
+        }
 }
-
-/** The least the faded player is drawn at while docking — see the player's fade. */
-internal const val DOCK_FADE_FLOOR = 1f / 255f
 
 /**
  * What one frame of docking into the mini player worked out — see
@@ -206,8 +158,10 @@ internal class DockFrame {
     var anchorAtRest = false
     /** The mini player's cover, in the sleeve's box. */
     var miniInBox: Rect? = null
-    /** The sheet's offset this frame, in the whole pixels it is placed at. */
+    /** How far down the player is placed this frame: see [PlayerDock.placedOffset]. */
     var offset = 0f
+    /** How far down it is on its way, between two pixels as it may be: the cover flies by this one. */
+    var slide = 0f
     /** How much of that the artwork rides — see `dockRide`. */
     var ride = 0f
     /** The sleeve as laid out, in the same box. */
@@ -371,18 +325,6 @@ internal fun Modifier.skipSwipeGesture(
             if (holding) motion.springBack()
         }
     }
-
-/**
- * Where the flying credits land, in the player's own box: the mini player's
- * title, [target], found on screen.
- *
- * [anchor] is where the player's top-left sits on screen with the sheet fully
- * open, and the sheet is [offset] below that this frame. The sheet only moves
- * down, so the offset comes off the vertical coordinate alone — as it does for
- * the sleeve's own trip to the cover.
- */
-internal fun creditsDockTarget(target: Rect, anchor: Offset, offset: Float): Offset =
-    Offset(target.left - anchor.x, target.top - anchor.y - offset)
 
 /** The fastest a cover is thrown, in widths a second: faster than this the eye sees only that it is gone. */
 private const val MAX_THROW_WIDTHS = 12f

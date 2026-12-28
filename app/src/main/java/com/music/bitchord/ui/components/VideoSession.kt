@@ -136,7 +136,15 @@ object VideoSession {
     fun plays(manifestUrl: String) = _active.value?.key?.startsWith(manifestUrl + "|") == true
 
     fun toFull() { if (_active.value != null) _stage.value = Stage.FULL }
-    fun toPlayer() { if (_active.value != null) _stage.value = Stage.PLAYER }
+    /** Whether its page was opened from the bar, and comes up from there; from full screen it is there already. */
+    var cameFromBar = false
+        private set
+
+    fun toPlayer() {
+        if (_active.value == null) return
+        cameFromBar = _stage.value == Stage.MINI
+        _stage.value = Stage.PLAYER
+    }
     fun toMini() { if (_active.value != null) _stage.value = Stage.MINI }
 
     /** The sleep timer ran out: the video stops where it is, whatever size it has. */

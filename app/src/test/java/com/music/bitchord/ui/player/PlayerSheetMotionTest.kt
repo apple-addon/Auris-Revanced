@@ -40,6 +40,35 @@ class PlayerSheetMotionTest {
     }
 
     @Test
+    fun itSetsOffOnlyAfterAFrameThatCameOnTime() = runBlocking(clock) {
+        shown = false
+        val player = motion(CoroutineScope(coroutineContext))
+        player.open()
+        repeat(3) {
+            frames(1)
+            now += 60_000_000L
+        }
+        assertEquals("the first frames are long ones: it waits on the bar", 2000f, player.position(), 0f)
+        frames(4)
+        assertTrue("and goes with the first that is not", player.position() < 2000f)
+        frames(200)
+        assertEquals(0f, player.position(), 0f)
+    }
+
+    @Test
+    fun itDoesNotWaitForever() = runBlocking(clock) {
+        shown = false
+        val player = motion(CoroutineScope(coroutineContext))
+        player.open()
+        repeat(9) {
+            frames(1)
+            now += 60_000_000L
+        }
+        assertTrue(player.position() < 2000f)
+        frames(200)
+    }
+
+    @Test
     fun aTapOnTheWayDownTurnsItRoundWithItsSpeed() = runBlocking(clock) {
         val player = motion(CoroutineScope(coroutineContext))
         player.close()

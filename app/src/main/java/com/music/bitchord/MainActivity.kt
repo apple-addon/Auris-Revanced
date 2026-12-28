@@ -4728,6 +4728,19 @@ private fun BitChordApp(
                     // again.
                     .drawWithContent {
                         if (!pageHiddenByPlayer) drawContent()
+                    }
+                    // And on the way up nothing of it below the panel's head. A layer's cut, not a drawing's: the page is
+                    // not recorded again for it.
+                    .graphicsLayer {
+                        val seen = if (pageCoveredByPlayer) {
+                            playerDock.pageSeenDown(com.music.bitchord.ui.player.PANEL_SHEET_CORNER_DP * density)
+                        } else {
+                            null
+                        }
+                        if (seen != null) {
+                            clip = true
+                            shape = com.music.bitchord.ui.player.DownTo(seen)
+                        }
                     },
             ) {
                 // Which page is on screen, as one name. The transition runs

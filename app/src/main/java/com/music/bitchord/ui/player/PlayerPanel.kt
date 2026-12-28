@@ -104,6 +104,9 @@ private const val MINI_ROW_UNTIL_LIGHT = 0.1f
 private const val PANEL_FILL_UNTIL_LIGHT = 0.1f
 private const val PANEL_FILL_UNTIL_DARK = 0.2f
 
+/** The plain bar's frost blurs the page anew at every size the panel has: only as it lands. */
+private const val PANEL_FILL_UNTIL_FROST = 0.08f
+
 /**
  * Where the pill's row starts to come in on the way down, and where it is
  * whole. It used to wait for [MINI_ROW_UNTIL], by which point the player had
@@ -112,17 +115,26 @@ private const val PANEL_FILL_UNTIL_DARK = 0.2f
  * and the title and buttons then popped in: the "refresh" (2026-12-12). Now
  * the row crosses with the player instead.
  */
-private const val MINI_ROW_IN_START = 0.45f
+private const val MINI_ROW_IN_START = PLAYER_NAMES_GONE
 private const val MINI_ROW_IN_START_LIGHT = 0.3f
 private const val MINI_ROW_IN_FULL = 0.12f
 
 /** The rounding the panel's top corners keep on the way up, as a sheet's do. */
-private const val PANEL_SHEET_CORNER_DP = 22f
+internal const val PANEL_SHEET_CORNER_DP = 22f
 
 /** The panel's radius, following its progress — read at draw, never composed. */
 private class PanelCorner(private val dock: PlayerDock) : CornerSize {
     override fun toPx(shapeSize: Size, density: Density): Float =
         dock.panelCornerPx(PANEL_SHEET_CORNER_DP * density.density)
+}
+
+/** The upper part of a page, down to [px]. */
+internal class DownTo(private val px: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: Density,
+    ) = androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, px))
 }
 
 /** What the mini player's pill is made of, so the panel can be made of it too. */
@@ -193,7 +205,11 @@ internal fun PlayerPanel(
         (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) > 0.5f
     }
     val rowUntil = if (lightTheme) MINI_ROW_UNTIL_LIGHT else MINI_ROW_UNTIL
-    val fillUntil = if (lightTheme) PANEL_FILL_UNTIL_LIGHT else PANEL_FILL_UNTIL_DARK
+    val fillUntil = when {
+        material == PanelPillMaterial.Frost -> PANEL_FILL_UNTIL_FROST
+        lightTheme -> PANEL_FILL_UNTIL_LIGHT
+        else -> PANEL_FILL_UNTIL_DARK
+    }
     val rowInStart = if (lightTheme) MINI_ROW_IN_START_LIGHT else MINI_ROW_IN_START
     val miniVisible by remember(dock, rowInStart) {
         derivedStateOf { dock != null && dock.openFraction() < rowInStart }
@@ -244,7 +260,8 @@ internal fun PlayerPanel(
                 // background is opaque, and a full-screen blend behind it
                 // would be paid on every frame for nothing anyone can see.
                 if (open > 0f && !(open >= 1f && dock.attached)) {
-                    drawRect(Color.Black.copy(alpha = scrimAlpha * open))
+                    val seen = dock.pageSeenDown(PANEL_SHEET_CORNER_DP * density) ?: size.height
+                    drawRect(Color.Black.copy(alpha = scrimAlpha * open), size = Size(size.width, seen))
                 }
             },
     ) {
@@ -362,7 +379,8 @@ private fun Modifier.panelBounds(dock: PlayerDock): Modifier = layout { measurab
         // Exactly where the pill is, fraction and all: snapped to whole
         // pixels the panel's rim was drawn up to half a pixel off the bar's,
         // and the bar's rim looked brighter the moment it took over
-        // (2026-12-13).
+        // (2026-12-13). The fraction is the pill's and stays the same all the
+        // way down: see `panelRect`.
         val x = kotlin.math.floor(rect.left)
         val y = kotlin.math.floor(rect.top)
         placeable.placeWithLayer(x.toInt(), y.toInt()) {
@@ -509,7 +527,7 @@ private fun PanelMiniRow(
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).then(namesAside),
                 )
             } else {
                 Column(Modifier.weight(1f).then(namesAside)) {
