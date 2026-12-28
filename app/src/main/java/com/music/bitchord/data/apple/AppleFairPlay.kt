@@ -7,12 +7,25 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URI
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 
 /**
  * Apple Music music videos without Widevine:
@@ -37,21 +50,111 @@ internal data class FairPlayTrackRef(
     val init: Boolean,
 )
 
-internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
-    private val keyMap: Map<String, FairPlayKeyMaterial?> = keys.associate { item ->
-        val decoded = runCatching {
-            val key = Base64.getDecoder().decode(item.key)
-            val iv = Base64.getDecoder().decode(item.iv)
-            if (key.size == 16 && iv.size == 16) FairPlayKeyMaterial(key, iv) else null
-        }.getOrNull()
-        item.uri to decoded
-    }
+internal class FairPlaySession(
+    keys: List<AppleFairPlayKey>,
+    /**
+     * Asks the addon for one key when its answer came without them (`?keys=later`), as soon as a playlist names
+     * it: the player reads the playlists and the first segments from Apple meanwhile, and only the first sample
+     * waits. Asked again after a failure.
+     */
+    private val later: ((String) -> CompletableFuture<List<AppleFairPlayKey>>)? = null,
+) {
+    private val keyMap = ConcurrentHashMap<String, FairPlayKeyMaterial>().apply { putAll(decode(keys)) }
     private val refs = ConcurrentHashMap<String, FairPlayTrackRef>()
     private val cryptoByKey = ConcurrentHashMap<String, FairPlayCrypto>()
 
+    private val asking = ConcurrentHashMap<String, CompletableFuture<List<AppleFairPlayKey>>>()
+
+    /** How many media segments told their timings (the first ones only). */
+    internal val timed = AtomicInteger()
+
+    /** Playlists the play answer brought along, by their address: each served once, instead of asked for. */
+    private val brought = ConcurrentHashMap<String, ByteArray>()
+
+    fun bring(url: String, body: ByteArray) {
+        brought[url] = body
+    }
+
+    internal fun takeBrought(url: String): ByteArray? = brought.remove(url)
+
+    /** Each media playlist's first segment, by the address of its init. */
+    private val firstSegments = ConcurrentHashMap<String, String>()
+    private val ahead = ConcurrentHashMap<String, FairPlayAhead>()
+    private val askedAhead = HashSet<String>()
+    private val began = System.nanoTime()
+
+    /**
+     * The init at [initUrl] is being read as the video starts: the first segment after it is asked for now, so
+     * the two waits on Apple (about 260 ms each before a first byte, 2026-12-28) come side by side instead of one
+     * after the other. Only at the start (the first [AHEAD_WINDOW_MS], [AHEAD_MOST] of them: picture and sound),
+     * where the player begins at the first segment; one not taken within [AHEAD_KEEP_MS] is let go.
+     */
+    internal fun askAhead(initUrl: String, make: () -> DataSource) {
+        if ((System.nanoTime() - began) / 1_000_000 > AHEAD_WINDOW_MS) return
+        val segment = firstSegments[initUrl]?.takeIf { it != initUrl } ?: return
+        synchronized(askedAhead) {
+            if (askedAhead.size >= AHEAD_MOST || !askedAhead.add(segment)) return
+        }
+        val early = runCatching { FairPlayAhead.open(make(), segment) }.getOrNull() ?: return
+        ahead[segment] = early
+        FairPlayAhead.later(AHEAD_KEEP_MS) { ahead.remove(segment, early) && early.drop() }
+    }
+
+    /** The segment at [url] asked for ahead, opened; null when there is none or it failed. */
+    internal fun takeAhead(url: String): DataSource? {
+        val early = ahead.remove(url) ?: return null
+        return try {
+            early.opening.get(AHEAD_WAIT_S, TimeUnit.SECONDS)
+            early.source
+        } catch (stopped: InterruptedException) {
+            early.drop()
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("FairPlay: stopped while a segment was opening")
+        } catch (failed: Exception) {
+            early.drop()
+            null
+        }
+    }
+
     fun ref(url: String): FairPlayTrackRef? = refs[url]
 
-    fun keyMaterial(keyUri: String): FairPlayKeyMaterial? = keyMap[keyUri]
+    /** The key for [keyUri]; waits for keys still on their way (`?keys=later`). */
+    fun keyMaterial(keyUri: String): FairPlayKeyMaterial? {
+        keyMap[keyUri]?.let { return it }
+        val answer = ask(keyUri) ?: return null
+        val got = try {
+            answer.get(KEYS_WAIT_S, TimeUnit.SECONDS)
+        } catch (failed: ExecutionException) {
+            throw IOException("FairPlay keys could not be fetched: ${failed.cause?.message}", failed.cause ?: failed)
+        } catch (slow: TimeoutException) {
+            throw IOException("FairPlay keys took more than $KEYS_WAIT_S s", slow)
+        } catch (stopped: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("FairPlay keys: stopped while waiting")
+        }
+        keyMap.putAll(decode(got))
+        return keyMap[keyUri]
+    }
+
+    /** The question for [keyUri] under way, or a new one (none yet, the last failed or came without it). */
+    private fun ask(keyUri: String): CompletableFuture<List<AppleFairPlayKey>>? {
+        val fetch = later ?: return null
+        return asking.compute(keyUri) { _, old ->
+            old?.takeUnless { it.isCompletedExceptionally || (it.isDone && keyMap[keyUri] == null) }
+                // Into the table as the answer comes, so "done but without it" never means a key still unread.
+                ?: fetch(keyUri).thenApply { keys -> keys.also { keyMap.putAll(decode(it)) } }
+        }
+    }
+
+    private fun material(keyUri: String): Pair<FairPlayKeyMaterial, FairPlayCrypto> {
+        val material = keyMaterial(keyUri) ?: throw IOException("FairPlay key is missing for $keyUri")
+        val crypto = cryptoByKey[keyUri] ?: throw IOException("FairPlay init segment was not read yet")
+        return material to crypto
+    }
+
+    /** A media segment decrypted while it downloads from [source]; see [FairPlayStream]. */
+    fun streamSegment(keyUri: String, source: (ByteArray, Int, Int) -> Int): FairPlayStream =
+        FairPlayStream(source) { material(keyUri) }
 
     /**
      * Reads a media playlist, records which key and whether an init/segment
@@ -64,6 +167,8 @@ internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
         val out = StringBuilder(text.length)
         var currentKey: String? = null
         var changed = false
+        var initUrl: String? = null
+        val ranged = text.contains("#EXT-X-BYTERANGE")
         val lines = text.split('\n')
         for ((index, rawLine) in lines.withIndex()) {
             val line = rawLine.trimEnd('\r')
@@ -72,6 +177,7 @@ internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
                 if (uri.startsWith("skd://")) {
                     currentKey = uri
                     changed = true
+                    if (!keyMap.containsKey(uri)) ask(uri) // on its way while the init and the first segment come
                     continue
                 }
             }
@@ -79,10 +185,15 @@ internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
                 if (line.startsWith("#EXT-X-MAP:")) {
                     val uri = attribute(line, "URI")
                     if (uri.isNotEmpty()) {
-                        refs[resolve(base, uri)] = FairPlayTrackRef(currentKey, init = true)
+                        initUrl = resolve(base, uri)
+                        refs[initUrl] = FairPlayTrackRef(currentKey, init = true)
                     }
                 } else if (line.isNotEmpty() && !line.startsWith("#")) {
-                    refs[resolve(base, line.trim())] = FairPlayTrackRef(currentKey, init = false)
+                    val segment = resolve(base, line.trim())
+                    refs[segment] = FairPlayTrackRef(currentKey, init = false)
+                    // A playlist of byte ranges reads one file in parts: nothing to ask for ahead there.
+                    if (!ranged) initUrl?.let { firstSegments.putIfAbsent(it, segment) }
+                    initUrl = null
                 }
             }
             out.append(line)
@@ -98,8 +209,7 @@ internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
     }
 
     fun decryptSegment(keyUri: String, raw: ByteArray): ByteArray {
-        val material = keyMap[keyUri] ?: throw IOException("FairPlay key is missing for $keyUri")
-        val crypto = cryptoByKey[keyUri] ?: throw IOException("FairPlay init segment was not read yet")
+        val (material, crypto) = material(keyUri)
         return FairPlayMp4.decryptSegment(raw, material.key, material.iv, crypto)
     }
 
@@ -112,12 +222,102 @@ internal class FairPlaySession(keys: List<AppleFairPlayKey>) {
         val target = runCatching { base.resolve(relative.trim()) }.getOrNull() ?: return relative.trim()
         return target.toString()
     }
+
+    private companion object {
+        const val KEYS_WAIT_S = 40L
+        const val AHEAD_MOST = 2
+        const val AHEAD_WINDOW_MS = 4_000L
+        const val AHEAD_KEEP_MS = 1_200L
+        const val AHEAD_WAIT_S = 15L
+
+        fun decode(keys: List<AppleFairPlayKey>): Map<String, FairPlayKeyMaterial> = buildMap {
+            for (item in keys) {
+                val decoded = runCatching {
+                    val key = Base64.getDecoder().decode(item.key)
+                    val iv = Base64.getDecoder().decode(item.iv)
+                    if (key.size == 16 && iv.size == 16) FairPlayKeyMaterial(key, iv) else null
+                }.getOrNull() ?: continue
+                put(item.uri, decoded)
+            }
+        }
+    }
+}
+
+/** A segment opened ahead of the player's question (see [FairPlaySession.askAhead]). */
+internal class FairPlayAhead private constructor(val source: DataSource, val opening: CompletableFuture<Long>) {
+    /** Closed once its opening is over, so it downloads no further. */
+    fun drop(): Boolean {
+        opening.whenComplete { _, _ -> runCatching { source.close() } }
+        return true
+    }
+
+    companion object {
+        private val openers = Executors.newCachedThreadPool { work -> Thread(work, "fairplay-ahead").apply { isDaemon = true } }
+        private val clock = Executors.newSingleThreadScheduledExecutor { work ->
+            Thread(work, "fairplay-ahead-clock").apply { isDaemon = true }
+        }
+
+        fun open(source: DataSource, url: String): FairPlayAhead =
+            FairPlayAhead(source, CompletableFuture.supplyAsync({ source.open(DataSpec(Uri.parse(url))) }, openers))
+
+        fun later(ms: Long, work: () -> Unit) {
+            clock.schedule({ runCatching(work) }, ms, TimeUnit.MILLISECONDS)
+        }
+    }
+}
+
+@kotlinx.serialization.Serializable
+internal data class FairPlayKeysAnswer(
+    @kotlinx.serialization.SerialName("keys") val keys: List<AppleFairPlayKey> = emptyList(),
+)
+
+/** The keys of a FairPlay video answered before them: `GET <keysURL>` waits on the addon until they are there. */
+internal object FairPlayKeysLater {
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    /** The key [keyUri] (and any others already there) from [keysUrl]. */
+    fun ask(client: OkHttpClient, keysUrl: String, keyUri: String): CompletableFuture<List<AppleFairPlayKey>> {
+        val answer = CompletableFuture<List<AppleFairPlayKey>>()
+        val url = keysUrl.toHttpUrlOrNull()?.newBuilder()?.addQueryParameter("uri", keyUri)?.build()
+            ?: return answer.apply { completeExceptionally(IOException("FairPlay keys: no address")) }
+        val began = System.nanoTime()
+        val patient = client.newBuilder().readTimeout(40, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build()
+        patient.newCall(Request.Builder().url(url).get().build()).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                answer.completeExceptionally(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val text = it.body?.string().orEmpty()
+                    val keys = if (it.isSuccessful) {
+                        runCatching { json.decodeFromString(FairPlayKeysAnswer.serializer(), text).keys }.getOrNull()
+                    } else {
+                        null
+                    }
+                    com.music.bitchord.data.TrackLog.d(
+                        "BitChord",
+                        "TIMING video keys ${it.code} ${keys?.size ?: 0} after ${(System.nanoTime() - began) / 1_000_000} ms",
+                    )
+                    when {
+                        keys.isNullOrEmpty() -> answer.completeExceptionally(
+                            IOException("FairPlay keys: ${it.code} ${text.take(160)}"),
+                        )
+                        else -> answer.complete(keys)
+                    }
+                }
+            }
+        })
+        return answer
+    }
 }
 
 /** Wraps the video connections and handles FairPlay playlists, init and media bytes. */
 internal class FairPlayDataSource(
     private val upstream: DataSource,
     private val session: FairPlaySession,
+    /** Another connection like [upstream], for a segment asked for ahead. */
+    private val another: () -> DataSource = { throw IllegalStateException("no second source") },
 ) : BaseDataSource(/* isNetwork = */ true) {
     private var direct = false
     private var data: ByteArray? = null
@@ -127,6 +327,10 @@ internal class FairPlayDataSource(
     private var responseHeaders: Map<String, List<String>> = emptyMap()
     private var opened = false
     private var currentUri: Uri? = null
+    private var stream: FairPlayStream? = null
+    private var streamBegan = 0L
+    /** The source of the segment being streamed: [upstream], or one opened ahead. */
+    private var streamSource: DataSource? = null
 
     override fun open(dataSpec: DataSpec): Long {
         close()
@@ -143,6 +347,29 @@ internal class FairPlayDataSource(
             opened = true
             return openedLength
         }
+        if (!playlist && ref != null && !ref.init &&
+            dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET.toLong()
+        ) {
+            // A whole segment from its start: decrypted while it downloads. A load resumed part-way, or a
+            // byte range, is read whole below: both give the same bytes.
+            transferInitializing(dataSpec)
+            val source = session.takeAhead(url) ?: upstream.also {
+                try {
+                    it.open(dataSpec)
+                } catch (error: IOException) {
+                    runCatching { it.close() }
+                    throw error
+                }
+            }
+            streamSource = source
+            streamBegan = System.nanoTime()
+            responseHeaders = source.responseHeaders
+            transferStarted(dataSpec)
+            opened = true
+            stream = session.streamSegment(ref.keyUri) { buffer, offset, length -> source.read(buffer, offset, length) }
+            return C.LENGTH_UNSET.toLong()
+        }
+        if (ref?.init == true) session.askAhead(url, another)
         transferInitializing(dataSpec)
         transferStarted(dataSpec)
         opened = true
@@ -151,12 +378,14 @@ internal class FairPlayDataSource(
                 .setPosition(0)
                 .setLength(C.LENGTH_UNSET.toLong())
                 .build()
-            upstream.open(whole)
-            val raw = try {
-                readAll(upstream)
-            } finally {
-                responseHeaders = upstream.responseHeaders
-                upstream.close()
+            val raw = (if (playlist) session.takeBrought(url) else null) ?: run {
+                upstream.open(whole)
+                try {
+                    readAll(upstream)
+                } finally {
+                    responseHeaders = upstream.responseHeaders
+                    upstream.close()
+                }
             }
             val output = when {
                 playlist -> session.transformPlaylist(url, raw)
@@ -193,6 +422,18 @@ internal class FairPlayDataSource(
             if (read > 0) bytesTransferred(read)
             return read
         }
+        stream?.let { streaming ->
+            val read = try {
+                streaming.read(buffer, offset, readLength)
+            } catch (error: IOException) {
+                throw error
+            } catch (error: Exception) {
+                throw IOException("FairPlay segment could not be decrypted: ${error.message}", error)
+            }
+            if (read > 0) bytesTransferred(read)
+            if (read == C.RESULT_END_OF_INPUT) tellTimings(streaming)
+            return read
+        }
         val source = data ?: return -1
         if (served >= lengthToRead) return -1
         val count = minOf(readLength, lengthToRead - served)
@@ -207,6 +448,9 @@ internal class FairPlayDataSource(
     override fun getResponseHeaders(): Map<String, List<String>> = responseHeaders
 
     override fun close() {
+        val other = streamSource?.takeIf { it !== upstream }
+        streamSource = null
+        if (other != null) runCatching { other.close() }
         if (direct) {
             runCatching { upstream.close() }
         } else if (opened) {
@@ -217,12 +461,26 @@ internal class FairPlayDataSource(
             opened = false
         }
         direct = false
+        stream = null
         data = null
         startPosition = 0
         lengthToRead = 0
         served = 0
         responseHeaders = emptyMap()
         currentUri = null
+    }
+
+    /** The first segments of a video say how long their first sample took, and what of it was waiting for keys. */
+    private fun tellTimings(streaming: FairPlayStream) {
+        val number = session.timed.incrementAndGet()
+        if (number > 3) return
+        val ms = { nanos: Long -> if (nanos <= 0L) -1L else nanos / 1_000_000 }
+        com.music.bitchord.data.TrackLog.d(
+            "BitChord",
+            "TIMING video segment $number: first sample ${ms(streaming.firstSampleAt - streamBegan)} ms " +
+                "(keys ${ms(streaming.keyWait)} ms), whole ${ms(System.nanoTime() - streamBegan)} ms, " +
+                "${streaming.taken / 1024} KiB",
+        )
     }
 
     private fun readAll(source: DataSource): ByteArray {
@@ -241,7 +499,215 @@ internal class FairPlayDataSource(
         private val session: FairPlaySession,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            FairPlayDataSource(upstream.createDataSource(), session)
+            FairPlayDataSource(upstream.createDataSource(), session) { upstream.createDataSource() }
+    }
+}
+
+/**
+ * One media segment decrypted while it downloads. 2026-12-28: the first picture of a video waited for its whole
+ * first segment (4.9 MB at 1080p) to arrive and be decrypted before the player had one sample of it.
+ *
+ * Each moof is read whole, then the samples of the mdat after it one at a time, as their bytes arrive. The bytes
+ * are exactly those [FairPlayMp4.decryptSegment] makes of the whole segment, so a load the player resumes part-way
+ * (read whole, served from its position) joins up. What this cannot follow sample by sample (an mdat that runs to
+ * the end, samples that overlap, a huge moof) is read to the end and done by [FairPlayMp4.decryptSegment] itself.
+ */
+internal class FairPlayStream(
+    private val source: (ByteArray, Int, Int) -> Int,
+    private val material: () -> Pair<FairPlayKeyMaterial, FairPlayCrypto>,
+) {
+    private class Header(val bytes: ByteArray, val type: String, val headerSize: Int, val size: Long)
+
+    private class Fragment(val payload: Long, val spans: List<SampleSpan>) {
+        var index = 0
+        var cursor = 0L
+    }
+
+    private val chunk = ByteArray(CHUNK)
+    private var out: ByteArray = chunk
+    private var outAt = 0
+    private var outEnd = 0
+    private var lookahead: Header? = null
+    /** Bytes of the box being passed on as they are; -1: up to the end. */
+    private var passLeft = 0L
+    private var fragment: Fragment? = null
+    private var ended = false
+    private var decrypter: CbcsDecrypter? = null
+
+    /** Bytes taken from [source]. */
+    var taken = 0L
+        private set
+    /** [System.nanoTime] when the first decrypted sample was ready; 0 until then. */
+    var firstSampleAt = 0L
+        private set
+    /** How long the keys were waited for. */
+    var keyWait = 0L
+        private set
+
+    fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        while (outAt >= outEnd) {
+            if (ended) return C.RESULT_END_OF_INPUT
+            next()
+        }
+        val count = minOf(length, outEnd - outAt)
+        System.arraycopy(out, outAt, buffer, offset, count)
+        outAt += count
+        return count
+    }
+
+    private fun emit(bytes: ByteArray, end: Int = bytes.size) {
+        out = bytes
+        outAt = 0
+        outEnd = end
+    }
+
+    private fun next() {
+        fragment?.let { return nextInFragment(it) }
+        if (passLeft != 0L) return passOn()
+        val header = lookahead ?: readHeader()
+        lookahead = null
+        if (header == null) {
+            ended = true
+            return
+        }
+        if (header.type == "moof") return moof(header)
+        emit(header.bytes)
+        passLeft = if (header.size < 0) -1L else header.size - header.headerSize
+    }
+
+    private fun passOn() {
+        val want = if (passLeft < 0) CHUNK else minOf(passLeft, CHUNK.toLong()).toInt()
+        val read = source(chunk, 0, want)
+        if (read == C.RESULT_END_OF_INPUT) {
+            if (passLeft > 0) throw IOException("FairPlay segment ends inside a box")
+            passLeft = 0L
+            ended = true
+            return
+        }
+        taken += read
+        if (passLeft > 0) passLeft -= read
+        emit(chunk, read)
+    }
+
+    private fun moof(header: Header) {
+        val origin = taken - header.bytes.size
+        if (header.size < 0 || header.size > MOST_MOOF) return wholeRest(header.bytes, origin)
+        val moof = ByteArray(header.size.toInt())
+        header.bytes.copyInto(moof)
+        if (readUpTo(moof, header.bytes.size, moof.size - header.bytes.size) < moof.size - header.bytes.size) {
+            throw IOException("invalid MP4 box moof size ${header.size}")
+        }
+        val after = readHeader()
+        if (after == null || after.type != "mdat") {
+            // As for the whole segment: a moof without its mdat goes on as it is.
+            lookahead = after
+            return emit(moof)
+        }
+        val data = moof + after.bytes
+        if (after.size < 0 || after.size > Int.MAX_VALUE) return wholeRest(data, origin)
+        val moofBox = Mp4Box("moof", 0, header.headerSize, moof.size)
+        // Only its header is here: the spans need where the payload starts and ends, not its bytes.
+        val mdatBox = Mp4Box("mdat", moof.size, after.headerSize, after.size.toInt())
+        val spans = FairPlayMp4.parseSpans(data, moofBox, mdatBox, origin).sortedBy { it.offset }
+        if (spans.zipWithNext().any { (first, second) -> second.offset < first.offset + first.size }) {
+            return wholeRest(data, origin)
+        }
+        fragment = Fragment(after.size - after.headerSize, spans)
+        emit(FairPlayMp4.stripMoofEncryption(data, moofBox) + after.bytes)
+    }
+
+    private fun nextInFragment(part: Fragment) {
+        if (part.index < part.spans.size) {
+            val span = part.spans[part.index]
+            val gap = span.offset - part.cursor
+            if (gap > 0) return passPayload(part, minOf(gap, CHUNK.toLong()).toInt())
+            val sample = ByteArray(span.size)
+            if (readUpTo(sample, 0, span.size) < span.size) throw IOException("FairPlay segment ends inside a sample")
+            decrypt(sample, span)
+            part.cursor += span.size
+            part.index++
+            return emit(sample)
+        }
+        val left = part.payload - part.cursor
+        if (left > 0) return passPayload(part, minOf(left, CHUNK.toLong()).toInt())
+        fragment = null
+    }
+
+    private fun passPayload(part: Fragment, want: Int) {
+        val read = source(chunk, 0, want)
+        if (read == C.RESULT_END_OF_INPUT) throw IOException("FairPlay segment ends inside its mdat")
+        taken += read
+        part.cursor += read
+        emit(chunk, read)
+    }
+
+    private fun decrypt(sample: ByteArray, span: SampleSpan) {
+        val cipher = decrypter ?: run {
+            val began = System.nanoTime()
+            val (key, crypto) = material()
+            keyWait += System.nanoTime() - began
+            CbcsDecrypter(key.key, key.iv, crypto).also { decrypter = it }
+        }
+        cipher.decryptSample(sample, 0, sample.size, span.subsamples)
+        if (firstSampleAt == 0L) firstSampleAt = System.nanoTime()
+    }
+
+    /** The rest of the segment read whole and decrypted as the whole segment would be. */
+    private fun wholeRest(prefix: ByteArray, origin: Long) {
+        val rest = ByteArrayOutputStream(maxOf(prefix.size, CHUNK))
+        rest.write(prefix)
+        while (true) {
+            val read = source(chunk, 0, CHUNK)
+            if (read == C.RESULT_END_OF_INPUT) break
+            taken += read
+            rest.write(chunk, 0, read)
+        }
+        val began = System.nanoTime()
+        val (key, crypto) = material()
+        keyWait += System.nanoTime() - began
+        val done = FairPlayMp4.decryptSegment(rest.toByteArray(), key.key, key.iv, crypto, origin)
+        if (firstSampleAt == 0L) firstSampleAt = System.nanoTime()
+        ended = true
+        emit(done)
+    }
+
+    /** A box header, or null at the end (as for the whole segment, a tail shorter than a header is left out). */
+    private fun readHeader(): Header? {
+        val first = ByteArray(8)
+        if (readUpTo(first, 0, 8) < 8) return null
+        val size = u32(first, 0)
+        val type = String(first, 4, 4, Charsets.ISO_8859_1)
+        return when (size) {
+            1L -> {
+                val large = first.copyOf(16)
+                if (readUpTo(large, 8, 8) < 8) throw IOException("truncated MP4 box header $type")
+                val full = u64(large, 8)
+                if (full < 16) throw IOException("invalid MP4 box $type size $full")
+                Header(large, type, 16, full)
+            }
+            0L -> Header(first, type, 8, -1L)
+            else -> {
+                if (size < 8) throw IOException("invalid MP4 box $type size $size")
+                Header(first, type, 8, size)
+            }
+        }
+    }
+
+    private fun readUpTo(buffer: ByteArray, offset: Int, length: Int): Int {
+        var got = 0
+        while (got < length) {
+            val read = source(buffer, offset + got, length - got)
+            if (read == C.RESULT_END_OF_INPUT) break
+            got += read
+            taken += read
+        }
+        return got
+    }
+
+    private companion object {
+        const val CHUNK = 64 * 1024
+        const val MOST_MOOF = 8L * 1024 * 1024
     }
 }
 
@@ -252,9 +718,9 @@ private data class Mp4Box(val type: String, val start: Int, val header: Int, val
 
 private class CryptoHolder(var value: FairPlayCrypto? = null)
 
-private data class SubSample(val clear: Int, val protectedSize: Int)
+internal data class SubSample(val clear: Int, val protectedSize: Int)
 
-private data class SampleSpan(
+internal data class SampleSpan(
     val offset: Int,
     val size: Int,
     val subsamples: List<SubSample>?,
@@ -368,7 +834,14 @@ private object FairPlayMp4 {
         return FairPlayCrypto()
     }
 
-    fun decryptSegment(raw: ByteArray, key: ByteArray, iv: ByteArray, crypto: FairPlayCrypto): ByteArray {
+    /** [origin]: where [raw] begins in the segment (base data offsets count from the segment's start). */
+    fun decryptSegment(
+        raw: ByteArray,
+        key: ByteArray,
+        iv: ByteArray,
+        crypto: FairPlayCrypto,
+        origin: Long = 0L,
+    ): ByteArray {
         val boxes = parseBoxes(raw)
         val out = ByteArrayOutputStream(raw.size)
         var index = 0
@@ -376,7 +849,7 @@ private object FairPlayMp4 {
             val box = boxes[index]
             if (box.type == "moof" && index + 1 < boxes.size && boxes[index + 1].type == "mdat") {
                 val mdat = boxes[index + 1]
-                val spans = parseSpans(raw, box, mdat)
+                val spans = parseSpans(raw, box, mdat, origin)
                 val stripped = stripMoofEncryption(raw, box)
                 val mdatCopy = raw.copyOfRange(mdat.start, mdat.end)
                 val decrypter = CbcsDecrypter(key, iv, crypto)
@@ -398,7 +871,7 @@ private object FairPlayMp4 {
         return out.toByteArray()
     }
 
-    private fun parseSpans(data: ByteArray, moof: Mp4Box, mdat: Mp4Box): List<SampleSpan> {
+    fun parseSpans(data: ByteArray, moof: Mp4Box, mdat: Mp4Box, origin: Long = 0L): List<SampleSpan> {
         val mdatPayloadStart = mdat.payload
         val mdatPayloadEnd = mdat.end
         val spans = ArrayList<SampleSpan>()
@@ -430,7 +903,7 @@ private object FairPlayMp4 {
                     defaultBaseIsMoof = (flags and 0x20000L) != 0L
                 }
             }
-            val base = baseDataOffset ?: moof.start.toLong()
+            val base = baseDataOffset?.minus(origin) ?: moof.start.toLong()
             var previousCursor = 0
             val trafSpans = ArrayList<Pair<Int, Int>>() // offset, size
             for (trun in truns) {
@@ -522,7 +995,7 @@ private object FairPlayMp4 {
         return all
     }
 
-    private fun stripMoofEncryption(data: ByteArray, moof: Mp4Box): ByteArray {
+    fun stripMoofEncryption(data: ByteArray, moof: Mp4Box): ByteArray {
         var removed = 0
         val moofChildren = parseBoxes(data, moof.payload, moof.end)
         for (child in moofChildren) {

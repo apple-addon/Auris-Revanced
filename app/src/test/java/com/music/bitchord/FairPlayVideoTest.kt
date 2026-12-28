@@ -1,9 +1,17 @@
 package com.music.bitchord
 
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import com.music.bitchord.data.apple.AppleFairPlayKey
+import com.music.bitchord.data.apple.FairPlayDataSource
 import com.music.bitchord.data.apple.AppleTvPlayback
 import com.music.bitchord.data.apple.FairPlaySession
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
@@ -14,8 +22,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Robolectric for android.net.Uri, which the data source reads its addresses with.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class FairPlayVideoTest {
     private val testKey = ByteArray(16) { (it * 7 + 3).toByte() }
     private val testIv = ByteArray(16) { (it * 5 + 11).toByte() }
@@ -125,6 +140,349 @@ class FairPlayVideoTest {
     }
 
     // --- tiny fMP4 builders for the test -----------------------------------
+
+    // Streamed segments (2026-12-28): the first picture no longer waits for the whole first segment. Every way the
+    // bytes can arrive must give exactly the whole segment's bytes, because a load the player resumes part-way is
+    // read whole and served from where it stopped.
+
+    private val plainA = ByteArray(300) { (it * 13 + 1).toByte() }
+    private val plainB = ByteArray(200) { (it * 7 + 40).toByte() }
+    private val subsA = listOf(listOf(Pair(8, 160), Pair(4, 80)), listOf(Pair(12, 32)))
+    private val subsB = listOf(listOf(Pair(5, 64)), listOf(Pair(3, 112)))
+    private val sizesA = listOf(160 + 80 + 8 + 4, 12 + 32) // 4 bytes after the last sample
+    private val sizesB = listOf(69, 115) // 16 bytes after the last sample
+
+    private fun videoSession(later: ((String) -> CompletableFuture<List<AppleFairPlayKey>>)? = null): FairPlaySession {
+        val made = if (later == null) session() else FairPlaySession(emptyList(), later)
+        made.sanitizeInit(keyUri, buildInit(crypt = 1, skip = 9, codec = "avc1", kind = "video"))
+        return made
+    }
+
+    @Test
+    fun streamedSegmentGivesTheWholeSegmentsBytesInAnyPieces() {
+        val session = videoSession()
+        val styp = box("styp", "msdh".toByteArray(Charsets.ISO_8859_1) + u32(0) + "msdhmsix".toByteArray(Charsets.ISO_8859_1))
+        val segment = styp +
+            fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA) +
+            fragment(encryptSamples(plainB, subsB, 1, 9), sizesB, subsB, lead = 6) +
+            box("free", ByteArray(10)) +
+            ByteArray(5) { 9 } // a tail shorter than a box header: left out, as for the whole segment
+        val whole = session.decryptSegment(keyUri, segment)
+        assertArrayEquals(plainA, mdatPayload(whole))
+        for (piece in listOf(1, 2, 3, 7, 16, 17, 61, 1000, Int.MAX_VALUE)) {
+            for (ask in listOf(1, 5, 13, 4096)) {
+                assertArrayEquals("pieces of $piece, read $ask", whole, streamed(session, segment, piece, ask))
+            }
+        }
+    }
+
+    @Test
+    fun streamedSegmentFollowsBaseDataOffsetsCountedFromTheSegmentsStart() {
+        val session = videoSession()
+        val styp = box("styp", "msdh".toByteArray(Charsets.ISO_8859_1) + u32(0))
+        val first = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA, baseOffset = styp.size.toLong())
+        val second = fragment(
+            encryptSamples(plainB, subsB, 1, 9), sizesB, subsB, lead = 3, baseOffset = (styp.size + first.size).toLong(),
+        )
+        val segment = styp + first + second
+        val whole = session.decryptSegment(keyUri, segment)
+        assertArrayEquals(plainA, mdatPayload(whole))
+        val afterFirst = (styp.size + u32At(whole, styp.size)).let { it + u32At(whole, it) } // its moof, then its mdat
+        val secondOut = whole.copyOfRange(afterFirst, whole.size)
+        assertArrayEquals(ByteArray(3) { 0x55 } + plainB, mdatPayload(secondOut))
+        for (piece in listOf(1, 9, 64, Int.MAX_VALUE)) {
+            assertArrayEquals("pieces of $piece", whole, streamed(session, segment, piece, 777))
+        }
+    }
+
+    @Test
+    fun streamedSegmentKeepsAMoofWithoutItsMdatAndAnMdatToTheEnd() {
+        val session = videoSession()
+        val frag = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        val moofSize = u32At(frag, 0)
+        // A box between the moof and its mdat: both go on as they are, for the whole segment too.
+        val apart = frag.copyOfRange(0, moofSize) + box("free", ByteArray(4)) + frag.copyOfRange(moofSize, frag.size)
+        assertArrayEquals(session.decryptSegment(keyUri, apart), streamed(session, apart, 5, 100))
+        // An mdat whose size is 0 runs to the end: read whole, decrypted all the same.
+        val toTheEnd = frag.copyOf().also { putU32(it, moofSize, 0) }
+        val whole = session.decryptSegment(keyUri, toTheEnd)
+        assertArrayEquals(plainA, mdatPayload(whole.copyOf().also { putU32(it, strippedSize(it, 0), it.size - strippedSize(it, 0)) }))
+        assertArrayEquals(whole, streamed(session, toTheEnd, 11, 64))
+    }
+
+    @Test
+    fun keysThatComeAfterTheAnswerAreWaitedForAndAskedAgainAfterAFailure() {
+        val key = AppleFairPlayKey(
+            uri = keyUri,
+            key = Base64.getEncoder().encodeToString(testKey),
+            iv = Base64.getEncoder().encodeToString(testIv),
+        )
+        var asks = 0
+        val session = videoSession { asked ->
+            assertEquals(keyUri, asked)
+            asks++
+            if (asks == 1) {
+                CompletableFuture<List<AppleFairPlayKey>>().apply { completeExceptionally(IOException("addon away")) }
+            } else {
+                CompletableFuture.supplyAsync {
+                    Thread.sleep(80)
+                    listOf(key)
+                }
+            }
+        }
+        assertEquals(0, asks) // nothing named yet
+        val playlist = "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+            "#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:6,\nseg.m4s\n"
+        session.transformPlaylist("https://cdn.example/v.m3u8", playlist.toByteArray())
+        assertEquals(1, asks) // asked as soon as the playlist named it, before any segment
+        // That first answer failed: the first sample asks again, once.
+        val segment = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        val out = streamed(session, segment, 100, 4096)
+        assertEquals(2, asks) // the failed answer was asked again by the first sample, once
+        assertArrayEquals(plainA, mdatPayload(out))
+        streamed(session, segment, 100, 4096)
+        assertEquals(2, asks)
+
+        val never = videoSession { CompletableFuture<List<AppleFairPlayKey>>().apply { completeExceptionally(IOException("addon away")) } }
+        try {
+            streamed(never, segment, 100, 4096)
+            fail("a segment without its key must fail")
+        } catch (expected: IOException) {
+            assertTrue(expected.message.orEmpty().contains("could not be fetched"))
+        }
+    }
+
+    @Test
+    fun aKeyThatCameBeforeItsFirstSampleIsNotAskedForAgain() {
+        val key = AppleFairPlayKey(
+            uri = keyUri,
+            key = Base64.getEncoder().encodeToString(testKey),
+            iv = Base64.getEncoder().encodeToString(testIv),
+        )
+        var asks = 0
+        val session = videoSession {
+            asks++
+            CompletableFuture.completedFuture(listOf(key))
+        }
+        val playlist = "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+            "#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:6,\nseg.m4s\n"
+        session.transformPlaylist("https://cdn.example/v.m3u8", playlist.toByteArray())
+        val segment = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        assertArrayEquals(plainA, mdatPayload(streamed(session, segment, 1000, 4096)))
+        assertEquals(1, asks) // 2026-12-28: a done answer not yet in the table was asked again by every first sample
+    }
+
+    /** Addresses served from memory, each open and close written down with the thread that made it. */
+    private class Served(private val bodies: Map<String, ByteArray>, failOnce: Set<String> = emptySet()) {
+        private val failing = java.util.Collections.synchronizedSet(failOnce.toMutableSet())
+        val log: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+        fun opens(url: String) = log.count { it.startsWith("open $url ") }
+
+        fun source(): DataSource = object : DataSource {
+            private var body = ByteArray(0)
+            private var at = 0
+            private var uri: Uri? = null
+            override fun addTransferListener(transferListener: TransferListener) = Unit
+            override fun open(dataSpec: DataSpec): Long {
+                val url = dataSpec.uri.toString()
+                log += "open $url ${Thread.currentThread().name}"
+                if (failing.remove(url)) throw IOException("refused $url")
+                body = bodies[url] ?: throw IOException("unknown $url")
+                at = dataSpec.position.toInt()
+                uri = dataSpec.uri
+                return (body.size - at).toLong()
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (at >= body.size) return C.RESULT_END_OF_INPUT
+                val count = minOf(length, body.size - at, 7_000) // in pieces, as from a network
+                System.arraycopy(body, at, buffer, offset, count)
+                at += count
+                return count
+            }
+            override fun getUri(): Uri? = uri
+            override fun close() {
+                uri?.let { log += "close $it ${Thread.currentThread().name}" }
+                uri = null
+            }
+        }
+    }
+
+    private fun readAll(source: DataSource, url: String): ByteArray {
+        source.open(DataSpec(Uri.parse(url)))
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(4096)
+        while (true) {
+            val read = source.read(buffer, 0, buffer.size)
+            if (read == C.RESULT_END_OF_INPUT) break
+            out.write(buffer, 0, read)
+        }
+        source.close()
+        return out.toByteArray()
+    }
+
+    private val videoPlaylist = "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+        "#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:6,\nseg1.m4s\n#EXTINF:6,\nseg2.m4s\n"
+
+    @Test
+    fun theFirstSegmentIsAskedForWhileItsInitIsReadAndServedFromThatOneRequest() {
+        val session = session()
+        session.transformPlaylist("https://cdn.example/v.m3u8", videoPlaylist.toByteArray())
+        val segment = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        val served = Served(
+            mapOf(
+                "https://cdn.example/init.mp4" to buildInit(crypt = 1, skip = 9, codec = "avc1", kind = "video"),
+                "https://cdn.example/seg1.m4s" to segment,
+                "https://cdn.example/seg2.m4s" to segment,
+            ),
+        )
+        val factory = FairPlayDataSource.Factory({ served.source() }, session)
+        readAll(factory.createDataSource(), "https://cdn.example/init.mp4")
+        val out = readAll(factory.createDataSource(), "https://cdn.example/seg1.m4s")
+        assertArrayEquals(plainA, mdatPayload(out))
+        assertArrayEquals(session.decryptSegment(keyUri, segment), out)
+        // One request for it, made beside the init's, and closed once read.
+        assertEquals(1, served.opens("https://cdn.example/seg1.m4s"))
+        assertTrue(served.log.any { it.startsWith("open https://cdn.example/seg1.m4s fairplay-ahead") })
+        assertTrue(served.log.any { it.startsWith("close https://cdn.example/seg1.m4s ") })
+        // The next segment is asked for when the player asks, as before; the init again asks for nothing more.
+        readAll(factory.createDataSource(), "https://cdn.example/init.mp4")
+        assertArrayEquals(out, readAll(factory.createDataSource(), "https://cdn.example/seg2.m4s"))
+        assertEquals(1, served.opens("https://cdn.example/seg1.m4s"))
+        assertEquals(1, served.opens("https://cdn.example/seg2.m4s"))
+        assertFalse(served.log.any { it.startsWith("open https://cdn.example/seg2.m4s fairplay-ahead") })
+    }
+
+    @Test
+    fun aMasterBroughtByTheAnswerIsServedOnceWithoutAsking() {
+        val session = session()
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000\nhttps://addon.example/a/variant.m3u8?v=0\n"
+        val fetched = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nhttps://addon.example/a/variant.m3u8?v=1\n"
+        session.bring("https://addon.example/a/master.m3u8", master.toByteArray())
+        val served = Served(mapOf("https://addon.example/a/master.m3u8" to fetched.toByteArray()))
+        val factory = FairPlayDataSource.Factory({ served.source() }, session)
+        assertEquals(master, String(readAll(factory.createDataSource(), "https://addon.example/a/master.m3u8")))
+        assertEquals(0, served.opens("https://addon.example/a/master.m3u8"))
+        // Asked for again (a player that starts over): from the addon, as before.
+        assertEquals(fetched, String(readAll(factory.createDataSource(), "https://addon.example/a/master.m3u8")))
+        assertEquals(1, served.opens("https://addon.example/a/master.m3u8"))
+    }
+
+    @Test
+    fun aSegmentAskedForAheadThatFailsOrIsNotTakenCostsNothing() {
+        val segment = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        val init = buildInit(crypt = 1, skip = 9, codec = "avc1", kind = "video")
+        // Refused the first time: the player's own request goes on as before.
+        val refusing = session()
+        refusing.transformPlaylist("https://cdn.example/v.m3u8", videoPlaylist.toByteArray())
+        val bodies = mapOf("https://cdn.example/init.mp4" to init, "https://cdn.example/seg1.m4s" to segment)
+        val flaky = Served(bodies, failOnce = setOf("https://cdn.example/seg1.m4s"))
+        val factory = FairPlayDataSource.Factory({ flaky.source() }, refusing)
+        readAll(factory.createDataSource(), "https://cdn.example/init.mp4")
+        assertArrayEquals(plainA, mdatPayload(readAll(factory.createDataSource(), "https://cdn.example/seg1.m4s")))
+        val seg1 = flaky.log.filter { it.startsWith("open https://cdn.example/seg1.m4s ") }
+        assertEquals(2, seg1.size) // the early one, refused, then the player's own
+        assertTrue(seg1[0].endsWith(" fairplay-ahead"))
+        assertFalse(seg1[1].endsWith(" fairplay-ahead"))
+
+        // Never taken (the player began elsewhere): closed after a while, so it downloads no further.
+        val idle = session()
+        idle.transformPlaylist("https://cdn.example/v.m3u8", videoPlaylist.toByteArray())
+        val left = Served(bodies)
+        val idleFactory = FairPlayDataSource.Factory({ left.source() }, idle)
+        readAll(idleFactory.createDataSource(), "https://cdn.example/init.mp4")
+        val until = System.currentTimeMillis() + 5_000
+        while (left.log.none { it.startsWith("close https://cdn.example/seg1.m4s ") } && System.currentTimeMillis() < until) {
+            Thread.sleep(50)
+        }
+        assertEquals(1, left.opens("https://cdn.example/seg1.m4s"))
+        assertTrue(left.log.any { it.startsWith("close https://cdn.example/seg1.m4s ") })
+
+        // A playlist of byte ranges: nothing asked for ahead.
+        val ranged = session()
+        ranged.transformPlaylist(
+            "https://cdn.example/r.m3u8",
+            ("#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+                "#EXT-X-MAP:URI=\"all.mp4\",BYTERANGE=\"900@0\"\n#EXTINF:6,\n#EXT-X-BYTERANGE:5000@900\nall.mp4\n").toByteArray(),
+        )
+        val whole = Served(mapOf("https://cdn.example/all.mp4" to init))
+        readAll(FairPlayDataSource.Factory({ whole.source() }, ranged).createDataSource(), "https://cdn.example/all.mp4")
+        Thread.sleep(100)
+        assertFalse(whole.log.any { it.contains("fairplay-ahead") })
+    }
+
+    private fun streamed(session: FairPlaySession, segment: ByteArray, piece: Int, ask: Int): ByteArray {
+        var at = 0
+        val stream = session.streamSegment(keyUri) { buffer, offset, length ->
+            if (at >= segment.size) {
+                -1
+            } else {
+                val count = minOf(length, piece, segment.size - at)
+                segment.copyInto(buffer, offset, at, at + count)
+                at += count
+                count
+            }
+        }
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(ask)
+        while (true) {
+            val read = stream.read(buffer, 0, ask)
+            if (read == -1) break
+            assertTrue(read > 0)
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    /** One moof + mdat; [lead] bytes in the mdat before the samples; [baseOffset]: tfhd's absolute base instead of the moof. */
+    private fun fragment(
+        encrypted: ByteArray,
+        sampleSizes: List<Int>,
+        subSamples: List<List<Pair<Int, Int>>>,
+        lead: Int = 0,
+        baseOffset: Long? = null,
+    ): ByteArray {
+        val sencPayload = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0, 0, 0, 2))
+            write(u32(sampleSizes.size))
+            for (subs in subSamples) {
+                write(u16(subs.size))
+                for ((clear, protectedSize) in subs) {
+                    write(u16(clear))
+                    write(u32(protectedSize))
+                }
+            }
+        }.toByteArray()
+        val tfhd = if (baseOffset == null) {
+            box("tfhd", byteArrayOf(0, 2, 0, 0) + u32(1))
+        } else {
+            box("tfhd", byteArrayOf(0, 0, 0, 1) + u32(1) + u32((baseOffset ushr 32).toInt()) + u32(baseOffset.toInt()))
+        }
+        val trunPayload = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0, 0, 2, 1))
+            write(u32(sampleSizes.size))
+            write(u32(0))
+            for (size in sampleSizes) write(u32(size))
+        }.toByteArray()
+        val traf = box(
+            "traf",
+            tfhd + box("senc", sencPayload) +
+                box("saiz", byteArrayOf(0, 0, 0, 0, 0) + u32(sampleSizes.size) + byteArrayOf(8)) +
+                box("saio", byteArrayOf(0, 0, 0, 0) + u32(1) + u32(16)) +
+                box("trun", trunPayload),
+        )
+        val moof = box("moof", box("mfhd", byteArrayOf(0, 0, 0, 0) + u32(1)) + traf)
+        val trunAt = findBox(moof, "trun") ?: error("trun")
+        putU32(moof, trunAt + 16, moof.size + 8 + lead)
+        return moof + box("mdat", ByteArray(lead) { 0x55 } + encrypted)
+    }
+
+    private fun u32At(data: ByteArray, at: Int): Int =
+        ((data[at].toInt() and 0xFF) shl 24) or ((data[at + 1].toInt() and 0xFF) shl 16) or
+            ((data[at + 2].toInt() and 0xFF) shl 8) or (data[at + 3].toInt() and 0xFF)
+
+    /** The size of the (stripped) moof at [at] of a decrypted segment. */
+    private fun strippedSize(data: ByteArray, at: Int): Int = u32At(data, at)
 
     private fun box(type: String, payload: ByteArray): ByteArray {
         val out = ByteArray(8 + payload.size)

@@ -43,7 +43,7 @@ internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Bo
     /** A video of the addon at [link] is about to be asked for. Nobody waits, and a failure is nothing. */
     fun ready(link: String) {
         val ours = link.toHttpUrlOrNull()?.resolve("/healthz")
-        (listOfNotNull(ours) + pieces).forEach { url ->
+        (listOfNotNull(ours) + pieces + MUSIC_VIDEO_PIECES).distinct().forEach { url ->
             val name = "${url.host}:${url.port}"
             if (!under.add(name)) return@forEach
             quick.newCall(Request.Builder().url(url).head().build()).enqueue(object : Callback {
@@ -61,6 +61,13 @@ internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Bo
 
     companion object {
         private const val MOST = 2
+
+        /**
+         * Every music video's pieces come from here (2026-12-28, three titles). Remembered names live only as long
+         * as the app: the first video after a start opened this line for its first piece, 0.88 s of its 2.64 s on
+         * the POCO.
+         */
+        private val MUSIC_VIDEO_PIECES = listOfNotNull("https://mvod.itunes.apple.com/".toHttpUrlOrNull())
 
         val shared: VideoLine by lazy { VideoLine(Http.client) { OwnNames.has(it.host) } }
     }

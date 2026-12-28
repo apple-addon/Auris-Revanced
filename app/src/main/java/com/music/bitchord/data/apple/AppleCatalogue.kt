@@ -545,7 +545,12 @@ object AppleCatalogue {
             listOf("tv", "music-video", videoId, "play"),
             buildMap {
                 put("maxHeight", maxHeight.toString())
-                if (fairplay) put("drm", "fairplay")
+                if (fairplay) {
+                    put("drm", "fairplay")
+                    // The answer comes as soon as Apple has said where the video is; the keys follow at
+                    // keysURL while the player reads the first playlists and segments.
+                    put("keys", "later")
+                }
             },
             AppleTvPlaybackResponse.serializer(),
         ).map { it.playback }
@@ -1914,13 +1919,17 @@ data class AppleTvPlayback(
     @kotlinx.serialization.SerialName("videoFormats") val videoFormats: List<String> = emptyList(),
     /** FairPlay raw keys: only set when [drm] is "fairplay". */
     @kotlinx.serialization.SerialName("keys") val keys: List<AppleFairPlayKey> = emptyList(),
+    /** FairPlay keys still on their way: fetched here (`?keys=later`), waited for by the first sample. */
+    @kotlinx.serialization.SerialName("keysURL") val keysURL: String = "",
+    /** The playlist at [manifestURL], brought along by the answer (FairPlay with keys later): not asked for again. */
+    @kotlinx.serialization.SerialName("masterPlaylist") val masterPlaylist: String = "",
     /** Where to start: kept across a format switch. Never sent by the addon. */
     @kotlinx.serialization.Transient val startPositionMs: Long = 0L,
 ) {
     /** Whether the app can hand this descriptor to a player. */
     val isPlayable: Boolean
         get() = manifestURL.isNotBlank() && when (drm) {
-            "fairplay" -> keys.isNotEmpty()
+            "fairplay" -> keys.isNotEmpty() || keysURL.isNotBlank()
             "none" -> true
             else -> licenseURL.isNotBlank()
         }

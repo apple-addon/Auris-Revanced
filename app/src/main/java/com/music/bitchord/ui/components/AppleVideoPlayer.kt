@@ -813,11 +813,17 @@ private fun videoSources(
 ): androidx.media3.exoplayer.source.MediaSource.Factory {
     val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.music.bitchord.data.apple.VideoLine.shared.client)
     val base = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
-    val source = if (playback.drm == "fairplay" && playback.keys.isNotEmpty()) {
-        com.music.bitchord.data.apple.FairPlayDataSource.Factory(
-            base,
-            com.music.bitchord.data.apple.FairPlaySession(playback.keys),
-        )
+    val source = if (playback.drm == "fairplay" && (playback.keys.isNotEmpty() || playback.keysURL.isNotBlank())) {
+        val later = playback.keysURL.takeIf { it.isNotBlank() && playback.keys.isEmpty() }?.let { url ->
+            { keyUri: String ->
+                com.music.bitchord.data.apple.FairPlayKeysLater.ask(
+                    com.music.bitchord.data.apple.VideoLine.shared.client, url, keyUri,
+                )
+            }
+        }
+        val fairPlay = com.music.bitchord.data.apple.FairPlaySession(playback.keys, later)
+        playback.masterPlaylist.takeIf { it.isNotBlank() }?.let { fairPlay.bring(playback.manifestURL, it.toByteArray(Charsets.UTF_8)) }
+        com.music.bitchord.data.apple.FairPlayDataSource.Factory(base, fairPlay)
     } else {
         base
     }

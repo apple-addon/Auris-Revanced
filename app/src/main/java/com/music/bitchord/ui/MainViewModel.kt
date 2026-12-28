@@ -719,6 +719,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // One video at a time: a film or trailer in the bar would come back on top.
         _appleTvPlayback.value = null
         _appleMusicVideo.value = UiState.Loading
+        // The stream alongside the details rather than after them, and off the main thread: the player picks it
+        // up when it opens (see MusicVideoStreamAhead). 2026-12-28: on the main thread it waited 0.38 s on the
+        // POCO while the video before was being closed (its player's release) before it asked for anything.
+        com.music.bitchord.ui.components.MusicVideoStreamAhead.start(videoId) {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+                ?: return@start Result.failure(IllegalStateException("Apple Music addon is not set up"))
+            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
+            com.music.bitchord.data.apple.AppleCatalogue.musicVideoPlayback(handle.baseUrl, videoId)
+        }
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
@@ -726,12 +735,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
-            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
-            // The stream alongside the details rather than after them; the
-            // player picks it up when it opens (see MusicVideoStreamAhead).
-            com.music.bitchord.ui.components.MusicVideoStreamAhead.start(videoId) {
-                com.music.bitchord.data.apple.AppleCatalogue.musicVideoPlayback(handle.baseUrl, videoId)
-            }
             _appleMusicVideo.value = com.music.bitchord.data.apple.AppleSources
                 .musicVideo(handle, videoId)
                 .fold(
