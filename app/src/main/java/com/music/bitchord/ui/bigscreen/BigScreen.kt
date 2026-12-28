@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.bigscreen
 
+import com.music.bitchord.ui.awaitMotionCoversHeld
+import com.music.bitchord.ui.MotionCovers
 import com.music.bitchord.data.settings.MotionMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
@@ -29,6 +31,10 @@ import kotlin.math.roundToInt
  * tabs in a pill at the top there (`layout-w600dp/fragment_music_content`, `top_nav_tabs`), a menu of 320 dp behind a
  * button in it (`drawer_nav_view`), and the player as one pill at the bottom. Ours has tabs and player in one row at the
  * bottom, and the menu stands beside the pages where the window is wide enough. Held upright a tablet is a large phone.
+ *
+ * Nothing changes its place with the menu (2026-12-28, user: the button was at the bottom, then at the top): its button
+ * stands at the top left whether it is there or not, the tabs and the player stay in their row at the foot, and the menu
+ * comes in from its wall and goes back into it.
  */
 @Stable
 internal class BigScreen {
@@ -44,20 +50,16 @@ internal class BigScreen {
     /** Whether the listener wants it beside the page. */
     var wanted by mutableStateOf(true)
 
-    /** Where the tabs' pill stands in the window: what the menu grows out of. */
-    var pill = Rect.Zero
-
     /** Tabs and player in one row at the foot: on a big screen, and on a phone lying on its side, whose page is low. */
     var oneRow by mutableStateOf(false)
 
     /** The whole window's width. */
     var width by mutableStateOf(0.dp)
 
-    /** The window in pixels, for the way between the two. */
-    var windowWidth = 0f
-    var windowHeight = 0f
+    /** Opened, and no page since: Back takes it away again first. Later it goes last, when nothing else is open. */
+    var fresh by mutableStateOf(false)
 
-    /** 0 folded into the pill, 1 the whole menu. */
+    /** 0 behind its wall, 1 the whole menu. */
     val place = Animatable(0f)
 
     /** How far a finger has pushed it out at its own side: 0 where it stands, 1 behind the edge. */
@@ -71,6 +73,7 @@ internal class BigScreen {
     val open: Boolean get() = active && if (docks) wanted else over
 
     fun show(open: Boolean) {
+        fresh = open
         if (docks) AppSettings.setSideMenu(open) else over = open
     }
 
@@ -79,12 +82,15 @@ internal class BigScreen {
         val gone = if (speed > 0.6f) true else if (speed < -0.6f) false else away.value > 0.3f
         away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f), initialVelocity = speed)
         if (!gone) return
-        // It is behind the edge: folded, without a way there.
+        // It is behind the edge already: without another way there.
         wanted = false
         place.snapTo(0f)
         away.snapTo(0f)
         show(false)
     }
+
+    /** What the menu's button takes of a page's head: nothing beside the menu, which has it then. */
+    val buttonRoom: () -> Dp = { if (!active) 0.dp else if (docks) BUTTON_ROOM * (1f - part.coerceIn(0f, 1f)) else BUTTON_ROOM }
 
     /** What the pages have of a window of [width]. */
     fun pageWidth(width: Dp): Dp = if (stands) width - MENU_ROOM else width
@@ -95,6 +101,9 @@ internal class BigScreen {
 
         /** The menu with the air round it. */
         val MENU_ROOM = MENU_WIDTH + MENU_MARGIN * 2
+
+        /** What the menu's button takes of the head of a page. */
+        val BUTTON_ROOM = 54.dp
 
         /** A page keeps at least a standing tablet's width beside the menu. */
         val DOCKS_FROM = 960.dp
@@ -129,13 +138,18 @@ internal fun rememberBigScreen(width: Dp, height: Dp): BigScreen {
         val to = if (open) 1f else 0f
         // Turned, or a window drawn to another size: it stands where it belongs, nothing travels.
         if (seen[0] != width to height) big.place.snapTo(to)
-        else big.place.animateTo(to, MotionSpec.spring(mode, MotionSpec.PageStiffness, 0.9f, 0.0005f))
+        else try {
+            // A moving cover plays on a surface under the window, and that follows a frame late when its page goes aside:
+            // covers were cut off and stood in each other's room (2026-12-28). Their stills go along instead.
+            if (docks) {
+                MotionCovers.hold(big)
+                awaitMotionCoversHeld()
+            }
+            big.place.animateTo(to, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f))
+        } finally {
+            MotionCovers.release(big)
+        }
         seen[0] = width to height
-    }
-    val density = LocalDensity.current
-    SideEffect {
-        big.windowWidth = with(density) { width.toPx() }
-        big.windowHeight = with(density) { height.toPx() }
     }
     return big
 }

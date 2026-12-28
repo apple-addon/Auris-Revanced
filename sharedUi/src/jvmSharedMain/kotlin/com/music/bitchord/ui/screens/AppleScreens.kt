@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.sentencesInOrder
 import com.music.bitchord.ui.components.ExplicitTitleText
@@ -128,6 +129,7 @@ fun AppleHomeScreen(
                 item(key = "apple:title") {
                     AppleLargeTitle(
                         title = title,
+                        modifier = Modifier.besideMenuButton(),
                         topPadding = 0.dp,
                         bottomPadding = 13.dp,
                         avatarUrl = avatarUrl,
@@ -397,7 +399,7 @@ fun AppleBrowseScreen(
             if (title != null) {
                 item(key = "apple-browse:title") {
                     // Over the big cards' small capitals Apple leaves 46dp from the title's middle.
-                    AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 20.dp)
+                    AppleLargeTitle(title = title, modifier = Modifier.besideMenuButton(), topPadding = 0.dp, bottomPadding = 20.dp)
                 }
             }
             when (val page = state) {

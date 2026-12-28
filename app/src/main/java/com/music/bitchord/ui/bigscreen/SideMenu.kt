@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.bigscreen
 
+import com.music.bitchord.ui.MotionCovers
+import com.music.bitchord.ui.components.atFullSpeed
+import com.music.bitchord.ui.components.BAR_GUTTER
+import com.music.bitchord.ui.components.artworkPageSurface
+import dev.chrisbanes.haze.HazeState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
@@ -108,19 +114,18 @@ import com.music.bitchord.ui.screens.AppleLibraryCategory
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 
-/** One of the menu's rows, by name: "tab:0", "library:albums", "playlist:p.abc". */
+/** What stands in the menu. Its rows by name: "library:albums", "playlist:p.abc". The tabs are in their bar at the foot, always. */
 @Immutable
 internal class SideMenuRows(
-    val tabs: List<BottomTab>,
     val library: List<AppleLibraryCategory>,
     val playlists: List<UserPlaylist>,
-    /** The row whose page is on screen. */
+    /** The row whose page is on screen; empty for a page that has none. */
     val chosen: String,
 )
 
 /**
- * The menu of a big screen, laid over everything but the player. It grows out of the pill the tabs stand in and
- * folds back into it. Beside a page it is a shade of that page; over one it is the menus' own glass.
+ * The menu of a big screen, laid over everything but the player: it comes in from its wall and goes back into it. Beside a
+ * page it is a shade of that page; over one it is the menus' own glass.
  */
 @Composable
 internal fun BoxScope.SideMenuHost(
@@ -128,7 +133,6 @@ internal fun BoxScope.SideMenuHost(
     /** The page's own colour, as the bars take it. */
     pageFill: () -> Color?,
     rows: SideMenuRows,
-    onTab: (Int) -> Unit,
     onLibrary: (String) -> Unit,
     onPlaylist: (UserPlaylist) -> Unit,
     /** Nothing here is for a reader or a finger while the player lies over it. */
@@ -138,10 +142,10 @@ internal fun BoxScope.SideMenuHost(
     val drawn by remember(big) { derivedStateOf { big.active && (big.open || big.place.value > 0f) } }
     if (!drawn) return
     val over = !big.docks
-    if (over && big.open) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { big.show(false) } })
-        BackHandler { big.show(false) }
-    }
+    // Glass over moving covers, which it cannot blur.
+    if (over && big.open) com.music.bitchord.ui.HoldMotionCovers()
+    if (over && big.open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { big.show(false) } })
+    BackHandler(enabled = big.open && !covered && (over || big.fresh)) { big.show(false) }
     PageShadedBars(fill = pageFill) {
         val page = LocalBarPageFill.current.takeIf { it.isSpecified } ?: MaterialTheme.colorScheme.background
         // The page's colour runs on under the menu, so the two are one page and not two panes.
@@ -151,6 +155,7 @@ internal fun BoxScope.SideMenuHost(
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val still by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
         val rest = remember { RoundedCornerShape(MENU_CORNER) }
+        val moving by remember(big) { derivedStateOf { big.place.isRunning || big.away.isRunning } }
         val scope = rememberCoroutineScope()
         val mode = rememberMotionMode()
         Box(
@@ -158,6 +163,7 @@ internal fun BoxScope.SideMenuHost(
                 .align(Alignment.TopStart)
                 .fillMaxHeight()
                 .width(BigScreen.MENU_ROOM)
+                .atFullSpeed(moving)
                 .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
                 .drawBehind {
                     if (over) return@drawBehind
@@ -171,10 +177,20 @@ internal fun BoxScope.SideMenuHost(
                     var at = 0f
                     val outwards = if (rtl) 1f else -1f
                     fun letGo(perSecond: Float) {
-                        scope.launch { big.letGo(perSecond * outwards / size.width, mode) }
+                        scope.launch {
+                            try {
+                                big.letGo(perSecond * outwards / size.width, mode)
+                            } finally {
+                                MotionCovers.release(big.away)
+                            }
+                        }
                     }
                     detectHorizontalDragGestures(
-                        onDragStart = { speed.resetTracking(); at = big.away.value },
+                        onDragStart = {
+                            speed.resetTracking()
+                            at = big.away.value
+                            MotionCovers.hold(big.away)
+                        },
                         onDragEnd = { letGo(speed.calculateVelocity().x) },
                         onDragCancel = { letGo(0f) },
                     ) { change, by ->
@@ -185,37 +201,21 @@ internal fun BoxScope.SideMenuHost(
                     }
                 },
         ) {
-            val growing by remember(big) { derivedStateOf { big.place.value < 1f } }
             Box(
                 Modifier
                     .padding(BigScreen.MENU_MARGIN)
                     .fillMaxSize()
-                    .offset {
-                        val pushed = big.away.value * BigScreen.MENU_ROOM.toPx() * (if (rtl) 1f else -1f)
-                        growth(big, rtl).let { IntOffset((it.x + pushed).roundToInt(), it.y.roundToInt()) }
-                    }
-                    .graphicsLayer {
-                        if (growing) {
-                            clip = true
-                            shape = GrowingShape(growth(big, rtl))
-                            alpha = (big.place.value / 0.2f).coerceIn(0f, 1f)
-                        }
-                    }
+                    .offset { IntOffset(((1f - big.part.coerceIn(0f, 1f)) * BigScreen.MENU_ROOM.toPx() * (if (rtl) 1f else -1f)).roundToInt(), 0) }
                     .then(
                         // Thicker than a menu's glass: a dozen names must be read over whatever covers lie under it.
                         if (over) Modifier.heldMenuSurface(rest, plate, hairline, still).background(under.copy(alpha = 0.45f), rest)
                         else Modifier.background(plate, rest).border(0.5.dp, hairline, rest),
                     ),
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = ((big.place.value - 0.3f) / 0.5f).coerceIn(0f, 1f) },
-                ) {
-                    MenuHead(onFold = { big.show(false) })
+                Column(Modifier.fillMaxSize()) {
+                    MenuHead()
                     MenuRows(
                         rows = rows,
-                        onTab = { big.leaveIfOver(); onTab(it) },
                         onLibrary = { big.leaveIfOver(); onLibrary(it) },
                         onPlaylist = { big.leaveIfOver(); onPlaylist(it) },
                         modifier = Modifier.weight(1f),
@@ -231,61 +231,52 @@ private fun BigScreen.leaveIfOver() {
     if (!docks) over = false
 }
 
-/** Where the menu's corner and its size stand on the way from the pill; all relative to where it rests. */
-private class Growth(val x: Float, val y: Float, val left: Float, val width: Float, val height: Float, val corner: Float)
-
-private fun Density.growth(big: BigScreen, rtl: Boolean): Growth {
-    val at = big.place.value.coerceIn(0f, 1f)
-    val margin = BigScreen.MENU_MARGIN.toPx()
-    val width = BigScreen.MENU_WIDTH.toPx()
-    val pill = big.pill
-    if (at >= 1f || pill.isEmpty) return Growth((if (rtl) 1f else -1f) * (width + margin) * (1f - at), 0f, 0f, width, REST, MENU_CORNER.toPx())
-    val wide = lerp(minOf(pill.width, width), width, at)
-    // The pill is given in the window; the menu rests [margin] from the window's corner.
-    val x = if (rtl) (pill.right - big.windowWidth + margin) * (1f - at) else (pill.left - margin) * (1f - at)
-    return Growth(
-        x = x,
-        y = (pill.top - margin) * (1f - at),
-        left = if (rtl) width - wide else 0f,
-        width = wide,
-        height = lerp(pill.height, big.windowHeight - margin * 2, at),
-        corner = lerp(pill.height / 2f, MENU_CORNER.toPx(), at),
-    )
-}
-
-/** More than any menu is tall: the whole of it. */
-private const val REST = 100_000f
-
-private class GrowingShape(private val now: Growth) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Rounded(
-        androidx.compose.ui.geometry.RoundRect(
-            now.left, 0f, now.left + now.width, minOf(now.height, size.height), CornerRadius(now.corner),
-        ),
-    )
-}
-
+/**
+ * The menu's button. It stands over page and menu alike and stays where it is, so the finger that opened the menu finds it
+ * again under itself. While the menu is away it goes out of a scrolled page's way with the other buttons.
+ */
 @Composable
-private fun MenuHead(onFold: () -> Unit) {
+internal fun BoxScope.SideMenuButton(big: BigScreen, hazeState: HazeState?, away: () -> Boolean, covered: Boolean) {
     val haptics = rememberHaptics()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            // Level with the buttons of the page beside it.
-            .padding(top = (topWindowInset() + topButtonsDrop() - BigScreen.MENU_MARGIN).coerceAtLeast(0.dp))
+    val open = big.open
+    val gone = animateFloatAsState(if (!open && away()) 1f else 0f, tween(AWAY_MS), label = "menuButtonAway")
+    val name = stringResource(if (open) R.string.side_menu_hide else R.string.side_menu_show)
+    Box(
+        Modifier
+            .align(Alignment.TopStart)
+            .graphicsLayer {
+                translationY = -size.height * gone.value
+                alpha = 1f - gone.value
+            }
+            .padding(top = topWindowInset() + topButtonsDrop())
             .height(TopBarContentHeight)
-            .padding(start = 8.dp, end = 8.dp),
+            .padding(start = BAR_GUTTER)
+            .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        IconButton(onClick = { haptics.play(Haptic.ToggleOff); onFold() }) {
-            Icon(SideMenuIcon, stringResource(R.string.side_menu_hide), tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
-        }
+        // On the menu it needs no plate of its own.
+        Box(Modifier.size(44.dp).graphicsLayer { alpha = 1f - big.part.coerceIn(0f, 1f) }.then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)))
+        IconButton(
+            onClick = {
+                haptics.play(if (open) Haptic.ToggleOff else Haptic.ToggleOn)
+                big.show(!open)
+            },
+            modifier = Modifier.size(44.dp),
+        ) { Icon(SideMenuIcon, name, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(23.dp)) }
     }
 }
+
+/** The menu's head is the button's, level with the buttons of the page beside it. */
+@Composable
+private fun MenuHead() = Spacer(
+    Modifier
+        .padding(top = (topWindowInset() + topButtonsDrop() - BigScreen.MENU_MARGIN).coerceAtLeast(0.dp))
+        .height(TopBarContentHeight + 4.dp),
+)
 
 @Composable
 private fun MenuRows(
     rows: SideMenuRows,
-    onTab: (Int) -> Unit,
     onLibrary: (String) -> Unit,
     onPlaylist: (UserPlaylist) -> Unit,
     modifier: Modifier,
@@ -336,10 +327,6 @@ private fun MenuRows(
                 drawRoundRect(key, Offset(inset, top), Size(size.width - inset * 2, tall), CornerRadius(ROW_CORNER.toPx()))
             },
     ) {
-        items(rows.tabs.size, key = { "tab:$it" }, contentType = { "row" }) { index ->
-            val tab = rows.tabs[index]
-            MenuRow(tab.label, marked == "tab:$index", lies, { onTab(index) }) { ink -> MenuGlyph(tab.icon, ink) }
-        }
         if (rows.library.isNotEmpty()) {
             item(key = "head:library", contentType = "head") {
                 MenuHeading(stringResource(R.string.library), libraryOpen, Modifier.moves(mode, this)) { AppSettings.setSideMenuLibrary(!libraryOpen) }
@@ -516,3 +503,6 @@ private const val PLATE = 0.075f
 private const val COLOUR_MS = 260
 private const val INK_MS = 160
 private const val FOLD_MS = 180
+
+/** As long as the top bar's other buttons take. */
+private const val AWAY_MS = 240

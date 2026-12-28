@@ -2,6 +2,7 @@ package com.music.bitchord.lab
 
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.bigscreen.SideMenuHost
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -243,13 +244,14 @@ class ScreenLab {
                 }
             }
             with(com.music.bitchord.ui.bigscreen.SideMenuRows(
-                tabs, com.music.bitchord.ui.screens.rememberLibraryCategories(setOf("playlists", "artists", "albums", "songs", "stations", "videos", "genres"), true, true),
+                com.music.bitchord.ui.screens.rememberLibraryCategories(setOf("playlists", "artists", "albums", "songs", "stations", "videos", "genres"), true, true),
                 List(4) { com.music.bitchord.data.model.UserPlaylist("p$it", listOf("Road trip", "Late night drives through the old city", "Gym", "\u0924\u0941\u092e \u0939\u0940")[it], "", null) }, "tab:1",
             )) {
-                SideMenuHost(big, { null }, this, {}, {}, {}, covered = false) {
+                SideMenuHost(big, { null }, this, {}, {}, covered = false) {
                     com.music.bitchord.ui.bigscreen.SideMenuAccount({ Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)) }, "A Listener", "Settings") {}
                 }
             }
+            SideMenuButton(big, null, { false }, covered = false)
         }
     }
 

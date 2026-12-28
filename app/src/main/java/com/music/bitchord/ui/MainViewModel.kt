@@ -472,6 +472,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.music.bitchord.data.apple.AppleSources.libraryAll(handle, "playlists")
                     .getOrDefault(emptyList())
                     .map { item ->
+                        com.music.bitchord.data.apple.MosaicLooks.remember(
+                            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + item.id, item.mosaicArtworkURLs,
+                        )
                         UserPlaylist(
                             playlistId = item.id,
                             title = item.title,
@@ -3411,6 +3414,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showAppleCover(playlistId: String, url: String?, mosaic: List<String>) {
         val browseId = com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + playlistId
+        com.music.bitchord.data.apple.MosaicLooks.forget(browseId)
+        com.music.bitchord.data.apple.MosaicLooks.remember(browseId, mosaic)
         _detailStack.value = _detailStack.value.map { page ->
             val shown = page.copy(sections = page.sections.withPlaylistCover(browseId, url, mosaic))
             if (page.browseId == browseId) shown.copy(thumbnailUrl = url, mosaicArtworkUrls = mosaic) else shown
@@ -6418,7 +6423,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseId.startsWith(com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX) ||
             browseId.startsWith(com.music.bitchord.data.apple.AppleSources.LIB_ALBUM_PREFIX)
         ) {
-            openApplePage(browseId, title, subtitle, thumbnailUrl, shelfItem?.mosaicArtworkUrls.orEmpty())
+            openApplePage(
+                browseId, title, subtitle, thumbnailUrl,
+                shelfItem?.mosaicArtworkUrls.orEmpty().ifEmpty { fourCoversOf(browseId) },
+            )
             return
         }
         val resolved = browseTypeOf(browseId, type)
@@ -7789,6 +7797,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
     }
+
+    /** What a playlist without artwork is shown by on the cards that lead to it. The library kept from last time is not read anew first. */
+    private fun fourCoversOf(browseId: String): List<String> =
+        com.music.bitchord.data.apple.MosaicLooks.of(browseId).ifEmpty {
+            (_appleLibrary.value as? UiState.Success)?.data?.recentlyAdded
+                ?.firstOrNull { it.browseId == browseId }?.mosaicArtworkUrls.orEmpty()
+        }
 
     private fun openApplePage(
         browseId: String,

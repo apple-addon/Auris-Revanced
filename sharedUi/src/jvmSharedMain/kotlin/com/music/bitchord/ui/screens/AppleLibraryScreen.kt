@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import androidx.compose.foundation.clickable
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.sharedui.resources.apple_library_downloaded
@@ -154,7 +155,7 @@ fun AppleLibraryScreen(
         ) {
             if (title != null) {
                 item(key = "apple-library:title") {
-                    AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 10.dp, onMore = onEdit)
+                    AppleLargeTitle(title = title, modifier = Modifier.besideMenuButton(), topPadding = 0.dp, bottomPadding = 10.dp, onMore = onEdit)
                 }
             }
             if (pins.isNotEmpty()) {

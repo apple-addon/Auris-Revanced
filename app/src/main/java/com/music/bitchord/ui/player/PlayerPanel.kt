@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 // Internal Appix player panel module. a sibling fork of
 // BitChord: the mini player's pill and the full player as one panel.
 
+import com.music.bitchord.ui.components.atFullSpeed
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
@@ -224,9 +225,11 @@ internal fun PlayerPanel(
     // The bar keeps its cover until the sheet has actually moved: see
     // [PlayerDock.trackMovement].
     androidx.compose.runtime.LaunchedEffect(dock) { dock?.trackMovement() }
+    val moving by remember(motion) { derivedStateOf { motion?.holding == true } }
     Box(
         modifier
             .fillMaxSize()
+            .atFullSpeed(moving)
             .graphicsLayer { alpha = dock?.panelFade ?: 1f }
             .onSizeChanged {
                 full.value = it
@@ -291,7 +294,7 @@ internal fun PlayerPanel(
                     // Inline in the tab bar the glass pill is narrow and drops
                     // its artist line and skip button; the row does the same.
                     val inline = material == PanelPillMaterial.Glass &&
-                        pill != null && pill.width < windowWidth * 0.8f
+                        (dock.miniBar?.inline ?: (pill != null && pill.width < windowWidth * 0.8f))
                     com.music.bitchord.ui.components.PageShadedBars(fill = { barPage }) {
                         PanelMiniRow(
                             dock = dock,
@@ -451,7 +454,22 @@ private fun PanelMiniRow(
                 onClick = { motion?.open() },
             ),
     ) {
-        Row(
+        if (glass) com.music.bitchord.ui.components.GlassMiniRow(
+            song = song,
+            isInline = inline,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            contentColor = contentColor,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            controlsLocked = controlsLocked,
+            // Pressed on the way down they bring the player back up, as a press beside them does.
+            onLyrics = { motion?.open(); Unit }.takeIf { dock.miniBar?.lyrics == true },
+            onQueue = { motion?.open(); Unit }.takeIf { dock.miniBar?.queue == true },
+            // The player's own cover is the one that flies; this one stands aside while it does.
+            artModifier = Modifier.graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f },
+        ) { dock.coversMiniArt } else Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()

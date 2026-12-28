@@ -6,10 +6,10 @@
 package com.music.bitchord.ui.apple
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,10 +31,10 @@ import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.bigscreen.BigScreen
+import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.bigscreen.SideMenuHost
 import com.music.bitchord.ui.bigscreen.SideMenuRows
 import com.music.bitchord.ui.bigscreen.rememberBigScreen
-import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.player.AndroidPlayerHost
 import com.music.bitchord.ui.player.PlayerPlatform
 import org.junit.Assert.assertEquals
@@ -51,6 +53,7 @@ class SideMenuInteractionTest {
     val compose = createComposeRule()
 
     private lateinit var big: BigScreen
+    private lateinit var back: OnBackPressedDispatcher
 
     @Before
     fun settings() {
@@ -68,9 +71,11 @@ class SideMenuInteractionTest {
                 big = rememberBigScreen(1204.dp, 753.dp)
                 Box(Modifier.fillMaxSize().testTag("window")) {
                     SideMenuHost(
-                        big, { null }, SideMenuRows(listOf(BottomTab("Home", Icons.Rounded.Home)), emptyList(), listOf(UserPlaylist("p1", "Road trip", "", null)), "tab:0"),
-                        {}, {}, {}, covered = false,
+                        big, { null }, SideMenuRows(emptyList(), listOf(UserPlaylist("p1", "Road trip", "", null)), ""),
+                        {}, {}, covered = false,
                     ) {}
+                    SideMenuButton(big, null, { false }, covered = false)
+                    back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
                 }
             }
         }
@@ -130,5 +135,42 @@ class SideMenuInteractionTest {
         compose.onNodeWithText("Playlists").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Road trip").assertIsDisplayed()
+    }
+
+    @Test
+    fun oneButtonInOnePlaceOpensAndHidesIt() {
+        menu()
+        val open = compose.onNodeWithContentDescription("Hide menu").getBoundsInRoot()
+        compose.onNodeWithContentDescription("Hide menu").performClick()
+        compose.waitForIdle()
+        assertEquals(false, big.open)
+        assertEquals(open, compose.onNodeWithContentDescription("Show menu").getBoundsInRoot())
+        compose.onNodeWithContentDescription("Show menu").performClick()
+        compose.waitForIdle()
+        assertEquals(true, big.open)
+    }
+
+    @Test
+    fun backHidesTheMenuThatWasJustOpened() {
+        AppSettings.setSideMenu(false)
+        menu()
+        compose.onNodeWithContentDescription("Show menu").performClick()
+        compose.waitForIdle()
+        assertEquals(true, back.hasEnabledCallbacks())
+        compose.runOnIdle { back.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(false, big.open)
+        assertEquals("the next one is the page's", false, back.hasEnabledCallbacks())
+    }
+
+    @Test
+    fun backBelongsToThePageOpenedSince() {
+        AppSettings.setSideMenu(false)
+        menu()
+        compose.onNodeWithContentDescription("Show menu").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { big.fresh = false }
+        compose.waitForIdle()
+        assertEquals(false, back.hasEnabledCallbacks())
     }
 }

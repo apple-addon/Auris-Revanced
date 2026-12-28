@@ -199,3 +199,13 @@ internal fun PlayerPanelHost(
         }
     }
 }
+
+/**
+ * The colour the panel opens in, read while the song still stands in the bar. Asked for only as the panel came up, it was
+ * there a tenth of a second later, and the first opening of every song began black (2026-12-28).
+ */
+@Composable
+internal fun PanelColourReady(song: Song, dock: PlayerDock) {
+    val colour = rememberArtworkPalette(rememberRemoteArtworkUrl(song), dark = true, animate = false).background
+    androidx.compose.runtime.SideEffect { dock.panelColor = colour }
+}

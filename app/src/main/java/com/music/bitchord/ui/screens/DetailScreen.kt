@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -632,7 +633,9 @@ fun DetailScreen(
     val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     // A page without a picture is a list of the library, the charts, the phone's own songs: it has no colour, and took
     // its first song's (seen on Library > Songs, 2026-12-27). Only a playlist stands for its songs' covers.
-    val mosaic = remember(page.thumbnailUrl, page.type, page.browseId, songs) { coversOfItsSongs(page, songs) }
+    val mosaic = remember(page.thumbnailUrl, page.type, page.browseId, page.mosaicArtworkUrls, songs) {
+        page.fourCovers().ifEmpty { coversOfItsSongs(page, songs) }
+    }
     val paletteImage = mosaic.firstOrNull() ?: appleArt?.heroUrl
         ?: page.heroArtworkUrl?.takeIf {
             // The editorial picture only. Without one the addon names the
@@ -2088,6 +2091,10 @@ internal fun AppleLibraryShelfSort.localizedLabel(): String = stringResource(
     },
 )
 
+/** The four its card had, unless the page has come with a cover of its own since. */
+internal fun DetailPage.fourCovers(): List<String> =
+    if (appleCatalogue && thumbnailUrl.orEmpty().let { it.isNotBlank() && PLACEHOLDER_ART_PATH !in it }) emptyList() else mosaicArtworkUrls
+
 /** What a page without a cover shows for one: a playlist its songs' covers; a list of the library or a chart nothing. */
 internal fun coversOfItsSongs(page: DetailPage, songs: List<Song>): List<String> {
     val isPlaylist = page.type == BrowseType.PLAYLIST && page.browseId?.startsWith("apple:library:") != true
@@ -2918,11 +2925,21 @@ private fun AppleReleaseHeader(
                     // frame; the tracks' covers only for a page opened
                     // without one (a link, a search row).
                     val mosaic = remember(page.thumbnailUrl, page.mosaicArtworkUrls, songs) {
-                        page.mosaicArtworkUrls.ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
+                        page.fourCovers().ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
                     }
                     // The copy the list already drew, until the sharp one
                     // lands: no grey square while it downloads.
-                    if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl)
+                    if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl) else {
+                        // What stood here before stays under the four until they are there: Apple's stand-in, then the
+                        // four as small as the card had them.
+                        CachedCover(page.thumbnailUrl)
+                        com.music.bitchord.ui.components.AppleCollectionArtwork(
+                            item = ShelfItem(page.title, "", null, videoId = null, browseId = null, mosaicArtworkUrls = mosaic),
+                            artPx = CARD_ART_PX,
+                            modifier = Modifier.matchParentSize(),
+                            contentDescription = null,
+                        )
+                    }
                     // A playlist with Apple's placeholder art shows the
                     // covers of its first releases, 2x2, as in the library.
                     com.music.bitchord.ui.components.AppleCollectionArtwork(
@@ -3119,7 +3136,9 @@ private fun AppleReleaseHeader(
                             top = if (beside) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp else topPadding,
                             bottom = 20.dp,
                         )
-                        .padding(start = if (beside) 84.dp else 24.dp, end = if (beside) SIDEWAYS_BUTTONS else 24.dp),
+                        .padding(start = if (beside) 84.dp else 24.dp, end = if (beside) SIDEWAYS_BUTTONS else 24.dp)
+                        // The panel's button stands before the way back.
+                        .then(if (beside) Modifier.besideMenuButton() else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     cover(minOf(WIDE_COVER, coverLimit * 0.84f, this@BoxWithConstraints.maxWidth * 0.36f))

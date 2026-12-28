@@ -82,8 +82,10 @@ internal fun GlassNowPlaying(
     )
 
     val art = MiniArt.of(isInline)
-    val glyphSlot = if (isInline) 32.dp else 40.dp
-    val glyphSize = if (isInline) 24.dp else 32.dp
+    if (dock != null) com.music.bitchord.ui.player.PanelColourReady(song, dock)
+    if (dock != null) androidx.compose.runtime.SideEffect {
+        dock.miniBar = com.music.bitchord.ui.player.MiniBarShape(isInline, onLyrics != null, onQueue != null)
+    }
 
     Box(
         // Inline, the accessory is stretched to the row's height by the tab bar
@@ -132,163 +134,206 @@ internal fun GlassNowPlaying(
                 onClick = onExpand,
             ),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .miniArtPadding(art),
+        GlassMiniRow(
+            song = song,
+            isInline = isInline,
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            contentColor = contentColor,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            controlsLocked = controlsLocked,
+            onLyrics = onLyrics,
+            onQueue = onQueue,
+            // Whichever of the two densities is on screen is the one the player flies to: only one is composed at rest.
+            artModifier = Modifier.playerDockArt(dock, art.corner),
+        ) { dock?.coversMiniArt == true }
+    }
+}
+
+/**
+ * What stands in the player's bar: cover, names and buttons. The bar draws it, and so does the player while it grows out
+ * of the bar and goes back into it. They were two copies, and the player's knew nothing of a big screen's buttons: cover
+ * and title jumped aside as it left, and the buttons came up after it had landed (2026-12-28, user).
+ */
+@Composable
+internal fun GlassMiniRow(
+    song: Song,
+    isInline: Boolean,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    contentColor: Color,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    controlsLocked: Boolean,
+    onLyrics: (() -> Unit)?,
+    onQueue: (() -> Unit)?,
+    artModifier: Modifier,
+    /** The player's own cover is on its way: this one stands aside. */
+    covered: () -> Boolean,
+) {
+    val haptics = rememberHaptics()
+    val art = MiniArt.of(isInline)
+    val glyphSlot = if (isInline) 32.dp else 40.dp
+    val glyphSize = if (isInline) 24.dp else 32.dp
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .miniArtPadding(art),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .size(art.size)
+                // Whichever of the two densities is on screen is the one
+                // the player flies to: only one is composed at rest.
+                .then(artModifier)
+                .clip(art.shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            androidx.compose.foundation.layout.Box(
-                Modifier
-                    .size(art.size)
-                    // Whichever of the two densities is on screen is the one
-                    // the player flies to: only one is composed at rest.
-                    .playerDockArt(dock, art.corner)
-                    .clip(art.shape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                AsyncImage(
-                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
-                    contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
-                )
-                MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { dock?.coversMiniArt == true }
-            }
-            Spacer(Modifier.width(art.gap))
-            if (isInline) {
-                Text(
-                    text = song.title,
-                    // The same size the expanded row sets it in. Collapsing the
-                    // bar drops the artist line and the skip button, not the
-                    // title's weight in the row — a title that shrank as well
-                    // would read as a different component rather than the same
-                    // one folded up, and the shared element carrying it between
-                    // the two states has one less thing to interpolate.
-                    //
-                    // It costs nothing in height: the row is stretched to the
-                    // tab pill's 45dp either way, and titleMedium's line box
-                    // still clears the 32dp artwork beside it.
+            AsyncImage(
+                model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+            )
+            MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { covered() }
+        }
+        Spacer(Modifier.width(art.gap))
+        if (isInline) {
+            Text(
+                text = song.title,
+                // The same size the expanded row sets it in. Collapsing the
+                // bar drops the artist line and the skip button, not the
+                // title's weight in the row — a title that shrank as well
+                // would read as a different component rather than the same
+                // one folded up, and the shared element carrying it between
+                // the two states has one less thing to interpolate.
+                //
+                // It costs nothing in height: the row is stretched to the
+                // tab pill's 45dp either way, and titleMedium's line box
+                // still clears the 32dp artwork beside it.
+                style = MaterialTheme.typography.titleMedium,
+                color = contentColor,
+                // The inline row shares its width with the tab pill and the
+                // Search circle, so most titles will not fit at this size.
+                // Cut with an ellipsis rather than wrapped or scaled.
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Column(Modifier.weight(1f)) {
+                ExplicitSongTitle(
+                    song = song,
                     style = MaterialTheme.typography.titleMedium,
                     color = contentColor,
-                    // The inline row shares its width with the tab pill and the
-                    // Search circle, so most titles will not fit at this size.
-                    // Cut with an ellipsis rather than wrapped or scaled.
+                )
+                Text(
+                    text = song.artist,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Column(Modifier.weight(1f)) {
-                    ExplicitSongTitle(
-                        song = song,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = contentColor,
-                    )
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            val live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
-            if (onQueue != null) {
-                val backSource = remember { MutableInteractionSource() }
-                IconButton(
-                    interactionSource = backSource,
-                    onClick = {
-                        haptics.play(Haptic.SkipPrevious)
-                        onPrevious()
-                    },
-                    enabled = !controlsLocked && !live,
-                    modifier = Modifier.size(glyphSlot),
-                ) {
-                    val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.widget_previous)
-                    Box(
-                        Modifier
-                            .pressFeedback(backSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
-                            .graphicsLayer { scaleX = -1f }
-                            .semantics(mergeDescendants = true) { contentDescription = name },
-                    ) { MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (controlsLocked || live) 0.3f else 1f)) }
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = contentColor,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
-                    )
-                }
-            } else {
-                val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                    interactionSource = playSource,
-                ) {
-                    MiniPlayPauseGlyph(
-                        isPlaying = isPlaying,
-                        tint = contentColor,
-                        modifier = Modifier
-                            .pressFeedback(playSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
-                            .size(glyphSize),
-                        live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
-                    )
-                }
-            }
-            // Dropped inline: the collapsed row is sharing its width with the
-            // tab pill and the Search circle, and the title is what has to
-            // survive that, not a second transport button.
-            if (!isInline) {
-                Spacer(Modifier.width(8.dp))
-                val nextSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                IconButton(
-                    interactionSource = nextSource,
-                    onClick = {
-                        haptics.play(Haptic.SkipNext)
-                        onNext()
-                    },
-                    // Nothing to skip to on a live station.
-                    enabled = !controlsLocked && song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE,
-                    modifier = Modifier.size(glyphSlot),
-                ) {
-                    val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
-                    Box(Modifier.pressFeedback(nextSource, com.music.bitchord.ui.motion.PressSize.GLYPH)) {
-                        MiniPlayerNextGlyph(
-                        tint = contentColor.copy(alpha = if (faded) 0.3f else 1f),
-                    )
-                    }
-                }
-            }
-            if (onQueue != null) {
-                Spacer(Modifier.width(10.dp))
-                @Composable
-                fun way(icon: com.music.bitchord.ui.player.PlayerIcon, name: String, on: Boolean, onClick: () -> Unit) {
-                    val source = remember { MutableInteractionSource() }
-                    IconButton(onClick = onClick, enabled = on, interactionSource = source, modifier = Modifier.size(glyphSlot)) {
-                        androidx.compose.material3.Icon(
-                            icon.painter(), name,
-                            tint = contentColor.copy(alpha = if (on) 0.85f else 0.3f),
-                            modifier = Modifier.pressFeedback(source, com.music.bitchord.ui.motion.PressSize.GLYPH).size(22.dp),
-                        )
-                    }
-                }
-                if (onLyrics != null) way(
-                    com.music.bitchord.ui.player.PlayerIcons.Lyrics,
-                    androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
-                )
-                way(
-                    com.music.bitchord.ui.player.PlayerIcons.Queue,
-                    androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
                 )
             }
+        }
+        val live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
+        if (onQueue != null) {
+            val backSource = remember { MutableInteractionSource() }
+            IconButton(
+                interactionSource = backSource,
+                onClick = {
+                    haptics.play(Haptic.SkipPrevious)
+                    onPrevious()
+                },
+                enabled = !controlsLocked && !live,
+                modifier = Modifier.size(glyphSlot),
+            ) {
+                val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.widget_previous)
+                Box(
+                    Modifier
+                        .pressFeedback(backSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
+                        .graphicsLayer { scaleX = -1f }
+                        .semantics(mergeDescendants = true) { contentDescription = name },
+                ) { MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (controlsLocked || live) 0.3f else 1f)) }
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+        if (isLoading) {
+            Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    color = contentColor,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
+                )
+            }
+        } else {
+            val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    onPlayPause()
+                },
+                modifier = Modifier.size(glyphSlot),
+                interactionSource = playSource,
+            ) {
+                MiniPlayPauseGlyph(
+                    isPlaying = isPlaying,
+                    tint = contentColor,
+                    modifier = Modifier
+                        .pressFeedback(playSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
+                        .size(glyphSize),
+                    live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
+                )
+            }
+        }
+        // Dropped inline: the collapsed row is sharing its width with the
+        // tab pill and the Search circle, and the title is what has to
+        // survive that, not a second transport button.
+        if (!isInline) {
+            Spacer(Modifier.width(8.dp))
+            val nextSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            IconButton(
+                interactionSource = nextSource,
+                onClick = {
+                    haptics.play(Haptic.SkipNext)
+                    onNext()
+                },
+                // Nothing to skip to on a live station.
+                enabled = !controlsLocked && song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE,
+                modifier = Modifier.size(glyphSlot),
+            ) {
+                val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
+                Box(Modifier.pressFeedback(nextSource, com.music.bitchord.ui.motion.PressSize.GLYPH)) {
+                    MiniPlayerNextGlyph(
+                    tint = contentColor.copy(alpha = if (faded) 0.3f else 1f),
+                )
+                }
+            }
+        }
+        if (onQueue != null) {
+            Spacer(Modifier.width(10.dp))
+            @Composable
+            fun way(icon: com.music.bitchord.ui.player.PlayerIcon, name: String, on: Boolean, onClick: () -> Unit) {
+                val source = remember { MutableInteractionSource() }
+                IconButton(onClick = onClick, enabled = on, interactionSource = source, modifier = Modifier.size(glyphSlot)) {
+                    androidx.compose.material3.Icon(
+                        icon.painter(), name,
+                        tint = contentColor.copy(alpha = if (on) 0.85f else 0.3f),
+                        modifier = Modifier.pressFeedback(source, com.music.bitchord.ui.motion.PressSize.GLYPH).size(22.dp),
+                    )
+                }
+            }
+            if (onLyrics != null) way(
+                com.music.bitchord.ui.player.PlayerIcons.Lyrics,
+                androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
+            )
+            way(
+                com.music.bitchord.ui.player.PlayerIcons.Queue,
+                androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
+            )
         }
     }
 }

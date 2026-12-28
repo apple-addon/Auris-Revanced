@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import com.music.bitchord.ui.components.thumbnailBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,7 +87,7 @@ fun AppleRadioScreen(
             contentPadding = contentPadding,
         ) {
             if (title != null) {
-                item(key = "apple-radio:title") { AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 18.dp) }
+                item(key = "apple-radio:title") { AppleLargeTitle(title = title, modifier = Modifier.besideMenuButton(), topPadding = 0.dp, bottomPadding = 18.dp) }
             }
             when (val page = state) {
                 is UiState.Loading -> feedSkeleton(firstIsHero = false)

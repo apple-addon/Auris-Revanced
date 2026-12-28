@@ -971,6 +971,7 @@ private fun AppleItem.libraryRow(
 ): ShelfItem? {
     if (title.isBlank()) return null
     rememberLook(destination)
+    MosaicLooks.remember(destination, mosaicArtworkURLs)
     return ShelfItem(
         title = title,
         subtitle = if (includeCredit) artist else "",

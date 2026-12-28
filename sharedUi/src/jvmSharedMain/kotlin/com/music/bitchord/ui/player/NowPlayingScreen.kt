@@ -905,6 +905,9 @@ private var lastHeroSettled = false
  */
 private const val DOCK_FADE_LEAD = 0.15f
 
+/** The same lying on its side: where the bar's own row starts to come in. */
+private const val DOCK_FADE_LEAD_WIDE = 0.42f
+
 /** How long a motion cover takes to come in over the still one once it starts. */
 private const val CLIP_REVEAL_MS = 350
 
@@ -1481,13 +1484,14 @@ fun NowPlayingScreen(
         derivedStateOf { playerDeckReveal.value >= 0.999f }
     }
     LaunchedEffect(panels.lyricsOpen, panels.queueOpen) {
-        PlayerSettings.setLastPlayerScreen(
-            when {
-                panels.lyricsOpen -> LastPlayerScreen.LYRICS
-                panels.queueOpen -> LastPlayerScreen.QUEUE
-                else -> LastPlayerScreen.MAIN
-            },
-        )
+        val screen = when {
+            panels.lyricsOpen -> LastPlayerScreen.LYRICS
+            panels.queueOpen -> LastPlayerScreen.QUEUE
+            else -> LastPlayerScreen.MAIN
+        }
+        PlayerSettings.setLastPlayerScreen(screen)
+        // Been elsewhere in the player since: a step back is a step in the player again.
+        if (screen != restoredPlayerScreen) dock?.openedStraight = false
         // A fresh visit always starts with the half player present. Scrolling
         // the queue can then dismiss it without this effect firing again.
         if (panels.queueOpen) panels.queueControlsOpen = true
@@ -1561,6 +1565,7 @@ fun NowPlayingScreen(
     PlayerBackHandlers(
         panels = panels,
         overlays = overlays,
+        toTheBar = dock?.openedStraight == true,
         lyricsOffsetOpen = lyricsOffsetOpen,
         onDismissLyricsOffset = onDismissLyricsOffset,
         lyricPicker = lyricPicker,
@@ -2339,7 +2344,10 @@ fun NowPlayingScreen(
     }
     // The rest of the player gets out of the way a little ahead of the artwork,
     // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    // Lying on its side the player's title stays where it is instead of flying to the bar's: it is gone before that one
+    // comes up, or the song is named twice.
+    val fadeLead = if (landscape) DOCK_FADE_LEAD_WIDE else DOCK_FADE_LEAD
+    val dockFade: () -> Float = { ((dockT() - fadeLead) / (1f - fadeLead)).coerceIn(0f, 1f) }
     // The sleeve, drawn over the faded player while it docks — see the sleeve.
     val sleeveLayer = rememberGraphicsLayer()
     // The credits — the title and the artist — for the same trip.
@@ -2455,7 +2463,8 @@ fun NowPlayingScreen(
                 dockT = dockT,
                 docking = docking,
                 dockMoving = { dockMoving },
-                sheetSettled = sheetSettled,
+                // The words and the queue come while the last of the way is still being gone.
+                sheetSettled = dock?.nearlyUp ?: true,
                 dockFade = dockFade,
                 sleeveLayer = sleeveLayer,
                 dockHost = dockHost,

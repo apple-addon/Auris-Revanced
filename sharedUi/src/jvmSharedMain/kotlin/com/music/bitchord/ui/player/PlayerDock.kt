@@ -37,6 +37,12 @@ import androidx.compose.ui.unit.toSize
  */
 @Stable
 class PlayerDock {
+    /** What stands in the bar the player comes from, so that its own copy on the way is the same. */
+    var miniBar by mutableStateOf<MiniBarShape?>(null)
+
+    /** Opened at the words or the queue from a button of the bar: a step back leads to the bar, not to the player. */
+    var openedStraight by mutableStateOf(false)
+
     /**
      * The mini player's cover, as last laid out. Held as coordinates rather than
      * as a rect, and only turned into one when the player asks: the bar moves
@@ -344,6 +350,14 @@ class PlayerDock {
     private val settledState = derivedStateOf { openFraction() >= 1f }
 
     /**
+     * Up as far as the eye can tell: the spring's last tenth takes longer than all before it. The words and the queue
+     * were built only when it had ended, and half the wide player stood empty until then (2026-12-28, user).
+     */
+    val nearlyUp: Boolean get() = nearlyState.value
+
+    private val nearlyState = derivedStateOf { openFraction() >= NEARLY_UP }
+
+    /**
      * Whether the mini player's own cover should stand aside, because the
      * player's is on its way to or from it. Not before the sheet has moved at
      * all: the sheet's window can land a frame after the page's, and a cover
@@ -388,3 +402,17 @@ internal fun panelWideEase(t: Float): Float {
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
+
+/** The player's bar at the foot: folded beside the tabs or whole, and which of a big screen's buttons it has. */
+data class MiniBarShape(val inline: Boolean, val lyrics: Boolean, val queue: Boolean)
+
+/** From here on the panel moves less than a tenth of its way, and slower with every frame. */
+private const val NEARLY_UP = 0.9f
+
+/**
+ * How much of the sheet's travel the cover may ride on its way between the player and the bar and still never pass the
+ * bar's own. Measured at the lower edges: the cover shrinks as it goes, and measured at the upper ones its foot went
+ * down through the bar, was cut off there, and climbed back (2026-12-28, user).
+ */
+internal fun coverRide(miniBottom: Float, openBottom: Float, travel: Float): Float =
+    if (travel <= 0f) 0f else ((miniBottom - openBottom) / travel).coerceIn(0f, 1f)

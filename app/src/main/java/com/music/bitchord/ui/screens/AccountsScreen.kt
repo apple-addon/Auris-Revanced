@@ -184,7 +184,7 @@ fun AccountsScreen(
 
 /** Who is signed in, in the middle of Settings' first page: their picture, name and Apple Music handle. */
 @Composable
-internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null) {
+internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -214,6 +214,7 @@ internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null) {
             .ifEmpty { if (hasAppleAddon) listOf(stringResource(R.string.provider_apple)) else emptyList() },
         onClick = onOpen,
         beside = beside,
+        picture = picture,
     )
 }
 
@@ -256,13 +257,13 @@ private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -
 }
 
 @Composable
-private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Dp? = null) {
-    // At the head of a big screen's list they stand beside the way back, and the whole list has room under them. On a
-    // phone's side too, where picture over name left room for one row of the settings (2026-12-28).
+private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
+    // At the head of a big screen's list they stand in one row, and the whole list has room under them. On a phone's
+    // side too, beside the way back: there picture over name left room for one row of the settings (2026-12-28).
     if (beside != null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (picture > 50.dp) 14.dp else 12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = beside, end = 16.dp)
@@ -270,18 +271,18 @@ private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit
                 .clickable(onClick = onClick)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
-            AppleAccountAvatar(size = 46.dp)
+            AppleAccountAvatar(size = picture)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 18.sp),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = if (picture > 50.dp) 20.sp else 18.sp),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 for (part in about) Text(
                     text = part,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = if (picture > 50.dp) 13.5.sp else 12.5.sp, lineHeight = if (picture > 50.dp) 18.sp else 16.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -563,6 +563,7 @@ fun MiniPlayer(
     val glyphSlot = if (apple) 32.dp else GLYPH_SLOT
     val glyphSize = if (apple) 28.dp else GLYPH_SIZE
     val liveRadio = song.radioKind == "live"
+    if (dock != null) com.music.bitchord.ui.player.PanelColourReady(song, dock)
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)

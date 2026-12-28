@@ -423,6 +423,7 @@ class PlayerSheetMotion(
 
     /** From the host, once the panel has left composition. */
     fun onSheetGone() {
+        dock.openedStraight = false
         closing = false
         landed = false
         backPreview = false

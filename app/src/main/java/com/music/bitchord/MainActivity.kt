@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.components.barGlass
 import com.music.bitchord.ui.bigscreen.SideMenuHost
 import androidx.compose.material.icons.rounded.Share
@@ -3877,6 +3878,8 @@ private fun BitChordApp(
         // leaves the tab bar and mini player in place.
         // Replay's three layers unwind in the order they were opened. Ahead of
         // every other handler because they are drawn over everything else.
+        // Before all of them, so that it is the last thing Back does before it leaves the app: the menu goes back into its wall.
+        BackHandler(enabled = big.stands) { big.show(false) }
         BackHandler(enabled = nav.showReplayShare) { nav.showReplayShare = false }
         BackHandler(enabled = nav.replayStory != null && !nav.showReplayShare) { nav.replayStory = null }
         BackHandler(
@@ -3966,6 +3969,8 @@ private fun BitChordApp(
         // anything it does not cover still falls through to them.
         val settingsRootKey = rootPageKey(nav, sheets, detail, big.active)
         val besideSettings = if (big.active && nav.showSettings) settingsBesideName(nav, sheets) else null
+        // Another page since the menu was opened: Back belongs to that page again.
+        LaunchedEffect(settingsRootKey, besideSettings, nav.selectedTab, detail?.stackKey()) { big.fresh = false }
         val settingsSwipe = when {
             sheets.showDiscord || reducePlayerMotion -> null
             settingsRootKey == "settings" && nav.settingsSubScreen == null && besideSettings == null ->
@@ -4693,6 +4698,7 @@ private fun BitChordApp(
             com.music.bitchord.ui.components.LocalBigScreen provides big.active,
             com.music.bitchord.ui.components.LocalSideMenuStands provides big.stands,
             com.music.bitchord.ui.components.LocalPageWidth provides if (big.active) pageWidth else Dp.Unspecified,
+            com.music.bitchord.ui.components.LocalMenuButtonRoom provides big.buttonRoom,
         ) {
         Row(Modifier.fillMaxSize()) {
             com.music.bitchord.ui.bigscreen.SideMenuRoom(big)
@@ -5453,7 +5459,7 @@ private fun BitChordApp(
                 val navFieldOpen = glassActive && searchVisualActive && nav.selectedTab != TAB_SEARCH
                 FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
-                    barsWidth = if (!big.oneRow) FLOATING_BAR_MAX_WIDTH else if (big.stands) com.music.bitchord.ui.bigscreen.BIG_PLAYER_BAR else com.music.bitchord.ui.bigscreen.ROW_MOST,
+                    barsWidth = if (big.oneRow) com.music.bitchord.ui.bigscreen.ROW_MOST else FLOATING_BAR_MAX_WIDTH,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // With the bars, wherever the keyboard leaves them.
@@ -5607,8 +5613,8 @@ private fun BitChordApp(
                                         dock = if (videoBar != null) null else activeDock,
                                         pull = barPull,
                                         modifier = Modifier.fillMaxWidth().barGlass(RoundedCornerShape(percent = 50)),
-                                        onLyrics = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.LYRICS, barDoes.onExpand) }.takeIf { more },
-                                        onQueue = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.QUEUE, barDoes.onExpand) }.takeIf { more },
+                                        onLyrics = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.LYRICS, activeDock, barDoes.onExpand) }.takeIf { more },
+                                        onQueue = { com.music.bitchord.ui.bigscreen.openPlayerAt(com.music.bitchord.data.settings.LastPlayerScreen.QUEUE, activeDock, barDoes.onExpand) }.takeIf { more },
                                     )
                                 } else AppGlassNav(
                                     tabs = tabs,
@@ -5760,7 +5766,8 @@ private fun BitChordApp(
                 nav = nav,
                 sheets = sheets,
                 tabs = tabs,
-                selectedTab = selectedTabIndex,
+                hazeState = hazeState,
+                buttonAway = { topBarScroll.away && !(nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings) && com.music.bitchord.ui.components.Arranging.session == null },
                 pageFill = barPageFill,
                 covered = pageCoveredByPlayer,
             )
@@ -10867,7 +10874,8 @@ private fun BigScreenMenu(
     nav: RootNav,
     sheets: RootSheets,
     tabs: List<BottomTab>,
-    selectedTab: Int,
+    hazeState: HazeState,
+    buttonAway: () -> Boolean,
     pageFill: () -> androidx.compose.ui.graphics.Color?,
     covered: Boolean,
 ) = androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -10895,13 +10903,12 @@ private fun BigScreenMenu(
         root.startsWith(LIBRARY_PAGE) -> shelves.firstOrNull { root.removePrefix(LIBRARY_PAGE).substringBefore(':') == it.id }?.let { "library:${it.id}" }
         nav.selectedTab == TAB_LIBRARY -> playlists.firstOrNull { com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + it.playlistId == root }?.let { "playlist:${it.playlistId}" }
         else -> null
-    } ?: "tab:$selectedTab"
+    }.orEmpty()
     val libraryTab = tabs.lastIndex - 1
     SideMenuHost(
         big = big,
         pageFill = pageFill,
-        rows = remember(tabs, shelves, playlists, chosen) { com.music.bitchord.ui.bigscreen.SideMenuRows(tabs, shelves, playlists, chosen) },
-        onTab = { does.tab(it) },
+        rows = remember(shelves, playlists, chosen) { com.music.bitchord.ui.bigscreen.SideMenuRows(shelves, playlists, chosen) },
         onLibrary = { id ->
             does.tab(libraryTab)
             viewModel.openAppleLibrary(id)
@@ -10924,6 +10931,7 @@ private fun BigScreenMenu(
             nav.showSettings = true
         }
     }
+    SideMenuButton(big, hazeState, buttonAway, covered)
 }
 
 /** The library's own pages: "apple:library:albums". */

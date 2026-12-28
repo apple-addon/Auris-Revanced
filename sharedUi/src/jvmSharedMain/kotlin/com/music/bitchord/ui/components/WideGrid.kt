@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +70,20 @@ val LocalPageWidth = compositionLocalOf { Dp.Unspecified }
 
 /** A tablet's window on its side, a Chromebook's or a PC's: tabs and player in one row, a menu at the side, Settings in two panes. */
 val LocalBigScreen = compositionLocalOf { false }
+
+/** What a big screen's menu button takes of the head of a page, where the menu is away. Asked in layout: it goes with the menu. */
+val LocalMenuButtonRoom = staticCompositionLocalOf<() -> Dp> { { 0.dp } }
+
+/** Begins beside the menu's button, on the level of which it stands. */
+@Composable
+fun Modifier.besideMenuButton(): Modifier {
+    val room = LocalMenuButtonRoom.current
+    return layout { measurable, constraints ->
+        val start = room().roundToPx()
+        val placed = measurable.measure(constraints.offset(horizontal = -start))
+        layout(constraints.constrainWidth(placed.width + start), placed.height) { placed.placeRelative(start, 0) }
+    }
+}
 
 /** The library stands in the menu beside the page, and need not stand on the page as well. */
 val LocalSideMenuStands = compositionLocalOf { false }

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -198,6 +199,7 @@ fun FrostedTopBar(
     buttonsApart: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
+    val menuButton = LocalMenuButtonRoom.current
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // Every bounded bar uses the same hairline, whether its pane is blurred or
     // solid. A transparent artwork page has no pane edge for a line to mark.
@@ -247,7 +249,7 @@ fun FrostedTopBar(
             // The surface edge aligns with the floating navbar. The padding
             // belongs outside the circle; its icon remains centred in the
             // same 44dp control in every material.
-            WithItsPage(onBack != null, Modifier.align(Alignment.CenterStart).padding(start = BAR_GUTTER)) {
+            WithItsPage(onBack != null, Modifier.align(Alignment.CenterStart).padding(start = BAR_GUTTER).offset { IntOffset(menuButton().roundToPx(), 0) }) {
                 ArtworkPageBackButton(
                     onClick = { if (onBack != null) lastBack[0]?.invoke() },
                     hazeState = backButtonHazeState,

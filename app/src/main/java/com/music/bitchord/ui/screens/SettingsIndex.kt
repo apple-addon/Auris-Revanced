@@ -74,19 +74,24 @@ internal fun SettingsCategoryIndex(
     /** The page open beside the list on a big screen; null on a phone. */
     chosen: String? = null,
 ) {
+    // Beside a page there is a whole window's height for eight rows (2026-12-28, user: crammed).
+    val beside = chosen != null
+    val high = beside && com.music.bitchord.ui.theme.windowHeightDp() >= 820.dp
+    val between = if (high) 16.dp else if (beside) 10.dp else 8.dp
+    val row = if (high) 50.dp else 43.dp
     @Composable
-    fun page(page: SettingsPage, icon: ImageVector) = IndexRow(icon, stringResource(page.titleRes), chosen == page.id) { onOpen(page.id) }
+    fun page(page: SettingsPage, icon: ImageVector) = IndexRow(icon, stringResource(page.titleRes), chosen == page.id, row) { onOpen(page.id) }
     InTurn {
-        SettingsGroup(topSpacing = 10.dp) {
+        SettingsGroup(topSpacing = if (beside) between + 2.dp else 10.dp) {
             page(SettingsPage.GENERAL, Icons.Rounded.Settings)
             RowDivider()
-            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), chosen == SettingsBeside.AUDIOPHILES, onOpenAudiophiles)
+            IndexRow(Icons.Rounded.GraphicEq, stringResource(R.string.settings_category_audiophiles), chosen == SettingsBeside.AUDIOPHILES, row, onOpenAudiophiles)
             RowDivider()
             page(SettingsPage.PLAYBACK, Icons.Rounded.PlayArrow)
         }
     }
     InTurn {
-        SettingsGroup(topSpacing = 8.dp) {
+        SettingsGroup(topSpacing = between) {
             page(SettingsPage.APPEARANCE, Icons.Rounded.Palette)
             RowDivider()
             page(SettingsPage.HOME_LIBRARY, Icons.Rounded.Home)
@@ -95,10 +100,10 @@ internal fun SettingsCategoryIndex(
         }
     }
     InTurn {
-        SettingsGroup(topSpacing = 8.dp) {
+        SettingsGroup(topSpacing = between) {
             page(SettingsPage.ADVANCED, Icons.Rounded.Tune)
             RowDivider()
-            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), chosen == SettingsBeside.SUPPORT, onSupport)
+            IndexRow(Icons.AutoMirrored.Rounded.HelpOutline, stringResource(R.string.support_and_help), chosen == SettingsBeside.SUPPORT, row, onSupport)
         }
     }
 }
@@ -111,22 +116,26 @@ internal fun SettingsHead(onOpenAccounts: () -> Unit, onOpenPlan: () -> Unit, on
     LaunchedEffect(session?.subject) { if (session != null) SupportInbox.load() }
     val low = com.music.bitchord.ui.theme.windowHeightDp().let { it < 480.dp && it < com.music.bitchord.ui.theme.windowWidthDp() }
     // [side]: the room at the list's own side, in which the way back may stand.
-    InTurn { AccountFace(onOpenAccounts, beside = if (chosen != null) 72.dp else if (low) maxOf(GROUP_INSET, 72.dp - side) else null) }
+    // Beside a page the way back has a row of its own over them, as wide as the list.
+    InTurn {
+        AccountFace(onOpenAccounts, beside = if (chosen != null) GROUP_INSET else if (low) maxOf(GROUP_INSET, 72.dp - side) else null, picture = if (chosen != null) 56.dp else 46.dp)
+    }
     InTurn {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = 10.dp).height(IntrinsicSize.Min),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET).padding(top = if (chosen != null) 12.dp else 10.dp).height(IntrinsicSize.Min),
         ) {
-            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts, chosen == SettingsBeside.ACCOUNTS)
-            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan, chosen == SettingsBeside.PLAN)
-            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, chosen == SettingsBeside.MESSAGES, unread)
+            val tall = if (chosen != null) 56.dp else 52.dp
+            Tile(Icons.Rounded.Person, stringResource(R.string.accounts), onOpenAccounts, chosen == SettingsBeside.ACCOUNTS, height = tall)
+            Tile(Icons.Rounded.CardMembership, stringResource(R.string.my_plan), onOpenPlan, chosen == SettingsBeside.PLAN, height = tall)
+            Tile(Icons.Rounded.Forum, stringResource(R.string.messages), onOpenMessages, chosen == SettingsBeside.MESSAGES, unread, tall)
         }
     }
 }
 
 /** One of the three doors under the picture. */
 @Composable
-private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit, chosen: Boolean = false, unread: Int = 0) {
+private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit, chosen: Boolean = false, unread: Int = 0, height: Dp) {
     val mark by chosenMark(chosen)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -138,7 +147,7 @@ private fun RowScope.Tile(icon: ImageVector, label: String, onClick: () -> Unit,
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .drawBehind { drawRect(mark) }
             .clickable(onClick = onClick)
-            .heightIn(min = 52.dp)
+            .heightIn(min = height)
             .padding(horizontal = 6.dp, vertical = 5.dp),
     ) {
         Box {
@@ -162,7 +171,7 @@ private fun chosenMark(chosen: Boolean) = androidx.compose.animation.animateColo
 )
 
 @Composable
-private fun IndexRow(icon: ImageVector, title: String, chosen: Boolean = false, onClick: () -> Unit) {
+private fun IndexRow(icon: ImageVector, title: String, chosen: Boolean, height: Dp, onClick: () -> Unit) {
     val mark by chosenMark(chosen)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -171,7 +180,7 @@ private fun IndexRow(icon: ImageVector, title: String, chosen: Boolean = false, 
             .drawBehind { drawRect(mark) }
             .clickable(onClick = onClick)
             // Eight of these and the line under them stand on one screen of the S24, over the mini player.
-            .heightIn(min = 43.dp)
+            .heightIn(min = height)
             .padding(horizontal = ROW_INSET, vertical = 3.dp),
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(ICON_SIZE))

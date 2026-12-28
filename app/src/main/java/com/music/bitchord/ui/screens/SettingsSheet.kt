@@ -618,7 +618,7 @@ private fun SettingsPane(
             .padding(
                 top = (
                     contentPadding.calculateTopPadding() -
-                        if (indexShown) com.music.bitchord.ui.components.TopBarContentHeight + com.music.bitchord.ui.components.TopBarContentGap else 0.dp
+                        if (indexShown && chosen == null) com.music.bitchord.ui.components.TopBarContentHeight + com.music.bitchord.ui.components.TopBarContentGap else 0.dp
                     ).coerceAtLeast(0.dp),
                 bottom = contentPadding.calculateBottomPadding(),
                 // On a tablet or a desktop the rows stand in the middle.
@@ -638,7 +638,7 @@ private fun SettingsPane(
         if (!beside) {
             val aside by androidx.compose.animation.core.animateDpAsState(
                 // In a wide window the button is far from it.
-                if (indexShown && searchActive && side <= 58.dp) 78.dp else GROUP_INSET,
+                if (indexShown && searchActive && side <= 58.dp && chosen == null) 78.dp else GROUP_INSET,
                 com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f), label = "fieldAside",
             )
             SearchField(
@@ -648,7 +648,7 @@ private fun SettingsPane(
                 placeholder = stringResource(R.string.settings_search_hint),
                 startsAsPicture = true,
                 modifier = if (indexShown) {
-                    Modifier.padding(start = aside, end = GROUP_INSET, top = if (searchActive) 2.dp else 10.dp)
+                    Modifier.padding(start = aside, end = GROUP_INSET, top = if (searchActive) 2.dp else if (chosen != null) 12.dp else 10.dp)
                 } else {
                     Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
                 },

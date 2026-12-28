@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import com.music.bitchord.ui.components.songColumns
 import com.music.bitchord.ui.components.itemsInColumns
 import kotlin.math.abs
@@ -372,7 +373,7 @@ fun SearchScreen(
         Column(modifier = Modifier.padding(top = if (exitSearch != null) searchTopPadding else topPadding)) {
             if (title != null && exitSearch == null) {
                 // Room for the account button, which is level with the title and taller than it.
-                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 12.dp)
+                AppleLargeTitle(title = title, modifier = Modifier.besideMenuButton(), topPadding = 0.dp, bottomPadding = 12.dp)
             }
             if (showField) {
                 Box(

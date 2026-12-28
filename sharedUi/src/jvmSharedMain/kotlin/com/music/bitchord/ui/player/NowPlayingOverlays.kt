@@ -174,6 +174,8 @@ internal fun PlayerOverlays(
 internal fun PlayerBackHandlers(
     panels: PlayerPanelState,
     overlays: PlayerOverlayState,
+    /** The words or the queue were opened straight from the bar: Back leads there at once. */
+    toTheBar: Boolean,
     lyricsOffsetOpen: Boolean,
     onDismissLyricsOffset: () -> Unit,
     lyricPicker: LyricsPicker,
@@ -185,10 +187,10 @@ internal fun PlayerBackHandlers(
     // Controls being visible must not insert an extra navigation level. Back
     // always leaves lyrics in one step, whether it starts over the lyrics list
     // or over the half-player at the bottom.
-    PlayerBackHandler(enabled = panels.lyricsOpen, onBack = panels.closeLyrics)
+    PlayerBackHandler(enabled = panels.lyricsOpen && !toTheBar, onBack = panels.closeLyrics)
 
     // Back out of the queue to the player.
-    PlayerBackHandler(enabled = panels.queueOpen) { panels.queueOpen = false }
+    PlayerBackHandler(enabled = panels.queueOpen && !toTheBar) { panels.queueOpen = false }
 
     // Back out of the queue's search to the queue. Registered after the
     // queue's own handler because that is the order back reads them in: the

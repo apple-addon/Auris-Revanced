@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.besideMenuButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ import dev.chrisbanes.haze.HazeState
 @Composable
 fun OfflineModePage(title: String, contentPadding: PaddingValues, onTurnOff: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(contentPadding)) {
-        AppleLargeTitle(title = title, topPadding = 0.dp)
+        AppleLargeTitle(title = title, modifier = Modifier.besideMenuButton(), topPadding = 0.dp)
         Column(
             modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
