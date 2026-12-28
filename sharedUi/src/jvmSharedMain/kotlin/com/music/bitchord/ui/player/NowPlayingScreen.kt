@@ -901,9 +901,10 @@ private var lastHeroSettled = false
 /**
  * How much of the sheet's travel the rest of the player has gone by before
  * the artwork arrives at the mini player: it is fully faded with this share of
- * the way still to go.
+ * the way still to go. The bar's own row comes up from [PLAYER_NAMES_GONE] on: they cross, but no list of songs is to be
+ * read through the bar's names any more (0.15 until 2026-12-28).
  */
-private const val DOCK_FADE_LEAD = 0.15f
+private const val DOCK_FADE_LEAD = 0.3f
 
 /** The same lying on its side: where the bar's own row starts to come in. */
 private const val DOCK_FADE_LEAD_WIDE = 0.42f
@@ -2364,7 +2365,6 @@ fun NowPlayingScreen(
         dockT = dockT,
         docking = docking,
         dockFade = dockFade,
-        p = collapse.p,
         sleeveLayer = sleeveLayer,
         creditsLayer = creditsLayer,
     )

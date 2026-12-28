@@ -50,7 +50,6 @@ internal fun Modifier.playerDockHost(
     dockT: () -> Float,
     docking: () -> Boolean,
     dockFade: () -> Float,
-    p: () -> Float,
     sleeveLayer: GraphicsLayer,
     creditsLayer: GraphicsLayer,
 ): Modifier {
@@ -109,10 +108,9 @@ internal fun Modifier.playerDockHost(
                 val shown = namesStay(dockT())
                 if (shown > 0f && dockFrame.creditsKnown) {
                     creditsLayer.alpha = shown
-                    val inPlace = 1f - 0.2f * p()
-                    translate(dockFrame.creditsLeft, dockFrame.creditsTop) {
-                        scale(inPlace, inPlace, pivot = Offset.Zero) { drawLayer(creditsLayer) }
-                    }
+                    // As recorded, which is as small as the head of the words and the queue has them already. Made smaller
+                    // here once more, they grew with a jerk as the player came to rest.
+                    translate(dockFrame.creditsLeft, dockFrame.creditsTop) { drawLayer(creditsLayer) }
                 }
             }
         }
