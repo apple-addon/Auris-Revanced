@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.flightRest
+import com.music.bitchord.ui.motion.flightCover
+import com.music.bitchord.ui.motion.flightName
+import com.music.bitchord.ui.motion.flightWideHead
+import com.music.bitchord.ui.motion.flightHead
 import com.music.bitchord.ui.components.besideMenuButton
 import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
@@ -208,8 +213,6 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.AppleLargeTitle
-import com.music.bitchord.ui.components.artworkArrival
-import com.music.bitchord.ui.components.artworkArrivalDrawn
 import com.music.bitchord.ui.components.DownloadedBadge
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
@@ -1141,7 +1144,7 @@ fun DetailScreen(
                 val canSearch = !isArtist && !isAppleEditorial && !appleSongLibrary && rawSongs.isNotEmpty()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth().then(if (canSearch) Modifier.nestedScroll(pulledSearch) else Modifier),
+                    modifier = Modifier.flightRest().weight(1f).fillMaxWidth().then(if (canSearch) Modifier.nestedScroll(pulledSearch) else Modifier),
                     // Both artist photos and release artwork run edge-to-edge up under
                     // the glass bar — the image is the top of the page, not a card on it.
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -2706,7 +2709,7 @@ private fun AppleLibraryShelfCategory(
  */
 /** The cover at the sizes lists and cards use, only if the phone already holds it. */
 @Composable
-private fun CachedCover(url: String?) {
+private fun CachedCover(url: String?, onDrawn: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     for (px in intArrayOf(ROW_ART_PX, CARD_ART_PX)) {
         val request = remember(url, px) {
@@ -2719,6 +2722,7 @@ private fun CachedCover(url: String?) {
             model = request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onSuccess = { onDrawn() },
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -2896,10 +2900,13 @@ private fun AppleReleaseHeader(
                     targetValue = if (headerKnown) 1f else 0f,
                     label = "coverKnown",
                 )
+                // The card's cover flies here and stays until this one is drawn: see [CoverFlights].
+                var coverDrawn by remember(page.browseId) { mutableStateOf(false) }
                 Box(
                     modifier = Modifier
                         .size(coverSide)
                         .graphicsLayer { alpha = coverAlpha }
+                        .flightHead(coverShape) { coverDrawn && coverAlpha == 1f }
                         .drawBehind {
                             // C22210U1: a transparent 8dp-rounded rect
                             // the size of the cover, casting a shadow
@@ -2929,7 +2936,7 @@ private fun AppleReleaseHeader(
                     }
                     // The copy the list already drew, until the sharp one
                     // lands: no grey square while it downloads.
-                    if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl) else {
+                    if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl) { coverDrawn = true } else {
                         // What stood here before stays under the four until they are there: Apple's stand-in, then the
                         // four as small as the card had them.
                         CachedCover(page.thumbnailUrl)
@@ -2953,6 +2960,7 @@ private fun AppleReleaseHeader(
                         ),
                         artPx = HEADER_ART_PX,
                         modifier = Modifier.matchParentSize(),
+                        onDrawn = { coverDrawn = true },
                     )
                     // Musicify's non-uber header puts a TextureView over
                     // the square cover — see
@@ -2973,7 +2981,8 @@ private fun AppleReleaseHeader(
         }
         val edge = if (wide) 0.dp else 16.dp
         val lines = if (wide) TextAlign.Start else TextAlign.Center
-        val notes: @Composable (Dp?) -> Unit = { gutter ->
+        // A text that came only with the page's answer opens its place: the buttons and the songs jumped down to make room.
+        val notes: @Composable (Dp?) -> Unit = { gutter -> Box(Modifier.animateContentSize(tween(260))) {
             if (!description.isNullOrBlank()) {
                 // The card's own line is not the page's text: shown first, it was changed for another
                 // one and the songs moved down a line with it. Two lines are kept free instead.
@@ -2990,7 +2999,7 @@ private fun AppleReleaseHeader(
                     )
                 }
             }
-        }
+        } }
         val words: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             Box(Modifier.fillMaxWidth().padding(horizontal = edge)) {
                 Row(
@@ -3143,7 +3152,8 @@ private fun AppleReleaseHeader(
                 ) {
                     cover(minOf(WIDE_COVER, coverLimit * 0.84f, this@BoxWithConstraints.maxWidth * 0.36f))
                     Spacer(Modifier.width(28.dp))
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start, content = words)
+                    // Words and buttons come with the cover, as one piece.
+                    Column(modifier = Modifier.weight(1f).flightName(), horizontalAlignment = Alignment.Start, content = words)
                 }
             } else if (sideways) {
                 // Between the back button and the page's own buttons, level with them.
@@ -3156,7 +3166,7 @@ private fun AppleReleaseHeader(
                 ) {
                     cover(SIDEWAYS_COVER)
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).flightName(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         content = words,
                     )
@@ -3169,10 +3179,10 @@ private fun AppleReleaseHeader(
                 } else {
                     Spacer(Modifier.height(coverSide + 15.dp))
                 }
-                words()
+                Column(Modifier.fillMaxWidth().flightName(), horizontalAlignment = Alignment.CenterHorizontally, content = words)
             }
 
-            if (!wide) notes(null)
+            if (!wide) Column(Modifier.fillMaxWidth().flightName(), horizontalAlignment = Alignment.CenterHorizontally) { notes(null) }
             if (page.appleCatalogue && page.songs !is UiState.Error) {
                 if (isPlaylist) {
                     AppleLine(palette, start = APPLE_LIST_GUTTER, end = APPLE_LIST_GUTTER, thickness = 0.5.dp)
@@ -4245,7 +4255,8 @@ private fun UberReleaseBackdrop(
                 .height(height)
                 .offset {
                     IntOffset(0, listState.headerTop(heightPx).roundToInt())
-                },
+                }
+                .flightWideHead(),
         ) {
             // Musicify's uber header is the 3:4 editorial image. A library
             // playlist may have no editorial image — only its square cover,
@@ -4424,7 +4435,8 @@ private fun PageBackground(
                 .fillMaxWidth()
                 .height(artHeight)
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
-                .then(if (reflected) Modifier.recordHeaderPicture(picture) else Modifier),
+                .then(if (reflected) Modifier.recordHeaderPicture(picture) else Modifier)
+                .then(if (page.type == BrowseType.ARTIST) Modifier.flightWideHead() else Modifier),
         ) {
             val before = settledArt?.takeIf { it != art }
             // A page nobody opened before: a small copy of the picture, a
@@ -4461,18 +4473,13 @@ private fun PageBackground(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                     alignment = part,
-                // The sleeve a card's cover flies into — see ArtworkFlight — and
-                // the moment it has drawn is the moment that cover may let go of it.
                 onState = {
                     if (it is AsyncImagePainter.State.Success) {
-                        artworkArrivalDrawn(page.browseId)
                         com.music.bitchord.data.TransitionLog.note { "header picture in, from ${it.result.dataSource}" }
                         arrivedArt = art
                     }
                 },
-                modifier = Modifier
-                    .matchParentSize()
-                    .artworkArrival(page.browseId, corner = 0.dp, wash = palette.wash),
+                modifier = Modifier.matchParentSize(),
             )
 
             // Above the still art but below the scrim, so the scrim that
@@ -5352,6 +5359,7 @@ private fun TopReleaseCard(
             modifier = Modifier
                 .size(88.dp)
                 .clip(coverShape)
+                .flightCover(coverShape)
                 .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
                 .background(palette.elevated),
         )

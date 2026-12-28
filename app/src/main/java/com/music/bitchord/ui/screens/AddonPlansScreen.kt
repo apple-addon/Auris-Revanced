@@ -408,7 +408,7 @@ internal fun PlanList(
     onWaiting: () -> Unit,
     onChoose: (AddonPlan, Int) -> Unit,
     onTell: (AddonPlan, Int, Boolean) -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize()) {
+) = PlanFamily(FULL_TIER) { BoxWithConstraints(Modifier.fillMaxSize()) {
     val plans = remember(catalogue, access.trialAvailable) { inShownOrder(catalogue.plans).filter { it.tier != FREE_TIER || catalogue.onSale(it, 0) && access.trialAvailable } }
     val paid = plans.filter { it.tier != FREE_TIER }
     // What every plan brings is said once, under them; a card has what is its own.
@@ -458,7 +458,7 @@ internal fun PlanList(
             points.forEach { PlanPoint(Icons.Rounded.Check, stringResource(it), MaterialTheme.colorScheme.onBackground, planGreen()) }
         }
     }
-}
+} }
 
 @Composable
 private fun PlanCard(

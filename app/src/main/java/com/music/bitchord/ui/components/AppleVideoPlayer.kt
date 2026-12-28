@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.videoKeyHeld
 import com.music.bitchord.R
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.player.PlaybackDirection
@@ -288,7 +289,8 @@ fun AppleHlsVideoPlayer(
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val drm = error.errorCode in PlaybackException.ERROR_CODE_DRM_UNSPECIFIED..PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
-                if (drm && onLicenceRefused?.invoke() == true) return
+                // Kept back for a while, not refused at this quality: a lower one would get the same answer.
+                if (drm && error.videoKeyHeld() == null && onLicenceRefused?.invoke() == true) return
                 playbackError = error.plainWords(R.string.ui_this_title_could_not_be_played)
             }
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }

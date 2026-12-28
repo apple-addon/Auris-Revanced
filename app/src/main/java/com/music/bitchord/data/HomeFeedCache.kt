@@ -154,6 +154,7 @@ object HomeFeedCache {
                     .putOpt("popularity", item.popularity)
                     .putOpt("externalUrl", item.externalUrl)
                     .putOpt("heroArtworkUrl", item.heroArtworkUrl)
+                    .putOpt("heroWideArtworkUrl", item.heroWideArtworkUrl)
                     .put("heroIsEditorial", item.heroIsEditorial)
                     .putOpt("detailHeroArtworkUrl", item.detailHeroArtworkUrl)
                     .putOpt("pageBackgroundColor", item.pageBackgroundColor)
@@ -192,6 +193,7 @@ object HomeFeedCache {
             popularity = if (item.has("popularity")) item.optInt("popularity") else null,
             externalUrl = item.optStringOrNull("externalUrl"),
             heroArtworkUrl = item.optStringOrNull("heroArtworkUrl"),
+            heroWideArtworkUrl = item.optStringOrNull("heroWideArtworkUrl"),
             heroIsEditorial = item.optBoolean("heroIsEditorial"),
             detailHeroArtworkUrl = item.optStringOrNull("detailHeroArtworkUrl"),
             pageBackgroundColor = item.optStringOrNull("pageBackgroundColor"),

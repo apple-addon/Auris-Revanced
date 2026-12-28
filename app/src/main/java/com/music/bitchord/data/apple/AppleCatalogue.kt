@@ -2172,6 +2172,7 @@ data class AppleEditorialItem(
     @SerialName("provider") val provider: String? = null,
     @SerialName("brandType") val brandType: String = "",
     @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    @SerialName("heroWideArtworkURL") val heroWideArtworkURL: String? = null,
     @SerialName("heroKind") val heroKind: String = "",
     @SerialName("designTag") val designTag: String = "",
     @SerialName("footerTitle") val footerTitle: String = "",

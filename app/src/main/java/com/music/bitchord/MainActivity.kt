@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.motion.flightPage
 import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.components.barGlass
 import com.music.bitchord.ui.bigscreen.SideMenuHost
@@ -194,8 +195,6 @@ import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppIcon
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.ArtworkFlightLayer
-import com.music.bitchord.ui.components.cancelArtworkFlight
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.ui.screens.AccountsScreen
@@ -4765,12 +4764,10 @@ private fun BitChordApp(
                     // and results, ready for the first Back to reveal them.
                     if (pageKey != "$TAB_KEY$TAB_SEARCH") searchKeyboardActive = false
                     GlassMotion.nav.moved()
-                    // A page change leaves neither end of a flight where it was
-                    // measured, so whatever is in the air is dropped rather
-                    // than finished over a page it has nothing to do with.
-                    cancelArtworkFlight()
                 }
+                val coverFlights = com.music.bitchord.ui.motion.rememberCoverFlights()
                 CompositionLocalProvider(
+                    com.music.bitchord.ui.motion.LocalCoverFlights provides coverFlights,
                     LocalPageAnimationActive provides !pageHiddenByPlayer,
                     LocalDecorativeMotionEnabled provides
                         (LocalDecorativeMotionEnabled.current && !pageHiddenByPlayer),
@@ -4909,10 +4906,23 @@ private fun BitChordApp(
                         }
                         val pageRest = remember { com.music.bitchord.ui.motion.PageRest() }
                         pageRest.scale = { PageZoom.scale(place.value, pageTier) }
-                        CompositionLocalProvider(com.music.bitchord.ui.motion.LocalPageRest provides pageRest) {
+                        pageRest.place = { place.value }
+                        // The cover that was tapped comes along, and goes back to its card: see [CoverFlights].
+                        val flightPage = com.music.bitchord.ui.motion.rememberFlightPage(key)
+                        com.music.bitchord.ui.motion.FlightOf(
+                            flightPage,
+                            place = { place.value },
+                            goes = pageTransition.targetState == androidx.compose.animation.EnterExitState.PostExit && pageDirection < 0,
+                            pulled = pageBack::uncovers,
+                        )
+                        CompositionLocalProvider(
+                            com.music.bitchord.ui.motion.LocalPageRest provides pageRest,
+                            com.music.bitchord.ui.motion.LocalFlightPage provides flightPage,
+                        ) {
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .flightPage(flightPage)
                                 .onGloballyPositioned { pageRest.box = it }
                                 .pageZoom(
                                     pageTier,
@@ -4935,6 +4945,7 @@ private fun BitChordApp(
                         PageShade(pageTier, light = pageFill.luminance() > 0.5f, uncovered = pageBack::uncovers) { place.value }
                     }
                 }
+                com.music.bitchord.ui.motion.CoverFlightLayer(coverFlights)
                 }
                 }
 
@@ -5854,7 +5865,7 @@ private fun BitChordApp(
                 ) {
                     ReplayShareSheet(
                         summary = summary,
-                        holder = accountState.value?.name.orEmpty(),
+                        holder = com.music.bitchord.ui.replay.replayHolder(accountState.value?.name),
                         memberSince = replay.memberSince,
                         page = nav.replaySharePage,
                         onDismiss = { nav.showReplayShare = false },
@@ -6029,9 +6040,6 @@ private fun RootPage(
             key != "discord" && key != "replay" && key != "history" && key != "flow" &&
             key != "library_show_all"
     }
-        // The travelling sleeve, over the page and under the bars: a
-        // card's cover crossing the window into the page it opened.
-        ArtworkFlightLayer()
     // Held for the same reason, one step further on: a popped
     // page is off the stack before it has finished animating
     // out, so `live` goes null under it and it would spend its
@@ -6315,7 +6323,7 @@ private fun RootPage(
     } else if (key == "replay") {
         ReplayScreen(
             state = replay,
-            holder = account?.name.orEmpty(),
+            holder = com.music.bitchord.ui.replay.replayHolder(account?.name),
             onPeriodChange = pageActions.setReplayPeriod,
             onOpenStory = { nav.replayStory = it },
             // A track tapped on a chart is one the user already
@@ -6832,7 +6840,7 @@ private fun RootPage(
                 contentPadding = listPadding,
             )
         } else DetailScreen(
-            page = page,
+            page = com.music.bitchord.ui.motion.heldWhileOpening(page, page.browseId),
             onRetry = viewModel::retryDetail,
             currentSong = player.song,
             isPlaying = player.isPlaying,
@@ -10379,8 +10387,10 @@ private fun KeptTabPages(
                     }
                     val realBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
                     val tabFill = MaterialTheme.colorScheme.background
+                    val flightPage = com.music.bitchord.ui.motion.rememberFlightPage("$TAB_KEY$tab")
                     CompositionLocalProvider(
                         com.music.bitchord.ui.motion.LocalPageRest provides tabsRest,
+                        com.music.bitchord.ui.motion.LocalFlightPage provides flightPage,
                         com.music.bitchord.ui.LocalPageSettled provides settled,
                         com.music.bitchord.ui.LocalPageScope provides pageScope,
                         LocalPageAnimationActive provides (LocalPageAnimationActive.current && shown),
@@ -10392,6 +10402,7 @@ private fun KeptTabPages(
                             Modifier
                                 .fillMaxSize()
                                 .onGloballyPositioned { tabsRest.box = it }
+                                .flightPage(flightPage)
                                 .pageZoom(pageTier, uncovered = { kept.uncovered() }, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
                                 .graphicsLayer {
                                     // On a big screen a tab comes no further than on a phone, and from below or above

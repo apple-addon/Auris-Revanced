@@ -39,7 +39,7 @@ class PanelRectTest {
     @Test
     fun `the bar's names stand still while the panel closes round them`() = bars.forEach { (name, bar) ->
         val (pill, window) = bar
-        down(pill.top).filter { 1f - it / pill.top < PLAYER_NAMES_GONE }.forEach { offset ->
+        down(pill.top).filter { 1f - it / pill.top < 0.45f }.forEach { offset ->
             val panel = panelRect(pill, window, offset, 1f - offset / pill.top)
             // Placed on the panel in whole pixels, as PlayerPanel does.
             assertEquals(pill.left, panel.left + round(pill.left - panel.left), 0.001f, name)
@@ -57,12 +57,5 @@ class PanelRectTest {
         assertEquals(pill.top, shut.top, 0.001f, name)
         assertTrue(abs(pill.right - shut.right) <= 0.5f && abs(pill.bottom - shut.bottom) <= 0.5f, name)
         assertEquals(Rect(0f, 0f, window.width, window.height), panelRect(pill, window, 0f, 1f), name)
-    }
-
-    @Test
-    fun `the song is never named twice`() {
-        for (step in 0..100) if (step / 100f <= PLAYER_NAMES_GONE) assertEquals(0f, namesStay(step / 100f), "at $step")
-        assertEquals(1f, namesStay(1f))
-        assertTrue(namesStay(0.7f) in 0.3f..0.9f)
     }
 }

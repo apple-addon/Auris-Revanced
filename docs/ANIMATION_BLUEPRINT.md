@@ -575,6 +575,23 @@ Build `743657c14e4535e8`, 2,237 tests. Checked frame by frame on the S22; the S2
 **Keep it:** `git switch Exclusive-V3 && git merge feat/motion-preview`.
 **Discard it:** `git switch Exclusive-V3 && git branch -D feat/motion-preview`, then rebuild and install `Exclusive-V3`. App data stays.
 
+### Things that travel (2026-12-29)
+
+The user: "why can't we have smooth transitions of the title ... same for the buttons and cover", "why doesn't the album open with the cover going to the top".
+
+| From | To | What travels | Where |
+|---|---|---|---|
+| the song in the bar | the player, upright and on its side | cover, title, artist, E badge, Play, Next (and Previous, words, queue where the bar has them) | `ui/player/DockFlight.kt` (paths: `CoverTrip`), `PlayerDock.kt`, `NowPlayingDock.kt` |
+| any cover that is tapped | the head of the page it opens, and back to its card | cover; title, credit, text and buttons come with it as one piece | `ui/motion/CoverFlight.kt` |
+
+- One thing is on screen once: what is under way has a gap where it came from and where it goes.
+- No clock of their own. The player's things stand where the panel stands, a cover where its page stands (`PageZoom`), so a finger or a Back half way turns them round.
+- A tapped cover needs no wiring: every cover wears `thumbnailBorder`, which is a `flightCover`; the page finds the one under the finger, or the one the touched words belong to (`coverFor`). A page takes part with `flightHead` (square) or `flightWideHead` (as wide as the page), and `flightName` for what comes along.
+- **Android empties a layer that is drawn nowhere for one frame**, and everything in it with a layer of its own (clipped pictures, buttons). A thing given to a flight is therefore drawn by the page until the flight has drawn it once (`FlightNode.aloft`), and by the flight in every frame from then on, also while it is not seen yet.
+- What a page is answered while it opens waits until it has all but landed (`heldWhileOpening`): its rows are built in one go, 50 ms on a Tab S9.
+- The constants of the player's paths were found by calculation: no button, name or seek bar crosses another at any moment. `CoverTripTest` holds them to it; change them together.
+- With "reduce motion" nothing flies.
+
 ## 11. The sandbox and its checks
 
 | Check | Result |

@@ -74,6 +74,7 @@ data class AppleItem(
     @SerialName("hasDrm") val hasDrm: Boolean? = null,
     @SerialName("url") val url: String? = null,
     @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    @SerialName("heroWideArtworkURL") val heroWideArtworkURL: String? = null,
     /** Whether [heroArtworkURL] is editorial art rather than the square sleeve. */
     @SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
     /** Apple's Oklch-adjusted page wash, published by the addon. */

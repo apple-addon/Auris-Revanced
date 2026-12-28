@@ -9,6 +9,7 @@
 
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.player.miniNames
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,9 +84,6 @@ internal fun GlassNowPlaying(
 
     val art = MiniArt.of(isInline)
     if (dock != null) com.music.bitchord.ui.player.PanelColourReady(song, dock)
-    if (dock != null) androidx.compose.runtime.SideEffect {
-        dock.miniBar = com.music.bitchord.ui.player.MiniBarShape(isInline, onLyrics != null, onQueue != null)
-    }
 
     Box(
         // Inline, the accessory is stretched to the row's height by the tab bar
@@ -146,6 +144,7 @@ internal fun GlassNowPlaying(
             controlsLocked = controlsLocked,
             onLyrics = onLyrics,
             onQueue = onQueue,
+            dock = dock,
             // Whichever of the two densities is on screen is the one the player flies to: only one is composed at rest.
             artModifier = Modifier.playerDockArt(dock, art.corner),
         ) { dock?.coversMiniArt == true }
@@ -153,9 +152,8 @@ internal fun GlassNowPlaying(
 }
 
 /**
- * What stands in the player's bar: cover, names and buttons. The bar draws it, and so does the player while it grows out
- * of the bar and goes back into it. They were two copies, and the player's knew nothing of a big screen's buttons: cover
- * and title jumped aside as it left, and the buttons came up after it had landed (2026-12-28, user).
+ * What stands in the player's bar: cover, names and buttons. Only the bar draws it: on the way to the player and back
+ * each of them flies (see [com.music.bitchord.ui.player.DockSlot]), and no second row is built for that.
  */
 @Composable
 internal fun GlassMiniRow(
@@ -170,16 +168,20 @@ internal fun GlassMiniRow(
     controlsLocked: Boolean,
     onLyrics: (() -> Unit)?,
     onQueue: (() -> Unit)?,
+    /** The player this row opens into: everything in the row flies there and back. See [DockSlot]. */
+    dock: PlayerDock?,
     artModifier: Modifier,
-    /** For the player's copy: title and artist stand aside for the cover that comes. */
-    namesModifier: Modifier = Modifier,
     /** The player's own cover is on its way: this one stands aside. */
     covered: () -> Boolean,
 ) {
     val haptics = rememberHaptics()
     val art = MiniArt.of(isInline)
-    val glyphSlot = if (isInline) 32.dp else 40.dp
+    // With five buttons in the row they stand closer, for the name's sake.
+    val crowded = onQueue != null
+    val glyphSlot = if (isInline) 32.dp else if (crowded) 38.dp else 40.dp
+    val between = if (crowded) 3.dp else 8.dp
     val glyphSize = if (isInline) 24.dp else 32.dp
+    val flight = rememberMiniFlight(dock)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -223,14 +225,16 @@ internal fun GlassMiniRow(
                 // Cut with an ellipsis rather than wrapped or scaled.
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).then(namesModifier),
+                modifier = Modifier.weight(1f).miniNames(dock).then(flight.title(MaterialTheme.typography.titleMedium)),
             )
         } else {
-            Column(Modifier.weight(1f).then(namesModifier)) {
+            Column(Modifier.weight(1f).miniNames(dock)) {
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium,
                     color = contentColor,
+                    titleModifier = flight.title(MaterialTheme.typography.titleMedium),
+                    markModifier = flight.mark(),
                 )
                 Text(
                     text = song.artist,
@@ -238,6 +242,7 @@ internal fun GlassMiniRow(
                     color = contentColor.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = flight.artist(MaterialTheme.typography.bodyMedium),
                 )
             }
         }
@@ -255,20 +260,20 @@ internal fun GlassMiniRow(
             ) {
                 val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.widget_previous)
                 Box(
-                    Modifier
+                    flight.next(com.music.bitchord.ui.player.DockSlot.PREVIOUS)
                         .pressFeedback(backSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
                         .graphicsLayer { scaleX = -1f }
                         .semantics(mergeDescendants = true) { contentDescription = name },
                 ) { MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (controlsLocked || live) 0.3f else 1f)) }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(between))
         }
         if (isLoading) {
             Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
                     color = contentColor,
                     strokeWidth = 2.dp,
-                    modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
+                    modifier = flight.spinner(if (isInline) 18.dp else 22.dp).size(if (isInline) 18.dp else 22.dp),
                 )
             }
         } else {
@@ -284,7 +289,7 @@ internal fun GlassMiniRow(
                 MiniPlayPauseGlyph(
                     isPlaying = isPlaying,
                     tint = contentColor,
-                    modifier = Modifier
+                    modifier = flight.play(glyphSize)
                         .pressFeedback(playSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
                         .size(glyphSize),
                     live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
@@ -295,7 +300,7 @@ internal fun GlassMiniRow(
         // tab pill and the Search circle, and the title is what has to
         // survive that, not a second transport button.
         if (!isInline) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(between))
             val nextSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             IconButton(
                 interactionSource = nextSource,
@@ -308,7 +313,7 @@ internal fun GlassMiniRow(
                 modifier = Modifier.size(glyphSlot),
             ) {
                 val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
-                Box(Modifier.pressFeedback(nextSource, com.music.bitchord.ui.motion.PressSize.GLYPH)) {
+                Box(flight.next(com.music.bitchord.ui.player.DockSlot.NEXT).pressFeedback(nextSource, com.music.bitchord.ui.motion.PressSize.GLYPH)) {
                     MiniPlayerNextGlyph(
                     tint = contentColor.copy(alpha = if (faded) 0.3f else 1f),
                 )
@@ -316,23 +321,25 @@ internal fun GlassMiniRow(
             }
         }
         if (onQueue != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(between))
             @Composable
-            fun way(icon: com.music.bitchord.ui.player.PlayerIcon, name: String, on: Boolean, onClick: () -> Unit) {
+            fun way(slot: com.music.bitchord.ui.player.DockSlot, icon: com.music.bitchord.ui.player.PlayerIcon, name: String, on: Boolean, onClick: () -> Unit) {
                 val source = remember { MutableInteractionSource() }
                 IconButton(onClick = onClick, enabled = on, interactionSource = source, modifier = Modifier.size(glyphSlot)) {
                     androidx.compose.material3.Icon(
                         icon.painter(), name,
                         tint = contentColor.copy(alpha = if (on) 0.85f else 0.3f),
-                        modifier = Modifier.pressFeedback(source, com.music.bitchord.ui.motion.PressSize.GLYPH).size(22.dp),
+                        modifier = flight.icon(slot, 22.dp).pressFeedback(source, com.music.bitchord.ui.motion.PressSize.GLYPH).size(22.dp),
                     )
                 }
             }
             if (onLyrics != null) way(
+                com.music.bitchord.ui.player.DockSlot.LYRICS,
                 com.music.bitchord.ui.player.PlayerIcons.Lyrics,
                 androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
             )
             way(
+                com.music.bitchord.ui.player.DockSlot.QUEUE,
                 com.music.bitchord.ui.player.PlayerIcons.Queue,
                 androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
             )

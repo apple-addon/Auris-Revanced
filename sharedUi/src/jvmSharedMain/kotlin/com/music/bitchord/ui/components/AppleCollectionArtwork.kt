@@ -32,6 +32,8 @@ fun AppleCollectionArtwork(
     artPx: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = item.title,
+    /** The picture is there: for four of them, the first. */
+    onDrawn: (() -> Unit)? = null,
 ) {
     val mosaic = item.mosaicArtworkUrls
     if (mosaic.size >= 4) {
@@ -44,6 +46,7 @@ fun AppleCollectionArtwork(
                             model = mosaic[rowIndex * 2 + column].artworkAt(quarterPx),
                             contentDescription = if (rowIndex == 0 && column == 0) contentDescription else null,
                             contentScale = ContentScale.Crop,
+            onSuccess = onDrawn?.let { drawn -> { drawn() } },
                             modifier = Modifier.weight(1f).fillMaxSize(),
                         )
                     }
@@ -71,6 +74,7 @@ fun AppleCollectionArtwork(
             model = single.artworkAt(artPx),
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
+            onSuccess = onDrawn?.let { drawn -> { drawn() } },
             modifier = Modifier.fillMaxSize(),
         )
     }

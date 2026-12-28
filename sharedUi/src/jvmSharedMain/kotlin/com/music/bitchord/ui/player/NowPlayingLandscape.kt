@@ -186,7 +186,7 @@ internal fun LandscapeNowPlaying(
         if (sleeve.size.width <= 0) return null
         // Where it is drawn: beside the words of a big screen it is smaller than it is laid out.
         val open = host.localBoundingBoxOf(sleeve, clipBounds = false).translate(anchor)
-        dock.coverGoes(mini, open)
+        dockFrame.openCover = open.translate(-anchor)
         val ride = coverRide(mini.bottom, open.bottom, travel)
         val rect = lerp(mini, open.translate(0f, offset * ride), t)
         // In the player's own pixels, where it sits this frame.

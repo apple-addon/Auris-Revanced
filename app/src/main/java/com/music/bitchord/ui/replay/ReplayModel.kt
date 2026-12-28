@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.replay
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.durationText
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -412,4 +413,41 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
             ),
         )
     }
+}
+
+// ── Milestones ──────────────────────────────────────────────────────────────
+
+enum class MilestoneKind(internal val steps: List<Long>) {
+    MINUTES(listOf(100, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000)),
+    SONGS(listOf(25, 50, 100, 250, 500, 1_000, 2_500, 5_000)),
+    ARTISTS(listOf(10, 25, 50, 100, 250, 500, 1_000)),
+}
+
+/** How far along its steps something is: the last one [reached], the [next], and how much of the way between them is done. */
+data class Milestone(val kind: MilestoneKind, val value: Long, val reached: Long?, val next: Long?, val progress: Float)
+
+internal fun milestone(kind: MilestoneKind, value: Long): Milestone {
+    val reached = kind.steps.lastOrNull { it <= value }
+    val next = kind.steps.firstOrNull { it > value }
+    val from = reached ?: 0L
+    return Milestone(kind, value, reached, next, if (next == null) 1f else (value - from).toFloat() / (next - from))
+}
+
+fun ReplaySummary.milestones(): List<Milestone> = listOf(
+    milestone(MilestoneKind.MINUTES, minutes),
+    milestone(MilestoneKind.SONGS, distinctSongs.toLong()),
+    milestone(MilestoneKind.ARTISTS, distinctArtists.toLong()),
+)
+
+/** `2026-08-14` as "14 August", `2026-08` as "August 2026". */
+fun formatBar(context: Context, key: String): String = if (key.length > 7) formatDay(context, key) else runCatching {
+    java.time.YearMonth.parse(key).format(DateTimeFormatter.ofPattern("LLLL yyyy", context.resources.configuration.locales[0]))
+}.getOrDefault(key)
+
+/** The name on the cards: the one Settings shows. [other] is another account's, should there be no such name. */
+@Composable
+fun replayHolder(other: String?): String {
+    val face by com.music.bitchord.data.apple.AppleFace.face.collectAsStateWithLifecycle()
+    val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
+    return listOf(face?.name, session?.name, other).firstOrNull { !it.isNullOrBlank() }.orEmpty()
 }

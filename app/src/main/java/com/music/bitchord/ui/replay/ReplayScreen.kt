@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import com.music.bitchord.ui.inOrder
@@ -10,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,8 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,19 +39,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -123,11 +119,12 @@ fun ReplayScreen(
     // corresponding chart rather than making the user find it again. Wait for
     // a loaded summary because the loading/empty layouts do not contain these
     // keyed sections yet.
+    val across = LocalConfiguration.current.screenWidthDp
     LaunchedEffect(landingPage, state.period, summary == null) {
         val target = when {
             landingPage == ReplayStoryPage.INTRO || landingPage == ReplayStoryPage.MINUTES -> 0
             summary == null || summary.isEmpty -> 0
-            else -> replayChartIndex(summary, landingPage)
+            else -> replayChartIndex(landingPage, wide = across >= REPLAY_WIDE_FROM.value)
         }
         listState.scrollToItem(target)
     }
@@ -159,114 +156,109 @@ fun ReplayScreen(
         val textColor = if (dark) Color.White else Color.Black
         val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-        ) {
-            item("heading") { Heading(state, onPeriodChange, dark) }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Room for two columns: a tablet or a window on its side.
+            val wide = maxWidth >= REPLAY_WIDE_FROM
+            val side = PAGE_GUTTER + 4.dp + ((maxWidth - REPLAY_WIDEST) / 2).coerceAtLeast(0.dp)
+            val inPage = Modifier.padding(horizontal = side)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                item("heading") { Heading(state, onPeriodChange, dark, wide, inPage) }
 
-            when {
-                state.loading && summary == null -> item("loading") {
-                    Box(Modifier.fillMaxWidth().padding(64.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
-                    }
-                }
-                summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
-                else -> {
-                    item("cards") {
-                        ReplayCardRow(
-                            cards = summary.cards(context),
-                            holder = holder,
-                            memberSince = state.memberSince,
-                            onCardClick = onOpenStory,
-                        )
-                    }
-                    item("open") {
-                        ReplayActionRow(BitChordIcons.Play, stringResource(R.string.play_your_replay), dark) {
-                            onOpenStory(ReplayStoryPage.INTRO)
+                when {
+                    state.loading && summary == null -> item("loading") {
+                        Box(Modifier.fillMaxWidth().padding(64.dp), Alignment.Center) {
+                            CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
                         }
                     }
-
-                    chart(
-                        key = "songs",
-                        title = topSongs,
-                        rows = summary.songRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
-                        },
-                    )
-                    chart(
-                        key = "artists",
-                        title = topArtists,
-                        rows = summary.artistRows(CHART_LENGTH),
-                        dark = dark,
-                        circular = true,
-                        onClick = { index ->
-                            val artist = summary.artists.getOrNull(index) ?: return@chart
-                            onOpenArtist(artist.browseId, artist.title)
-                        },
-                    )
-                    chart(
-                        key = "albums",
-                        title = topAlbums,
-                        rows = summary.albumRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            val album = summary.albums.getOrNull(index) ?: return@chart
-                            onOpenAlbum(album.browseId, album.title, album.subtitle, album.artworkUrl)
-                        },
-                    )
-                    item("habits") { Habits(summary, dark) }
-                    item("share") {
-                        ReplayActionRow(
-                            Icons.Rounded.IosShare,
-                            stringResource(R.string.share_my_replay),
-                            dark,
-                            onShare,
-                        )
+                    summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
+                    else -> {
+                        item("hero") {
+                            ReplayHero(summary, dark, wide, onPlay = { onOpenStory(ReplayStoryPage.INTRO) }, onShare = onShare, modifier = inPage)
+                        }
+                        item("cards") {
+                            ReplayCardRow(
+                                // The minutes stand above, larger.
+                                cards = summary.cards(context).filter { it.page != ReplayStoryPage.MINUTES },
+                                holder = holder,
+                                memberSince = state.memberSince,
+                                onCardClick = onOpenStory,
+                                contentPadding = PaddingValues(horizontal = side),
+                                // Three fill a wide page from edge to edge.
+                                cardWidth = maxOf(300.dp, (this@BoxWithConstraints.maxWidth - side * 2 - 24.dp) / 3),
+                                modifier = Modifier.padding(top = 18.dp, bottom = 18.dp),
+                            )
+                        }
+                        val songs: @Composable () -> Unit = {
+                            ReplayChart(topSongs, summary.songRows(CHART_LENGTH), dark) { index ->
+                                summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
+                            }
+                        }
+                        val artists: @Composable () -> Unit = {
+                            ReplayChart(topArtists, summary.artistRows(CHART_LENGTH), dark, circular = true) { index ->
+                                summary.artists.getOrNull(index)?.let { onOpenArtist(it.browseId, it.title) }
+                            }
+                        }
+                        val albums: @Composable () -> Unit = {
+                            ReplayChart(topAlbums, summary.albumRows(CHART_LENGTH), dark) { index ->
+                                summary.albums.getOrNull(index)?.let { onOpenAlbum(it.browseId, it.title, it.subtitle, it.artworkUrl) }
+                            }
+                        }
+                        val hours: @Composable () -> Unit = { ListeningHours(summary, dark) }
+                        val steps: @Composable () -> Unit = { Milestones(summary, dark) }
+                        if (wide) {
+                            item("songs") { Beside(inPage, songs) { artists(); albums() } }
+                            item("hours") { Beside(inPage, hours, steps) }
+                        } else {
+                            item("songs") { Box(inPage) { songs() } }
+                            item("artists") { Box(inPage) { artists() } }
+                            item("albums") { Box(inPage) { albums() } }
+                            item("hours") { Box(inPage) { hours() } }
+                            item("steps") { Box(inPage) { steps() } }
+                        }
+                        item("numbers") { Numbers(summary, dark, inPage) }
                     }
                 }
             }
         }
-
     }
 }
 
 // ── Heading ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean) {
+private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean, wide: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        Spacer(Modifier.height(48.dp))
-        // The same mark the app's icon carries, so the Replay tab opens
-        // with the app's own signature rather than a bare word.
-        Icon(
-            painter = painterResource(R.drawable.ic_appix_mark),
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier
-                .padding(bottom = 14.dp)
-                .height(52.dp)
-                .aspectRatio(0.83f),
-        )
-        Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
-        Text(
-            text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
-        )
-        Spacer(Modifier.height(14.dp))
-        PeriodPicker(state.period, onPeriodChange, dark)
-        Spacer(Modifier.height(18.dp))
+    val words: @Composable () -> Unit = {
+        Column {
+            Text(
+                text = stringResource(R.string.replay),
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.W800,
+                color = textColor,
+            )
+            Text(
+                text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
+                style = MaterialTheme.typography.titleMedium,
+                color = textColor.copy(alpha = 0.6f),
+            )
+        }
+    }
+    if (wide) {
+        Row(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) { words() }
+            PeriodPicker(state.period, onPeriodChange, dark)
+        }
+    } else {
+        Column(modifier.padding(top = 20.dp, bottom = 18.dp)) {
+            words()
+            Spacer(Modifier.height(14.dp))
+            PeriodPicker(state.period, onPeriodChange, dark)
+        }
     }
 }
 
@@ -332,6 +324,7 @@ internal fun ReplayCardRow(
     onCardClick: (ReplayStoryPage) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+    cardWidth: Dp = 300.dp,
 ) {
     LazyRow(
         modifier = modifier,
@@ -347,106 +340,37 @@ internal fun ReplayCardRow(
                 holder = holder,
                 memberSince = memberSince,
                 onClick = { onCardClick(card.page) },
-                modifier = Modifier.width(300.dp),
+                modifier = Modifier.width(cardWidth),
             )
         }
     }
 }
 
-/**
- * Lazy-list index of a chart title after the heading, card row and Replay action.
- * Each preceding chart contributes its title, visible rows and trailing gap.
- */
-private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int {
-    val songs = summary.songRows(CHART_LENGTH)
-    val artists = summary.artistRows(CHART_LENGTH)
-    fun span(rows: List<ReplayRow>): Int = if (rows.isEmpty()) 0 else rows.size + 2
-
-    return when (page) {
-        ReplayStoryPage.SONGS -> 3
-        ReplayStoryPage.ARTISTS -> 3 + span(songs)
-        ReplayStoryPage.ALBUMS -> 3 + span(songs) + span(artists)
-        else -> 0
-    }
+/** Which item of the page a chart is, after the heading, the opening card and the row of cards. */
+private fun replayChartIndex(page: ReplayStoryPage, wide: Boolean): Int = when (page) {
+    ReplayStoryPage.SONGS -> 3
+    ReplayStoryPage.ARTISTS -> if (wide) 3 else 4
+    ReplayStoryPage.ALBUMS -> if (wide) 3 else 5
+    else -> 0
 }
 
-/**
- * The two things this page can do, drawn the same way.
- *
- * They sit at either end of it and are the same kind of act — open the Replay,
- * send the Replay — so they have no business looking unalike. The share button
- * used to be a filled red slab, which on a page with no destructive control on
- * it was the loudest thing there and read like one.
- */
+/** One chart: its title and its rows, or nothing at all. */
 @Composable
-private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onClick: () -> Unit) {
-    val textColor = if (dark) Color.White else Color.Black
-    Row(
-        Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = BitChordIcons.ChevronRight,
-            contentDescription = null,
-            tint = textColor.copy(alpha = 0.5f),
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-// ── Charts ──────────────────────────────────────────────────────────────────
-
-private fun LazyListScope.chart(
-    key: String,
-    title: String,
-    rows: List<ReplayRow>,
-    dark: Boolean,
-    onClick: (Int) -> Unit,
-    circular: Boolean = false,
-) {
+private fun ReplayChart(title: String, rows: List<ReplayRow>, dark: Boolean, circular: Boolean = false, onClick: (Int) -> Unit) {
     if (rows.isEmpty()) return
-    item("$key-title") { SectionTitle(title, dark) }
-    items(rows, key = { "$key-${it.key}" }) { row ->
-        ReplayChartRow(row, circular, dark) { onClick(row.rank - 1) }
+    Column(Modifier.padding(bottom = 20.dp)) {
+        ReplaySection(title, dark)
+        rows.forEach { row -> ReplayChartRow(row, circular, dark) { onClick(row.rank - 1) } }
     }
-    item("$key-gap") { Spacer(Modifier.height(20.dp)) }
 }
 
+/** Two halves of a wide page. */
 @Composable
-private fun SectionTitle(text: String, dark: Boolean) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
-        color = textColor,
-        modifier = Modifier.padding(
-            start = PAGE_GUTTER + 4.dp,
-            end = PAGE_GUTTER + 4.dp,
-            top = 8.dp,
-            bottom = 10.dp,
-        ),
-    )
-}
+private fun Beside(modifier: Modifier, first: @Composable () -> Unit, second: @Composable () -> Unit) =
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Column(Modifier.weight(1f)) { first() }
+        Column(Modifier.weight(1f)) { second() }
+    }
 
 @Composable
 private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
@@ -457,7 +381,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
+            .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RankBadge(row.rank, AccentRed, ink = textColor)
@@ -504,83 +428,6 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
 // ── Tail ────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Habits(summary: ReplaySummary, dark: Boolean) {
-    val context = LocalContext.current
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        SectionTitleInline(stringResource(R.string.listening_shape), dark)
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(stringResource(R.string.songs), summary.distinctSongs.toString(), dark, Modifier.weight(1f))
-            StatTile(stringResource(R.string.artists), summary.distinctArtists.toString(), dark, Modifier.weight(1f))
-            StatTile(stringResource(R.string.albums), summary.distinctAlbums.toString(), dark, Modifier.weight(1f))
-        }
-        summary.peakHour?.let {
-            Spacer(Modifier.height(10.dp))
-            Note(stringResource(R.string.listen_most_around, formatHour(context, it)), dark)
-        }
-        summary.busiestDay?.let {
-            Spacer(Modifier.height(6.dp))
-            Note(
-                stringResource(
-                    R.string.biggest_day_note,
-                    formatDay(context, it),
-                    formatListening(context, summary.busiestDayMs),
-                ),
-                dark,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionTitleInline(text: String, dark: Boolean) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
-        color = textColor,
-        modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
-    )
-}
-
-@Composable
-private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modifier = Modifier) {
-    val textColor = if (dark) Color.White else Color.Black
-    Column(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.09f))
-            .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = textColor.copy(alpha = 0.55f),
-            letterSpacing = 1.sp,
-        )
-    }
-}
-
-@Composable
-private fun Note(text: String, dark: Boolean, modifier: Modifier = Modifier) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = textColor.copy(alpha = 0.6f),
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
     val emptyColor = if (dark) Color.White else Color.Black
     val emptyVariant = if (dark) Color.White.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.4f)
@@ -622,3 +469,9 @@ private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
  * top ten is a list.
  */
 private const val CHART_LENGTH = 5
+
+/** From this width the charts stand beside each other. */
+private val REPLAY_WIDE_FROM = 760.dp
+
+/** Lines longer than this are not read across. */
+private val REPLAY_WIDEST = 1160.dp

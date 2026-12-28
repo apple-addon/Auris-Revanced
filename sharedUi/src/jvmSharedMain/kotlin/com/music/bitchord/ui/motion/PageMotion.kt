@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.motion
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -415,6 +421,9 @@ class PageRest {
     /** The size it is drawn at now. */
     var scale: () -> Float = { 1f }
 
+    /** Where it stands among the pages, 0 once it is there: see [pagePlace]. */
+    var place: () -> Float = { 0f }
+
     /** Where [found], somewhere on this page, is in the window once the page is full size. */
     fun inWindow(found: LayoutCoordinates): Rect = whereDrawn(found).let { if (it.left > AWAY / 2) it.translate(-AWAY, 0f) else it }
 
@@ -435,3 +444,23 @@ internal fun atRest(seen: Offset, page: Size, scale: Float): Offset {
 }
 
 val LocalPageRest = staticCompositionLocalOf<PageRest?> { null }
+
+/** So near its place a page is as good as there: what is left is a few pixels. */
+private const val ALL_BUT_THERE = 0.06f
+
+/**
+ * [latest], except that what arrives while the page is still opening waits until it has all but landed. An answer's rows are
+ * built in one go, and in mid-air that held the movement up (50 ms on a Tab S9, 2026-12-29). What was known when the page
+ * opened is shown from the first picture. [of] names the page.
+ */
+@Composable
+fun <T> heldWhileOpening(latest: T, of: Any?): T {
+    val rest = LocalPageRest.current ?: return latest
+    val first = remember(of) { latest }
+    var there by remember(of) { mutableStateOf(false) }
+    LaunchedEffect(of) {
+        snapshotFlow { abs(rest.place()) < ALL_BUT_THERE }.first { it }
+        there = true
+    }
+    return if (there) latest else first
+}

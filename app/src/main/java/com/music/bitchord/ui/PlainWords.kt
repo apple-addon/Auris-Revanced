@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.common.PlaybackException
 import com.music.bitchord.R
 import com.music.bitchord.data.TrackLog
@@ -24,6 +25,7 @@ internal fun Throwable.plainWords(fallback: Int = R.string.something_went_wrong)
         said.contains("resolve host", true) || said.contains("Unable to resolve", true) -> text(R.string.no_internet_connection)
         this is PlaybackException -> {
             TrackLog.w("BitChord", "video: $errorCodeName ${cause?.message.orEmpty()}")
+            videoKeyHeld()?.let { return text(it) }
             text(if (lineBroke(errorCode)) R.string.connection_broken else fallback)
         }
         said.contains("401") || said.contains("403") ->
@@ -34,6 +36,25 @@ internal fun Throwable.plainWords(fallback: Int = R.string.something_went_wrong)
         else -> said.ifBlank { text(fallback) }
     }
 }
+
+/**
+ * The server's own reason why a film gets no key, in our words, or null when it gave none. Apple keeps the picture back while
+ * too many films run on the video account; without this the film stood there black with its sound, or the page said only that
+ * it "could not be played". A lower quality does not help against any of these: see the player's `onLicenceRefused`.
+ */
+internal fun Throwable.videoKeyHeld(): Int? = generateSequence(this) { it.cause }.take(8)
+    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+    ?.let { videoKeyHeld(it.responseBody.decodeToString()) }
+
+/** From the answer's body, `{"error": {"code": …}}`. */
+internal fun videoKeyHeld(body: String): Int? = when (ERROR_CODE.find(body)?.groupValues?.get(1)) {
+    "no_picture_key" -> R.string.video_picture_held
+    "tvplus_pool_busy" -> R.string.video_all_busy
+    "video_account_signed_out" -> R.string.video_account_out
+    else -> null
+}
+
+private val ERROR_CODE = Regex(""""code"\s*:\s*"([a-z_]+)"""")
 
 internal fun lineBroke(code: Int): Boolean =
     code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||

@@ -645,6 +645,9 @@ object ListeningStats {
                 distinctArtists = artists.size,
                 distinctAlbums = albums.size,
                 since = earliest,
+                bars = replayBars(period, days, today),
+                daysListened = days.count { it.value > 0 },
+                longestRun = longestRun(days.filterValues { it > 0 }.keys),
             )
         }
     }
@@ -887,6 +890,11 @@ data class ReplaySummary(
     val distinctAlbums: Int,
     /** The earliest month with anything in it, `YYYY-MM`. */
     val since: String?,
+    /** The listening day by day in a month, month by month in anything longer. */
+    val bars: List<ReplayBar> = emptyList(),
+    val daysListened: Int = 0,
+    /** The most days in a row with music on each. */
+    val longestRun: Int = 0,
 ) {
     val minutes: Long get() = totalMs / 60_000
     val hours: Long get() = totalMs / 3_600_000
@@ -908,4 +916,45 @@ data class ReplaySummary(
         .filter { it.value > 0 }
         .maxByOrNull { it.value }
         ?.index
+}
+
+/** One day (`YYYY-MM-DD`) or month (`YYYY-MM`) of a Replay and how much was heard in it. */
+data class ReplayBar(val key: String, val ms: Long)
+
+/** Every day of this month or every month of the year, also the empty ones and those to come: the gaps say as much as the bars. */
+internal fun replayBars(period: ReplayPeriod, days: Map<String, Long>, today: LocalDate): List<ReplayBar> {
+    if (period == ReplayPeriod.THIS_MONTH) {
+        val month = YearMonth.from(today)
+        return (1..month.lengthOfMonth()).map { month.atDay(it).toString() }.map { ReplayBar(it, days[it] ?: 0L) }
+    }
+    val months = HashMap<YearMonth, Long>()
+    days.forEach { (day, ms) ->
+        runCatching { YearMonth.parse(day.take(7)) }.getOrNull()?.takeIf { period.covers(it, today) }?.let { months[it] = (months[it] ?: 0L) + ms }
+    }
+    val now = YearMonth.from(today)
+    // All of it in one month: its days say more than a single bar among empty ones.
+    months.filterValues { it > 0 }.keys.singleOrNull()?.let { only ->
+        return (1..only.lengthOfMonth()).map { only.atDay(it).toString() }.map { ReplayBar(it, days[it] ?: 0L) }
+    }
+    val shown = if (period == ReplayPeriod.THIS_YEAR) {
+        (1..12).map { YearMonth.of(today.year, it) }
+    } else {
+        // At least half a year, or one month of listening is one bar the width of the page; two years at most.
+        val first = minOf(months.keys.minOrNull() ?: now, now.minusMonths(5)).let { maxOf(it, now.minusMonths(23)) }
+        generateSequence(first) { it.plusMonths(1) }.takeWhile { it <= now }.toList()
+    }
+    return shown.map { ReplayBar(it.toString(), months[it] ?: 0L) }
+}
+
+/** The longest run of days that follow each other among [days], `YYYY-MM-DD`. */
+internal fun longestRun(days: Collection<String>): Int {
+    var longest = 0
+    var run = 0
+    var last: LocalDate? = null
+    days.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.sorted().forEach { day ->
+        run = if (last?.plusDays(1) == day) run + 1 else 1
+        longest = maxOf(longest, run)
+        last = day
+    }
+    return longest
 }

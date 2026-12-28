@@ -37,28 +37,19 @@ import androidx.compose.ui.unit.toSize
  */
 @Stable
 class PlayerDock {
-    /** What stands in the bar the player comes from, so that its own copy on the way is the same. */
-    var miniBar by mutableStateOf<MiniBarShape?>(null)
+    private val miniSlots = arrayOfNulls<MiniSlot>(DockSlot.entries.size)
 
-    /** How far the cover's two edges go between the bar and the open player, in pixels; written as the cover is placed. */
-    private var leftGoes = 0f
-    private var rightGoes = 0f
+    /** The column the bar's names stand in. */
+    internal var miniNames: LayoutCoordinates? = null
 
-    internal fun coverGoes(mini: Rect, open: Rect) {
-        leftGoes = open.left - mini.left
-        rightGoes = open.right - mini.right
+    internal fun reportMini(slot: DockSlot, at: MiniSlot) { miniSlots[slot.ordinal] = at }
+    internal fun releaseMini(slot: DockSlot, at: LayoutCoordinates) {
+        if (miniSlots[slot.ordinal]?.at === at) miniSlots[slot.ordinal] = null
     }
 
-    /**
-     * How far the names in the bar stand aside for the cover while it is on its way: it is wider than its place there
-     * until the last moment, and lay over the first letters (2026-12-28).
-     */
-    fun namesAside(rtl: Boolean): Float {
-        val open = openFraction()
-        return if (rtl) leftGoes.coerceAtMost(0f) * open else rightGoes.coerceAtLeast(0f) * open
-    }
+    /** Where and how [slot] stands in the bar, if the bar has it. See [DockFlights]. */
+    internal fun mini(slot: DockSlot): MiniSlot? = miniSlots[slot.ordinal]?.takeIf { it.at.isAttached }
 
-    /** Whose [clipColor] it is: the song, and how the player lay. */
     internal var clipColorOf: String? = null
 
     /** Opened at the words or the queue from a button of the bar: a step back leads to the bar, not to the player. */
@@ -246,7 +237,17 @@ class PlayerDock {
     fun releasePanel() {
         panelShown = false
         movedSinceShown = false
+        // Gone in one step, with no way back into the bar: what it lent to the flight is its own again.
+        miniSlots.forEach { it?.layer?.alpha = 1f }
     }
+
+    /**
+     * The panel stands where the bar was. Until it moves the bar itself is seen: the player's window may be there a few
+     * frames before anything of the player is, and there would be an empty pill.
+     */
+    val panelStands: Boolean get() = panelStandsState.value
+    private val panelStandsState = derivedStateOf { panelShown && (openFraction() > 0f || movedSinceShown) }
+
 
     private fun panelProgress(pill: Rect): Float =
         (1f - (offset() ?: 0f) / pill.top).coerceIn(0f, 1f)
@@ -383,9 +384,6 @@ private const val PANEL_FILL_UNTIL = 0.2f
 /** How far open the panel is once it is the window's full width. */
 private const val PANEL_WIDE_AT = 0.8f
 
-/** The player's own title is gone by here, and the bar's own comes up from here: the song is never named twice. */
-const val PLAYER_NAMES_GONE = 0.45f
-
 /** The fraction of a pixel the panel's edges stand on: the bar's own on the lower half of the way, none above it. */
 private fun panelGrid(edge: Float, progress: Float): Float = if (progress < 0.5f) edge - kotlin.math.floor(edge) else 0f
 
@@ -422,9 +420,6 @@ internal fun panelWideEase(t: Float): Float {
 
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
-
-/** The player's bar at the foot: folded beside the tabs or whole, and which of a big screen's buttons it has. */
-data class MiniBarShape(val inline: Boolean, val lyrics: Boolean, val queue: Boolean)
 
 /** From here on the panel moves less than a tenth of its way, and slower with every frame. */
 private const val NEARLY_UP = 0.9f

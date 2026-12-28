@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -163,11 +165,12 @@ internal fun PortraitCredits(
                         color = ink,
                         enabled = scrolling,
                         trailing = if (shown.isExplicit == true) {
-                            { ExplicitBadge(color = ink) }
+                            { Box(Modifier.dockFlight(DockSlot.EXPLICIT, with(LocalDensity.current) { 16.dp.toPx() })) { ExplicitBadge(color = ink) } }
                         } else {
                             null
                         },
                         onOverflowChange = { titleOverflowing = it },
+                        slot = DockSlot.TITLE,
                         rtl = isRtlText(shown.title),
                         // Only the tracks YouTube hands us a browse id for
                         // lead anywhere; the rest stay plain text.
@@ -195,6 +198,7 @@ internal fun PortraitCredits(
                         // waits a beat before it joins in.
                         startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                         onOpenArtist = onOpenArtist,
+                        slot = DockSlot.ARTIST,
                         rtl = isRtlText(shown.artist),
                     )
                     if (shown.genAi != com.music.bitchord.data.model.GenAiDisclosure.NONE) {
@@ -250,7 +254,7 @@ internal fun PortraitCredits(
                 onClick = onToggleLike,
                 filled = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                modifier = Modifier.favoritePop(liked),
+                modifier = Modifier.besideDockNames().favoritePop(liked),
             )
             // 16dp between the two discs, as in Apple's player.
             Spacer(Modifier.width(APPLE_CIRCLE_GAP))
@@ -259,7 +263,7 @@ internal fun PortraitCredits(
             icon = if (showRevertCue) PlayerIcons.Revert else PlayerIcons.More,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
-            modifier = Modifier.reportMenuAnchor(onMenuAnchor),
+            modifier = Modifier.besideDockNames().reportMenuAnchor(onMenuAnchor),
         )
     }
 }

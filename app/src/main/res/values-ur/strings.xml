@@ -1958,7 +1958,7 @@
     <string name="ui_acc_x_things_on_this_phone_belong_to_the_account">اس فون پر %1$s چیزیں پہلے سائن ان کیے گئے اکاؤنٹ کی ہیں اور کبھی محفوظ نہیں ہوئیں۔ ان کا کیا کریں؟</string>
     <string name="ui_acc_add_them_to_this_account">اس اکاؤنٹ میں شامل کریں</string>
     <string name="ui_acc_delete_them_from_this_phone">اس فون سے مٹائیں</string>
-    <string name="ui_acc_this_phone">یہ فون</string>
+    <string name="ui_acc_this_phone">یہ ڈیوائس</string>
     <string name="ui_acc_last_used_today">آج استعمال ہوا</string>
     <string name="ui_acc_last_used_yesterday">کل استعمال ہوا</string>
     <string name="ui_acc_last_used_x">آخری بار %1$s</string>
@@ -2003,6 +2003,9 @@
     <string name="concerts_look_for">“%1$s” تلاش کریں</string>
     <string name="concerts_looking">تلاش جاری ہے…</string>
     <string name="concerts_no_city">“%1$s” نام کی کوئی جگہ نہیں ملی۔</string>
+    <string name="video_picture_held">اس وقت بہت سی فلمیں چل رہی ہیں، اس لیے Apple اس کی تصویر نہیں دے رہا۔ چند منٹ بعد دوبارہ کوشش کریں۔</string>
+    <string name="video_all_busy">اس وقت Apple TV+ کی تمام جگہیں بھری ہیں۔ کوئی فلم ختم ہونے پر دوبارہ کوشش کریں۔</string>
+    <string name="video_account_out">فلمیں ابھی دستیاب نہیں ہیں۔ آپ کی موسیقی پر اس کا کوئی اثر نہیں۔</string>
     <string name="connection_broken">کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔</string>
     <string name="play_station">اسٹیشن چلائیں</string>
     <string name="playlist_no_songs_yet">اس پلے لسٹ میں ابھی کوئی گانا نہیں۔ کسی بھی گانے کے مینو سے شامل کریں۔</string>
@@ -2101,4 +2104,15 @@
     <string name="plan_trial_waits">آپ کے مفت دن آپ کے پہلے گانے سے شروع ہوتے ہیں۔</string>
     <string name="plans_choose_this">یہ پلان منتخب کریں</string>
     <string name="pay_title">ادائیگی</string>
+    <string name="replay_when">آپ کب سنتے ہیں</string>
+    <string name="replay_milestones">سنگِ میل</string>
+    <string name="replay_next_step">اگلا: %1$s</string>
+    <plurals name="replay_days_with_music">
+        <item quantity="one">موسیقی والا %1$d دن</item>
+        <item quantity="other">موسیقی والے %1$d دن</item>
+    </plurals>
+    <plurals name="replay_run_of_days">
+        <item quantity="one">مسلسل %1$d دن موسیقی۔</item>
+        <item quantity="other">آپ کا سب سے لمبا سلسلہ: مسلسل %1$d دن موسیقی۔</item>
+    </plurals>
 </resources>

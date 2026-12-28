@@ -561,6 +561,8 @@ data class ShelfItem(
     val externalUrl: String? = null,
     /** Portrait editorial artwork and the copy Apple prints over a feature card. */
     val heroArtworkUrl: String? = null,
+    /** The same made wide (`superHeroWide`), which Apple shows in place of the tall one on a tablet. */
+    val heroWideArtworkUrl: String? = null,
     /** Whether [heroArtworkUrl] is editorial art rather than the square sleeve. */
     val heroIsEditorial: Boolean = false,
     /** The 3:4 text-free frame the opened page should lead with, when it differs. */

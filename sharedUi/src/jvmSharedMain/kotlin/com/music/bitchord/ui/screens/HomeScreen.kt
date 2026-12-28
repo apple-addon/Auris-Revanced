@@ -31,8 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import com.music.bitchord.ui.components.artworkDeparture
-import com.music.bitchord.ui.components.rememberArtworkTap
 import com.music.bitchord.ui.components.ShelfRow
 import com.music.bitchord.ui.components.ShelfSnap
 import androidx.compose.foundation.lazy.items
@@ -1713,18 +1711,9 @@ internal fun ShelfCard(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    // Tapping this card lifts its cover and flies it into the page it opens —
-    // see ArtworkFlight. The card is the departure and the page's sleeve is the
-    // arrival; neither knows about the other, and the flight is one picture
-    // moving between two measured rectangles.
-    val openWithFlight = rememberArtworkTap(
-        destination = item.browseId,
-        token = item,
-        onOpen = onClick,
-    )
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = openWithFlight, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1805,10 +1794,7 @@ internal fun ShelfCard(
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .thumbnailBorder(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        // The cover this card flies from: measured where it is,
-                        // and drawn away while its own copy is in the air.
-                        .artworkDeparture(token = item, model = item.thumbnailUrl.artworkAt(CARD_ART_PX)),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(CARD_ART_PX),

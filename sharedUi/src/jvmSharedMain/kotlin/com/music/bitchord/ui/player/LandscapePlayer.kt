@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.motion.MotionSpec
 import androidx.compose.ui.util.lerp
@@ -688,7 +689,7 @@ internal fun LandscapeCredits(
         Crossfade(
             targetState = song.title to song.artist,
             animationSpec = tween(durationMillis = 300),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).dockNames(),
             label = "landscapeCredits",
         ) {
             Column {
@@ -698,8 +699,9 @@ internal fun LandscapeCredits(
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = CREDITS_TITLE_SIZE, fontWeight = FontWeight.Medium),
                     color = Color.White,
                     onOverflowChange = { titleOverflowing = it },
+                    slot = DockSlot.TITLE,
                     trailing = if (song.isExplicit == true) {
-                        { ExplicitBadge(Color.White) }
+                        { Box(Modifier.dockFlight(DockSlot.EXPLICIT, with(LocalDensity.current) { 16.dp.toPx() })) { ExplicitBadge(Color.White) } }
                     } else {
                         null
                     },
@@ -717,6 +719,7 @@ internal fun LandscapeCredits(
                     // together reads as clutter, so the artist waits a beat.
                     startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                     onOpenArtist = onOpenArtist,
+                    slot = DockSlot.ARTIST,
                 )
             }
         }
@@ -736,7 +739,7 @@ internal fun LandscapeCredits(
                 onClick = onToggleLike,
                 filled = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                modifier = Modifier.favoritePop(liked),
+                modifier = Modifier.besideDockNames().favoritePop(liked),
             )
             // 16dp between the two discs, as in Apple's player.
             Spacer(Modifier.width(APPLE_CIRCLE_GAP))
@@ -745,7 +748,7 @@ internal fun LandscapeCredits(
             icon = if (showRevertCue) PlayerIcons.Revert else PlayerIcons.More,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
-            modifier = Modifier.reportMenuAnchor(onMenuAnchor),
+            modifier = Modifier.besideDockNames().reportMenuAnchor(onMenuAnchor),
         )
     }
 }

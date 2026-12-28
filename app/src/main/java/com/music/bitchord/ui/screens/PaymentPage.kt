@@ -109,7 +109,7 @@ internal fun PaymentPage(
     left: Long = 0,
     /** This phone has an app that pays by UPI. */
     upiApp: Boolean = true,
-) = BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+) = PlanFamily(order.tier) { BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     val wide = maxWidth >= 700.dp
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp).padding(bottom = 28.dp),
@@ -149,7 +149,7 @@ internal fun PaymentPage(
             }
         }
     }
-}
+} }
 
 @Composable
 internal fun periodLabel(months: Int): String =

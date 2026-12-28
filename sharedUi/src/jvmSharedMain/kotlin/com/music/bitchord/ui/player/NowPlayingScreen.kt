@@ -768,9 +768,11 @@ private fun PlayerColors(
     lyricsSource: State<Color>,
     alphas: NowPlayingAlphas,
     openPipeline: () -> Unit,
+    flights: DockFlights?,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
+        LocalDockFlights provides flights,
         LocalOpenAudioPipeline provides openPipeline,
         LocalPlayerInk provides ink,
         LocalPlayerInkGlow provides if (textGlow) glow else glowOff,
@@ -901,13 +903,9 @@ private var lastHeroSettled = false
 /**
  * How much of the sheet's travel the rest of the player has gone by before
  * the artwork arrives at the mini player: it is fully faded with this share of
- * the way still to go. The bar's own row comes up from [PLAYER_NAMES_GONE] on: they cross, but no list of songs is to be
- * read through the bar's names any more (0.15 until 2026-12-28).
+ * the way still to go.
  */
 private const val DOCK_FADE_LEAD = 0.3f
-
-/** The same lying on its side: where the bar's own row starts to come in. */
-private const val DOCK_FADE_LEAD_WIDE = 0.42f
 
 /** How long a motion cover takes to come in over the still one once it starts. */
 private const val CLIP_REVEAL_MS = 350
@@ -979,8 +977,6 @@ private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
  * How much of the player's own title and artist shows with the player [open] this far: gone where the bar's own come up,
  * so the song is never named twice.
  */
-internal fun namesStay(open: Float): Float = smoothStep(PLAYER_NAMES_GONE, 0.85f, open)
-
 /**
  * Whether a player given the whole of a window this wide is still narrow enough
  * to run its artwork edge to edge.
@@ -2335,27 +2331,11 @@ fun NowPlayingScreen(
     }
     // The rest of the player gets out of the way a little ahead of the artwork,
     // so the cover lands on the bar rather than on a ghost of the player.
-    // Lying on its side the player's title stays where it is instead of flying to the bar's: it is gone before that one
-    // comes up, or the song is named twice.
-    val fadeLead = if (landscape) DOCK_FADE_LEAD_WIDE else DOCK_FADE_LEAD
-    val dockFade: () -> Float = { ((dockT() - fadeLead) / (1f - fadeLead)).coerceIn(0f, 1f) }
+    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
     // The sleeve, drawn over the faded player while it docks — see the sleeve.
     val sleeveLayer = rememberGraphicsLayer()
-    // The credits — the title and the artist — for the same trip.
-    //
-    // The sleeve is painted above the whole player while it travels, and the
-    // credits sit in the band the artwork's lower edge crosses: on the way in
-    // or out of the full player the title and artist were washed out by their
-    // own cover until the sheet settled, at which point the sleeve returned to
-    // its proper place under them and the text came back.
-    //
-    // They are recorded here and drawn over the sleeve, and they do not merely
-    // sit there: they travel to the mini player's own title and shrink to its
-    // size as they go, so the words leave one screen and arrive in the bar.
-    // A fade alone leaves a hole in the middle of the trip — the text is gone
-    // from the player and has not yet arrived in the bar, and the eye reads
-    // that hole as the title having been lost.
-    val creditsLayer = rememberGraphicsLayer()
+    // The title, the artist and the buttons for the same trip: each leaves one screen and arrives on the other.
+    val flights = remember(dock, dockFrame) { dock?.let { DockFlights(it, dockFrame, dockT) } }
 
     // The player's own end of the docking, for whichever shape it takes —
     // see [playerDockHost].
@@ -2366,10 +2346,11 @@ fun NowPlayingScreen(
         docking = docking,
         dockFade = dockFade,
         sleeveLayer = sleeveLayer,
-        creditsLayer = creditsLayer,
+        flights = flights,
     )
 
     if (landscape) {
+        flights?.namesShown = { 1f }
         PlayerColors(
             ink = playerInkState,
             glow = playerInkGlowState,
@@ -2380,6 +2361,7 @@ fun NowPlayingScreen(
             lyricsSource = lyricsSourceInk,
             alphas = nowPlayingPalette.alphas,
             openPipeline = openAudioPipeline,
+            flights = flights,
         ) {
             LandscapeNowPlaying(
                 song = song,
@@ -2481,6 +2463,7 @@ fun NowPlayingScreen(
             lyricsSource = lyricsSourceInk,
             alphas = nowPlayingPalette.alphas,
             openPipeline = openAudioPipeline,
+            flights = flights,
         ) {
         PortraitBackdrop(
             legacyMesh = legacyMeshBackdrop,
@@ -3144,6 +3127,8 @@ fun NowPlayingScreen(
                         boxLeftPx = boxLeftPx,
                     )
                 }
+                // The names go as they do in the player: with the words over all of it there are none to fly to.
+                flights?.namesShown = geometry::titleShown
 
                 PortraitSleeve(
                     geometry = geometry,
@@ -3189,15 +3174,6 @@ fun NowPlayingScreen(
                 )
 
                 // ---- Title + menu ----
-                // The recorded title belongs to this layout. The activity
-                // handles a rotation itself, so the same [DockFrame] carries
-                // into the landscape player, which never records the credits:
-                // left set, a landscape dock flew the portrait title from the
-                // portrait position — the previous song's, if it had changed.
-                // The next portrait layout sets it again before it is drawn.
-                DisposableEffect(dockFrame) {
-                    onDispose { dockFrame.creditsKnown = false }
-                }
                 PortraitCredits(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3237,46 +3213,7 @@ fun NowPlayingScreen(
                         // between two, and a finger should not be able to find it.
                         .onGloballyPositioned { measures.dismissBandBottom = it.boundsInRoot().bottom },
                     creditsModifier = Modifier
-                            // Where the title and the artist are, for the draw
-                            // that flies them into the mini player. Measured in
-                            // the player's own box; the sheet's own travel is
-                            // added to it when the target is worked out.
-                            .onGloballyPositioned { coordinates ->
-                                val host = dockFrame.host
-                                if (host != null && host.isAttached && coordinates.isAttached) {
-                                    val at = coordinates.positionInRoot() - host.positionInRoot()
-                                    dockFrame.creditsLeft = at.x
-                                    dockFrame.creditsTop = at.y
-                                    dockFrame.creditsKnown = true
-                                }
-                            }
-                            // While the player is docking, the title and the
-                            // artist are drawn by the player itself, over the
-                            // artwork and on their way into the bar, rather
-                            // than here where the sleeve would cover them.
-                            // One node, one place in the layout: only which
-                            // pass paints it changes.
-                            //
-                            // Ahead of the scale below, so the recording holds
-                            // the scaled pixels rather than the unscaled ones:
-                            // the collapse into the header shrinks these two
-                            // lines, and a title that flew to the bar from the
-                            // unscaled size would jump as it left.
-                            .drawWithContent {
-                                // Recorded for as long as the player is on its
-                                // way in or out of the mini player, not only
-                                // while there is a bar to fly to: the artwork
-                                // is drawn over the player on that trip, and
-                                // words left in place are words behind it. The
-                                // overlay above puts them back on top, at the
-                                // bar when its title is known and where they
-                                // are when it is not.
-                                if (docking()) {
-                                    creditsLayer.record { this@drawWithContent.drawContent() }
-                                } else {
-                                    drawContent()
-                                }
-                            }
+                            .dockNames()
                             // Scaling the already measured type is a draw-only
                             // operation. Animating fontSize forced both marquee
                             // texts through shaping and measurement every frame.

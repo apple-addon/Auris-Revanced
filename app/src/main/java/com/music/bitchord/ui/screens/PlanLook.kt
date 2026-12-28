@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -60,7 +67,10 @@ internal class PlanLook(
     val tile: Color,
     /** The tile that is chosen, and the words on [ink]. */
     val light: Color,
-)
+) {
+    /** The plate with the light on its upper corner. */
+    val sheen: Brush = Brush.linearGradient(listOf(lerp(plate, Color.White, 0.22f), plate, lerp(plate, soft, 0.16f)))
+}
 
 private val PINK = PlanLook(Color(0xFFFF9DC2), Color(0xFF3B0519), Color(0xFF5E1631), Color(0xFFFFB6D1), Color(0xFFFFE3EE))
 private val LAVENDER = PlanLook(Color(0xFFC8B6FF), Color(0xFF1A0E45), Color(0xFF3A2C6E), Color(0xFFD9CCFF), Color(0xFFEDE6FF))
@@ -72,6 +82,40 @@ internal fun planLook(tier: String): PlanLook = when (tier) {
     else -> LAVENDER
 }
 
+/** The plan's colour for the quiet buttons of its pages. */
+private val LocalPlanTint = staticCompositionLocalOf<Color?> { null }
+
+/**
+ * A page that belongs to one plan is of that plan's colours all through (2026-12-28, user: "one in colour and the other
+ * just black and silverish grey, it doesn't suit"): its cards are a deep tone of the plate's own hue, or a pale one in the
+ * light, and buttons, switches and lines are taken from it, where they were the app's blue and grey. All of it goes
+ * through the theme, so nothing on the page has to know of it.
+ */
+@Composable
+internal fun PlanFamily(tier: String, content: @Composable () -> Unit) {
+    val app = MaterialTheme.colorScheme
+    val dark = app.background.luminance() < 0.5f
+    val look = planLook(tier)
+    MaterialTheme(colorScheme = remember(app, look) { look.family(app, dark) }) {
+        CompositionLocalProvider(LocalPlanTint provides if (dark) look.plate else look.soft, content = content)
+    }
+}
+
+internal fun PlanLook.family(app: ColorScheme, dark: Boolean): ColorScheme = if (dark) app.copy(
+    primary = plate, onPrimary = ink,
+    surface = lerp(NIGHT, soft, 0.16f), onSurface = light,
+    surfaceVariant = lerp(NIGHT, soft, 0.40f), onSurfaceVariant = lerp(plate, Color(0xFFB4B4BC), 0.45f),
+    onBackground = lerp(light, Color.White, 0.35f), outline = plate.copy(alpha = 0.32f),
+) else app.copy(
+    primary = ink, onPrimary = light,
+    surface = lerp(Color.White, plate, 0.10f), onSurface = ink,
+    surfaceVariant = lerp(Color.White, plate, 0.24f), onSurfaceVariant = lerp(soft, Color(0xFF5C5C66), 0.35f),
+    onBackground = lerp(ink, Color.Black, 0.35f), outline = soft.copy(alpha = 0.28f),
+)
+
+/** The black under the coloured cards in the dark. */
+private val NIGHT = Color(0xFF111015)
+
 @Composable
 internal fun PlanPlate(
     look: PlanLook,
@@ -81,7 +125,7 @@ internal fun PlanPlate(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = Column(
-    modifier = modifier.fillMaxWidth().clip(shape).background(look.plate).tapped(onClick).padding(padding),
+    modifier = modifier.fillMaxWidth().clip(shape).background(look.sheen).tapped(onClick).padding(padding),
     content = content,
 )
 
@@ -132,7 +176,7 @@ internal fun PlanButton(
         modifier = modifier
             .alpha(if (enabled || busy) 1f else 0.5f)
             .clip(CircleShape)
-            .background(if (quiet) ink.copy(alpha = 0.11f) else ink)
+            .background(if (quiet) (LocalPlanTint.current.takeIf { look == null } ?: ink).copy(alpha = if (look == null && LocalPlanTint.current != null) 0.20f else 0.11f) else ink)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .heightIn(min = 50.dp)
             .padding(PaddingValues(horizontal = 18.dp, vertical = 9.dp)),

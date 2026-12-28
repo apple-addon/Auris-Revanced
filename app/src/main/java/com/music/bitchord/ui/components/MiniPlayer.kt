@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.player.miniNames
+import com.music.bitchord.ui.player.miniSlot
+import com.music.bitchord.ui.player.DockSlot
 import kotlinx.coroutines.delay
 import com.music.bitchord.ui.player.PlaybackDirection
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -508,7 +511,29 @@ internal fun Modifier.playerDockPill(dock: PlayerDock?): Modifier {
         }
         // The player's panel is standing where this pill is: it is one surface
         // with it, so the pill stands aside rather than show under it.
-        .graphicsLayer { alpha = if (dock.panelShown) 0f else 1f }
+        .graphicsLayer { alpha = if (dock.panelStands) 0f else 1f }
+}
+
+/** What each thing in the bar says of itself for its flight: how large it is drawn, beside the player's own. */
+internal class MiniFlight(private val dock: PlayerDock?, private val density: androidx.compose.ui.unit.Density) {
+    private fun type(style: androidx.compose.ui.text.TextStyle) = with(density) { style.fontSize.toPx() }
+    @Composable fun title(style: androidx.compose.ui.text.TextStyle) = Modifier.miniSlot(dock, DockSlot.TITLE, type(style))
+    @Composable fun artist(style: androidx.compose.ui.text.TextStyle) = Modifier.miniSlot(dock, DockSlot.ARTIST, type(style))
+    @Composable fun mark() = icon(DockSlot.EXPLICIT, 12.dp)
+    @Composable fun icon(slot: DockSlot, size: Dp) = Modifier.miniSlot(dock, slot, with(density) { size.toPx() })
+    @Composable fun spinner(size: Dp) = icon(DockSlot.PLAY, size)
+
+    /** Material's play and pause leave a third of their square empty, the player's own a tenth. */
+    @Composable fun play(size: Dp) = icon(DockSlot.PLAY, size * 0.65f)
+
+    /** As high as the player's arrows are at this size of theirs. */
+    @Composable fun next(slot: DockSlot) = icon(slot, 26.5.dp)
+}
+
+@Composable
+internal fun rememberMiniFlight(dock: PlayerDock?): MiniFlight {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember(dock, density) { MiniFlight(dock, density) }
 }
 
 /** Frosted mini player that rides just above the floating tab bar. */
@@ -611,19 +636,24 @@ fun MiniPlayer(
             } else {
                 MaterialTheme.typography.titleMedium
             }
-            Column(Modifier.weight(1f)) {
+            val artistStyle = if (apple) {
+                MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
+            } else {
+                MaterialTheme.typography.bodyMedium
+            }
+            val flight = rememberMiniFlight(dock)
+            Column(Modifier.weight(1f).miniNames(dock)) {
                 ExplicitSongTitle(
                     song = song,
                     style = titleStyle,
                     color = MaterialTheme.colorScheme.onBackground,
+                    titleModifier = flight.title(titleStyle),
+                    markModifier = flight.mark(),
                 )
                 Text(
                     text = song.artist,
-                    style = if (apple) {
-                        MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
-                    } else {
-                        MaterialTheme.typography.bodyMedium
-                    },
+                    modifier = flight.artist(artistStyle),
+                    style = artistStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -637,7 +667,7 @@ fun MiniPlayer(
                             CircularProgressIndicator(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 strokeWidth = 2.dp,
-                                modifier = Modifier.size(SPINNER_SIZE),
+                                modifier = flight.spinner(SPINNER_SIZE).size(SPINNER_SIZE),
                             )
                         }
                     } else {
@@ -653,7 +683,7 @@ fun MiniPlayer(
                             MiniPlayPauseGlyph(
                                 isPlaying = isPlaying,
                                 tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(glyphSize).pressFeedback(playPress),
+                                modifier = flight.play(glyphSize).size(glyphSize).pressFeedback(playPress),
                                 live = liveRadio,
                             )
                         }
@@ -672,7 +702,7 @@ fun MiniPlayer(
                         modifier = Modifier.size(glyphSlot),
                         interactionSource = nextPress,
                     ) {
-                        Box(Modifier.pressFeedback(nextPress)) {
+                        Box(flight.next(DockSlot.NEXT).pressFeedback(nextPress)) {
                             MiniPlayerNextGlyph(
                                 tint = MaterialTheme.colorScheme.onBackground
                                     .copy(alpha = if (controlsLocked || liveRadio) 0.3f else 1f),

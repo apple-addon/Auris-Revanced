@@ -80,10 +80,11 @@ class BigScreenTest {
                 assertEquals("$w: the menu changes nothing", at.player, at.playerBeside)
             }
         }
-        // The user's own: about as wide as each other, and the words and the queue are in the bar.
+        // The user's own: about as wide as each other, and the words and the queue are in the bar. The song a little wider since
+        // its five buttons keep a finger's distance (2026-12-29).
         val tab = barPlaces(1204.dp, active = true, docks = true, count = 5, ends = 0.dp)
         assertTrue(tab.roomy(menu = true) && tab.roomy(menu = false))
-        assertEquals(tab.player.value, tab.tabs.value, 25f)
+        assertEquals(tab.player.value, tab.tabs.value, 50f)
     }
 
     @Test

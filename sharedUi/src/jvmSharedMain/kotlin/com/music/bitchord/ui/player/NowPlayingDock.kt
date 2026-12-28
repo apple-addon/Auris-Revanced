@@ -51,7 +51,7 @@ internal fun Modifier.playerDockHost(
     docking: () -> Boolean,
     dockFade: () -> Float,
     sleeveLayer: GraphicsLayer,
-    creditsLayer: GraphicsLayer,
+    flights: DockFlights?,
 ): Modifier {
     return this
         .then(
@@ -102,16 +102,8 @@ internal fun Modifier.playerDockHost(
                     val portalScale = dockFrame.portalScale
                     scale(portalScale, portalScale, pivot = Offset.Zero) { drawLayer(sleeveLayer) }
                 }
-                // ...and then the title and the artist, where they stand: the band the artwork's lower edge crosses is
-                // theirs. They used to fly into the bar, onto a title that was already there: for a fifth of a second the
-                // song was named twice, a few pixels apart, and the cover lay on its first letters (2026-12-28).
-                val shown = namesStay(dockT())
-                if (shown > 0f && dockFrame.creditsKnown) {
-                    creditsLayer.alpha = shown
-                    // As recorded, which is as small as the head of the words and the queue has them already. Made smaller
-                    // here once more, they grew with a jerk as the player came to rest.
-                    translate(dockFrame.creditsLeft, dockFrame.creditsTop) { drawLayer(creditsLayer) }
-                }
+                // ...and with it the title, the artist and the buttons, on their own ways to their places in the bar.
+                flights?.draw(this, sleeveLayer)
             }
         }
         // The rest of the player goes by the panel's own colour coming over it, not by growing thin: a thin layer of the
@@ -181,18 +173,8 @@ internal class DockFrame {
     /** Where the sleeve's pixels land in the player, for drawing it on top. */
     var portalLeft = 0f
     var portalTop = 0f
-    /**
-     * Where the player's own title and artist are, in the player's box.
-     *
-     * Written while the credits are laid out and read by the draw that flies
-     * them into the mini player. A recorded layer carries no placement of its
-     * own, which is the same reason [portalLeft] and [portalTop] exist for
-     * the sleeve.
-     */
-    var creditsLeft = 0f
-    var creditsTop = 0f
-    /** Whether the credits have been placed at least once. */
-    var creditsKnown = false
+    /** The cover's place with the player fully open, in the player's box. */
+    var openCover: Rect? = null
     /**
      * How much smaller than laid out the sleeve is drawn there. Always 1 for
      * the portrait sleeve, which is re-laid out at its size each frame; the

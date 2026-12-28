@@ -360,7 +360,10 @@ internal fun BoxScope.PortraitSleeve(
                 val open = geometry.sleeveRect()
                 if (mini != null) {
                     dockFrame.ride = geometry.dockRide(open, mini)
-                    dock?.coverGoes(mini, open)
+                    dockFrame.openCover = open.translate(
+                        geometry.boxLeftPx.toFloat(),
+                        -geometry.bannerTopPx - PANEL_HEADER_LIFT.toPx() * p(),
+                    )
                 }
                 val rect = geometry.towardsDock(open, mini)
                 dockFrame.miniInBox = mini

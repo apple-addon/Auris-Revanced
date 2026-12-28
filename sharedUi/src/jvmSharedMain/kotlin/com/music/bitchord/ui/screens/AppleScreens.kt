@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawWithContent
+import com.music.bitchord.data.model.artworkCutTo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.music.bitchord.ui.components.besideMenuButton
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.sentencesInOrder
@@ -282,6 +290,9 @@ private fun LazyListScope.appleHomeShelf(
  * clip or its preview frame; a 175dp legibility gradient at the foot
  * (transparent, 30 % then 40 % black); the note in Subhead 15sp white,
  * centred, three lines at most, 12dp in and 13dp up.
+ *
+ * On a wide window it lies on its side (values-sw600dp: 2.44, the wide picture, the note on 60 % of the width and
+ * 27dp up). In the phone's shape it was two screens high on a tablet (2026-12-29, user: "see this big poster").
  */
 @Composable
 private fun AppleSuperHeroShelf(
@@ -292,62 +303,167 @@ private fun AppleSuperHeroShelf(
     val item = shelf.items.firstOrNull() ?: return
     Column(Modifier.fillMaxWidth()) {
         AppleSectionHeader(title = shelf.title, showDivider = false)
-        Box(
-            modifier = Modifier
-                // endMargin: 20dp at w360dp and up, which is PAGE_GUTTER.
-                .padding(horizontal = PAGE_GUTTER)
-                .fillMaxWidth()
-                .aspectRatio(0.75f)
-                .clip(RoundedCornerShape(14.dp))
-                .thumbnailBorder(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .longPressMenuClickable(
-                    onClick = { onItemClick(item, shelf.title) },
-                    onLongClick = onItemLongPress?.let { { it(item) } },
-                    enabled = item.hasDestination,
+        // endMargin: 20dp at w360dp and up, which is PAGE_GUTTER.
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) {
+            val window = with(LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+            val aspect = superHeroAspect(maxWidth, window)
+            val wide = aspect > 1f
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspect)
+                    .clip(RoundedCornerShape(14.dp))
+                    .thumbnailBorder(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .longPressMenuClickable(
+                        onClick = { onItemClick(item, shelf.title) },
+                        onLongClick = onItemLongPress?.let { { it(item) } },
+                        enabled = item.hasDestination,
+                    ),
+            ) {
+                val note = item.description.ifBlank { item.subtitle }
+                when {
+                    !wide -> {
+                        SuperHeroPoster(item, Modifier.matchParentSize())
+                        SuperHeroNote(note, lines = 3, width = 1f, up = 13.dp)
+                    }
+                    item.heroWideArtworkUrl != null -> {
+                        AsyncImage(
+                            model = item.heroWideArtworkUrl?.artworkCutTo(1600, (1600 / aspect).toInt()),
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        SuperHeroNote(note, lines = 3, width = 0.6f, up = 27.dp)
+                    }
+                    else -> SuperHeroBeside(item, shelf.title, note)
+                }
+            }
+        }
+    }
+}
+
+/** [colour] dark enough to read white words on: its hue stays. */
+internal fun deepened(colour: Color): Color {
+    val bright = colour.luminance()
+    return if (bright <= 0.16f) colour else lerp(colour, Color.Black, (1f - 0.16f / bright).coerceIn(0f, 0.75f))
+}
+
+/** Width to height of the super hero card: Apple's 3:4 on a phone, 2.44 from 600dp on, and flatter where even that would not
+ *  leave the heading above it on the screen (a phone on its side). */
+internal fun superHeroAspect(width: Dp, window: Dp): Float =
+    if (width < 560.dp) 0.75f else maxOf(2.44f, width / (window * 0.66f))
+
+/** The tall picture and what moves in it. */
+@Composable
+private fun SuperHeroPoster(item: ShelfItem, modifier: Modifier) = Box(modifier) {
+    AsyncImage(
+        model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
+        contentDescription = item.title,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
+    AppleMotionArtwork(
+        url = item.motionTallUrl ?: item.motionArtworkUrl,
+        previewUrl = if (item.motionTallUrl != null) item.motionTallPreviewUrl else item.motionPreviewUrl,
+        modifier = Modifier.matchParentSize(),
+        appleAnimates = item.motionInLists,
+        prominent = true,
+    )
+}
+
+@Composable
+private fun BoxScope.SuperHeroNote(note: String, lines: Int, width: Float, up: Dp) {
+    if (note.isBlank()) return
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(175.dp)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.5f to Color.Black.copy(alpha = 0.30f),
+                    1f to Color.Black.copy(alpha = 0.40f),
                 ),
-        ) {
-            AsyncImage(
-                model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            AppleMotionArtwork(
-                url = item.motionTallUrl ?: item.motionArtworkUrl,
-                previewUrl = if (item.motionTallUrl != null) item.motionTallPreviewUrl else item.motionPreviewUrl,
-                modifier = Modifier.matchParentSize(),
-                appleAnimates = item.motionInLists,
-                prominent = true,
-            )
-            val note = item.description.ifBlank { item.subtitle }
-            if (note.isNotBlank()) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(175.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.5f to Color.Black.copy(alpha = 0.30f),
-                                1f to Color.Black.copy(alpha = 0.40f),
-                            ),
-                        ),
-                )
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                    color = Color.White,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 3,
+            ),
+    )
+    Text(
+        text = note,
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+        color = Color.White,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth(width)
+            .padding(start = 12.dp, end = 12.dp, bottom = up),
+    )
+}
+
+/**
+ * The wide card of a release Apple has no wide picture for: cut to that shape the tall one was a pair of eyes. It stands whole
+ * at the end of the card, on its own colours, and the words beside it.
+ */
+@Composable
+private fun SuperHeroBeside(item: ShelfItem, heading: String, note: String) {
+    val art = item.heroArtworkUrl ?: item.thumbnailUrl
+    val edge = com.music.bitchord.ui.theme.rememberArtworkBottomRowColor(art)
+        ?: com.music.bitchord.ui.theme.parseAppleHexColor(item.artworkBgColor)
+    // Deep enough for white words, whatever the picture's colour.
+    val fill by androidx.compose.animation.animateColorAsState(
+        targetValue = edge?.let { deepened(it) } ?: Color(0xFF26262B),
+        animationSpec = androidx.compose.animation.core.tween(220),
+        label = "superHeroFill",
+    )
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Brush.horizontalGradient(listOf(lerp(fill, Color.Black, 0.28f), fill))) })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxHeight
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(horizontal = if (room > 300.dp) 36.dp else 22.dp)) {
+                if (item.badge.isNotBlank()) Text(
+                    text = item.badge,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = Color.White.copy(alpha = 0.6f),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 13.dp),
+                )
+                // The heading over the card often is the release's own name: once is enough.
+                val named = item.title.isNotBlank() && !item.title.equals(heading, ignoreCase = true)
+                if (named) Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (note.isNotBlank()) Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyLarge.let {
+                        if (named) it else it.copy(fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.Medium)
+                    },
+                    color = Color.White.copy(alpha = if (named) 0.8f else 0.95f),
+                    maxLines = if (room > 300.dp) 5 else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = if (named) 8.dp else 0.dp),
                 )
             }
+            // It has no edge of its own: its start melts into the colour it stands on.
+            SuperHeroPoster(
+                item,
+                Modifier.fillMaxHeight().aspectRatio(0.75f).drawWithContent {
+                    drawContent()
+                    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                    val soft = size.width * 0.34f
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to fill, 0.4f to fill.copy(alpha = 0.62f), 1f to fill.copy(alpha = 0f),
+                            startX = if (rtl) size.width else 0f, endX = if (rtl) size.width - soft else soft,
+                        ),
+                    )
+                },
+            )
         }
     }
 }

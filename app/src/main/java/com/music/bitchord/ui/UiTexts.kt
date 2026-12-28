@@ -294,7 +294,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "%1\$s things on this phone belong to the account that was signed in before and were never saved. What should happen to them?" to R.string.ui_acc_x_things_on_this_phone_belong_to_the_account,
     "Add them to this account" to R.string.ui_acc_add_them_to_this_account,
     "Delete them from this phone" to R.string.ui_acc_delete_them_from_this_phone,
-    "This phone" to R.string.ui_acc_this_phone,
+    "This device" to R.string.ui_acc_this_phone,
     "Last used today" to R.string.ui_acc_last_used_today,
     "Last used yesterday" to R.string.ui_acc_last_used_yesterday,
     "Last used %1\$s" to R.string.ui_acc_last_used_x,

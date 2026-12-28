@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.motion.flightCover
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawOutline
@@ -48,7 +49,8 @@ fun Modifier.thumbnailBorder(shape: Shape): Modifier {
     // (measured 2026-12-26; it was left off dark pages before). Compose's own border rounds that up to two
     // whole pixels on a 3x screen, which reads as a frame around the cover: this is drawn as thin as it is.
     val color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) THUMBNAIL_BORDER_DARK else THUMBNAIL_BORDER_LIGHT
-    return drawWithCache {
+    // Every cover wears this line, so every cover can fly into the page it opens: see [CoverFlights].
+    return flightCover(shape).drawWithCache {
         val stroke = 0.5.dp.toPx()
         val outline = shape.createOutline(
             Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)), layoutDirection, this,
@@ -77,6 +79,9 @@ fun ExplicitSongTitle(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    /** For the title alone, and for the E alone: in the player's bar they are what flies. */
+    titleModifier: Modifier = Modifier,
+    markModifier: Modifier = Modifier,
 ) {
     val explicit = song.isExplicit == true
     val rtl = isRtlText(song.title)
@@ -88,7 +93,7 @@ fun ExplicitSongTitle(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (explicit && rtl) {
-            ExplicitMark(color)
+            ExplicitMark(color, markModifier)
             Spacer(Modifier.width(5.dp))
         }
         Text(
@@ -98,11 +103,11 @@ fun ExplicitSongTitle(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (rtl) TextAlign.End else TextAlign.Start,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false).then(titleModifier),
         )
         if (explicit && !rtl) {
             Spacer(Modifier.width(5.dp))
-            ExplicitMark(color)
+            ExplicitMark(color, markModifier)
         }
     }
 }

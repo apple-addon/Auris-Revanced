@@ -1152,6 +1152,7 @@ internal fun AppleItem.shelfItem(
     }
     return item.copy(
         heroArtworkUrl = heroArtworkURL,
+        heroWideArtworkUrl = heroWideArtworkURL,
         heroIsEditorial = heroIsEditorial,
         detailHeroArtworkUrl = detailHeroArtworkURL,
         pageBackgroundColor = pageBackgroundColor,
@@ -1390,6 +1391,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
     return item?.copy(
         // On Air Now shows the show; the station's own mark stays on its tile.
         heroArtworkUrl = heroArtworkURL ?: showArtworkURL?.takeIf { isLive },
+        heroWideArtworkUrl = heroWideArtworkURL,
         badge = onAir ?: badge,
         description = description,
         isLive = isLive,

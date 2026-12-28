@@ -344,7 +344,7 @@ private const val TABS_SHARE = 0.5f
 private val ROOMY = 415.dp
 
 /** The same at the end of the row, beside tabs in the middle: a name of about eighteen letters is left. */
-private val ROOMY_ASIDE = 390.dp
+private val ROOMY_ASIDE = 400.dp
 
 /** The least it has there. */
 private val PLAYER_ASIDE = 304.dp

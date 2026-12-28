@@ -149,6 +149,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import coil3.asImage
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -556,6 +557,8 @@ class ScreenLab {
         "party_join" to { Sheet { JoinPartySheet("ABC", {}, false, true, "Could not reach the party server.", {}) } },
         "party_invite" to { Sheet { InviteSheet("AB12CD", "https://alac.in/jam/AB12CD", {}, {}) } },
         "home" to { AppleHomeScreen(state = UiState.Success(shelves), listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "home_poster" to { Drawn { Poster(null) } },
+        "home_poster_wide" to { Drawn { Poster(POSTER_WIDE) } },
         "home_failed" to { AppleHomeScreen(state = UiState.Error("No internet connection"), listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "concerts" to {
             Album(DetailPage("apple:destination:concerts", "Concerts", "", null, UiState.Success(emptyList()), BrowseType.OTHER, editorialDestination = com.music.bitchord.data.model.AppleEditorialDestination(kind = "concerts", geo = "te7u"), editorialElements = emptyList(), appleCatalogue = true, concertHub = com.music.bitchord.data.model.AppleConcertHub(false, "te7u", listOf(com.music.bitchord.data.model.AppleConcertContainer("popular", "Popular Concerts", null, listOf(
@@ -616,6 +619,50 @@ class ScreenLab {
         albums = listOf(RankedEntry("Starboy", "The Weeknd", null, null, 3_600_000, 12)),
         hourOfDay = List(24) { if (it in 18..22) 1_200_000L else 60_000L }, busiestDay = "2026-12-24", busiestDayMs = 3_600_000,
         distinctSongs = 12, distinctArtists = 5, distinctAlbums = 4, since = "2026-12-01",
+        bars = List(31) { com.music.bitchord.data.stats.ReplayBar("2026-12-%02d".format(it + 1), if (it > 27 || it % 6 == 2) 0L else 300_000L * (1 + it * 7 % 12)) },
+        daysListened = 23, longestRun = 5,
+    )
+
+    /** Pictures for a page that is about its pictures: a face in a ring, so that a cut shows. */
+    @Composable
+    private fun Drawn(content: @Composable () -> Unit) {
+        val preview = coil3.compose.AsyncImagePreviewHandler { request ->
+            val wide = request.data.toString().contains("wide")
+            val w = if (wide) 976 else 600
+            val h = if (wide) 400 else 800
+            val map = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val at = android.graphics.Canvas(map)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF1D8A73.toInt(), 0xFFE06B8B.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            at.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+            paint.shader = null; paint.color = 0xFFF2D2B0.toInt(); at.drawCircle(w / 2f, h * 0.55f, h * 0.22f, paint)
+            paint.color = 0xFF2A1A12.toInt(); at.drawCircle(w / 2f - h * 0.08f, h * 0.52f, h * 0.02f, paint); at.drawCircle(w / 2f + h * 0.08f, h * 0.52f, h * 0.02f, paint)
+            paint.color = 0xFFF4F0E4.toInt(); paint.textSize = h * 0.1f; paint.textAlign = android.graphics.Paint.Align.CENTER
+            at.drawText("BOLLYWOOD", w / 2f, h * 0.14f, paint)
+            map.asImage()
+        }
+        androidx.compose.runtime.CompositionLocalProvider(coil3.compose.LocalAsyncImagePreviewHandler provides preview, androidx.compose.ui.platform.LocalInspectionMode provides true, content = content)
+    }
+
+    /** Home led by Apple's super hero card, with and without its wide picture. The pictures are drawn here: no line, no covers. */
+    @Composable
+    private fun Poster(wide: String?) = AppleHomeScreen(
+        state = UiState.Success(
+            listOf(
+                HomeShelf(
+                    "Bollywood Hits",
+                    listOf(
+                        ShelfItem(
+                            title = "Bollywood Hits", subtitle = "Apple Music Hindi", thumbnailUrl = POSTER, videoId = null, browseId = "apple:playlist:pl.x",
+                            heroArtworkUrl = POSTER, heroWideArtworkUrl = wide,
+                            description = "The songs everybody hums this week, from the films of the season to the voices behind them.",
+                        ),
+                    ),
+                    layout = "superhero",
+                ),
+            ) + shelves,
+        ),
+        listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp, bottom = 90.dp),
     )
 
     @Composable
@@ -955,3 +1002,6 @@ class ScreenLab {
             "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_storage", "set_advanced")
     }
 }
+
+private const val POSTER = "https://lab.example/poster"
+private const val POSTER_WIDE = "https://lab.example/wide"

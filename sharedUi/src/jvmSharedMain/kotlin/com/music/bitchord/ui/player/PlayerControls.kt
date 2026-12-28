@@ -719,6 +719,8 @@ internal fun TransportRow(
     // a picture of one.
     val playSize = 30.dp
     val playTouch = if (compact) 76.dp else 92.dp
+    // The turning circle flies like the button it stands for.
+    val playFlight = if (isLoading) Modifier.dockFlight(DockSlot.PLAY, with(LocalDensity.current) { playSize.toPx() }) else Modifier
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
     Row(
         // The gap that puts the three buttons' centres 263px apart on a
@@ -734,7 +736,7 @@ internal fun TransportRow(
             // stop while it plays and play while it is stopped.
             if (isLoading) {
                 Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = ink, strokeWidth = 3.dp, modifier = Modifier.size(playSize))
+                    CircularProgressIndicator(color = ink, strokeWidth = 3.dp, modifier = playFlight.size(playSize))
                 }
             } else if (isPlaying) {
                 StopGlyph(
@@ -746,6 +748,7 @@ internal fun TransportRow(
             } else {
                 TransportGlyph(
                     shape = TransportShape.PLAY,
+                    slot = DockSlot.PLAY,
                     contentDescription = stringResource(Res.string.play),
                     size = playSize,
                     touchSize = playTouch,
@@ -767,6 +770,7 @@ internal fun TransportRow(
             )
         } else TransportGlyph(
             shape = TransportShape.PREVIOUS,
+            slot = DockSlot.PREVIOUS,
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
@@ -783,12 +787,13 @@ internal fun TransportRow(
                 CircularProgressIndicator(
                     color = ink,
                     strokeWidth = 3.dp,
-                    modifier = Modifier.size(playSize),
+                    modifier = playFlight.size(playSize),
                 )
             }
         } else {
             TransportGlyph(
                 shape = if (isPlaying) TransportShape.PAUSE else TransportShape.PLAY,
+                slot = DockSlot.PLAY,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                 size = playSize,
                 touchSize = playTouch,
@@ -808,6 +813,7 @@ internal fun TransportRow(
             )
         } else TransportGlyph(
             shape = TransportShape.NEXT,
+            slot = DockSlot.NEXT,
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
@@ -1078,6 +1084,7 @@ internal fun PlayerActionRow(
                 // Lyrics and the queue are two things to show in one place, so
                 // opening either closes the other; lit to say which is up.
                 onClick = onToggleLyrics,
+                slot = DockSlot.LYRICS,
                 highlighted = lyricsOpen,
             )
             // The centre stays itself with the queue open, as Apple's AirPlay
@@ -1101,6 +1108,7 @@ internal fun PlayerActionRow(
                 icon = PlayerIcons.Queue,
                 contentDescription = stringResource(Res.string.up_next),
                 onClick = onToggleQueue,
+                slot = DockSlot.QUEUE,
                 highlighted = queueOpen,
                 haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
             )
@@ -1394,6 +1402,7 @@ internal fun Modifier.reportMenuAnchor(onAnchor: ((IntRect) -> Unit)?): Modifier
 private fun TransportGlyph(
     icon: PlayerIcon? = null,
     shape: TransportShape? = null,
+    slot: DockSlot? = null,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
     touchSize: androidx.compose.ui.unit.Dp = size,
@@ -1429,6 +1438,7 @@ private fun TransportGlyph(
         contentAlignment = Alignment.Center,
     ) {
         val glyphModifier = Modifier
+            .dockFlight(slot, with(LocalDensity.current) { size.toPx() })
             .size(size)
             .pressFeedback(interaction)
             .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier)
@@ -1678,6 +1688,7 @@ private fun BottomGlyph(
     icon: PlayerIcon?,
     contentDescription: String,
     onClick: () -> Unit,
+    slot: DockSlot? = null,
     highlighted: Boolean = false,
     haptic: Haptic = Haptic.Tap,
     label: String? = null,
@@ -1779,6 +1790,7 @@ private fun BottomGlyph(
                 contentDescription = null,
                 tint = tintColor,
                 modifier = Modifier
+                    .dockFlight(slot, with(LocalDensity.current) { BOTTOM_ICON_SIZE.toPx() })
                     .size(BOTTOM_ICON_SIZE),
             )
         } else if (label != null) {
@@ -1858,8 +1870,12 @@ internal fun MarqueeText(
     onOverflowChange: (Boolean) -> Unit = {},
     /** Right-to-left text (Urdu, Arabic, …) aligns to the end instead of the start. */
     rtl: Boolean = false,
+    /** What of the player's bar this line is: it flies there and back. */
+    slot: DockSlot? = null,
 ) {
     val density = LocalDensity.current
+    val typePx = with(density) { style.fontSize.toPx() }
+    val flying = LocalDockFlights.current?.moving == true
     val textMeasurer = rememberTextMeasurer()
     val textAlign = if (rtl) TextAlign.End else TextAlign.Start
     // The line runs as its own script does, whatever the app's: in the Urdu app
@@ -1884,7 +1900,7 @@ internal fun MarqueeText(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = textAlign,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).dockFlight(slot, typePx),
                 )
                 if (trailing != null && !rtl) {
                     Spacer(Modifier.width(6.dp))
@@ -1915,13 +1931,14 @@ internal fun MarqueeText(
                 val motionEnabled = rememberDecorativeMotionEnabled()
                 var previousText by remember { mutableStateOf(text) }
                 var previousTravel by remember { mutableStateOf(travelPx) }
-                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
+                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled, flying) {
                     if (previousText != text || previousTravel != travelPx) {
                         previousText = text
                         previousTravel = travelPx
                         offsetX.snapTo(0f)
                     }
-                    if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
+                    if (travelPx > 0 && flying) offsetX.toItsBeginning(travelPx, rtl)
+                    if (!motionEnabled || travelPx <= 0 || flying) return@LaunchedEffect
                     val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                     val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                     delay(startDelayMillis)
@@ -1942,7 +1959,8 @@ internal fun MarqueeText(
                     // it sideways just moves an already-cut string.
                     modifier = Modifier
                         .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
-                        .offset { IntOffset(offsetX.value.roundToInt(), 0) },
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                        .dockFlight(slot, typePx),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MarqueeLine(text = text, style = style, color = color, rtl = rtl)
@@ -1959,6 +1977,16 @@ internal fun MarqueeText(
         }
     }
 }
+
+/** The line goes back to its beginning, the short way round: the bar has it so. */
+private suspend fun Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.toItsBeginning(travelPx: Int, rtl: Boolean) {
+    if (value == 0f) return
+    val round = if (rtl) travelPx.toFloat() else -travelPx.toFloat()
+    animateTo(if (kotlin.math.abs(value) > travelPx / 2f) round else 0f, tween(MARQUEE_HOME_MS))
+    snapTo(0f)
+}
+
+private const val MARQUEE_HOME_MS = 220
 
 /** One copy of a marquee's line, laid out at its full width rather than clipped. */
 @Composable
@@ -2014,8 +2042,12 @@ internal fun ArtistCreditsMarquee(
     startDelayMillis: Long = 0L,
     /** Right-to-left text (Urdu, Arabic, …) aligns to the end instead of the start. */
     rtl: Boolean = false,
+    /** See [MarqueeText]. */
+    slot: DockSlot? = null,
 ) {
     val density = LocalDensity.current
+    val typePx = with(density) { style.fontSize.toPx() }
+    val flying = LocalDockFlights.current?.moving == true
     val textMeasurer = rememberTextMeasurer()
     val segments = remember(text, credits) { creditSegments(text, credits) }
 
@@ -2049,7 +2081,8 @@ internal fun ArtistCreditsMarquee(
                     // Side by side, and as long as they are: in the box alone the
                     // names of several artists lay on top of each other.
                     Row(
-                        Modifier.wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true),
+                        Modifier.wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
+                            .dockFlight(slot, typePx),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
@@ -2079,13 +2112,14 @@ internal fun ArtistCreditsMarquee(
                 val motionEnabled = rememberDecorativeMotionEnabled()
                 var previousText by remember { mutableStateOf(text) }
                 var previousTravel by remember { mutableStateOf(travelPx) }
-                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
+                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled, flying) {
                     if (previousText != text || previousTravel != travelPx) {
                         previousText = text
                         previousTravel = travelPx
                         offsetX.snapTo(0f)
                     }
-                    if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
+                    if (travelPx > 0 && flying) offsetX.toItsBeginning(travelPx, rtl)
+                    if (!motionEnabled || travelPx <= 0 || flying) return@LaunchedEffect
                     val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                     val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                     delay(startDelayMillis)
@@ -2101,7 +2135,8 @@ internal fun ArtistCreditsMarquee(
                 Row(
                     modifier = Modifier
                         .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
-                        .offset { IntOffset(offsetX.value.roundToInt(), 0) },
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                        .dockFlight(slot, typePx),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)

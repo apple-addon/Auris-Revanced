@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import android.content.Intent
@@ -452,7 +454,7 @@ fun AppleAddonDashboardScreen(
                 }
             }
             else -> {
-                Column(
+                PlanFamily(current.tier) { Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
@@ -462,6 +464,7 @@ fun AppleAddonDashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     com.music.bitchord.ui.components.PageTitle(stringResource(R.string.my_plan), inset = 4.dp, below = 0.dp)
+                    PlanColumns(plan = {
                     // What is wrong comes first, then the plan, then what is left to do, then everything that seldom changes.
                     AccountNotices(
                         state = current, onContact = onContact,
@@ -500,7 +503,7 @@ fun AppleAddonDashboardScreen(
                             link = lastManifest, onCopy = { copyText(lastManifest) }, onNew = { if (online()) rotateConfirm = true },
                         )
                     }
-
+                    }, rest = {
                     DevicesCard()
                     SavedThingsCard()
                     SignInCard(
@@ -518,7 +521,8 @@ fun AppleAddonDashboardScreen(
                         onSignOut = onSignOutApp,
                     )
                     HelpLinks(onFaq = { openOnline("${AppleAddonDashboard.BASE_URL}/faq") }, onContact = onContact)
-                }
+                    })
+                } }
             }
         }
 
@@ -547,6 +551,26 @@ private fun encodeUrl(value: String): String = URLEncoder.encode(value, "UTF-8")
 /** The day Apple Music ended, as the reader writes days. */
 internal fun appleEndedDay(seconds: Long): String =
     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(seconds * 1000L))
+
+/**
+ * The plan first and what seldom changes after it; beside each other where there is room for two, with nothing wider than a
+ * hand can use (2026-12-29: on a tablet every button was as long as the screen).
+ */
+@Composable
+internal fun PlanColumns(plan: @Composable ColumnScope.() -> Unit, rest: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val between = Arrangement.spacedBy(14.dp)
+    if (maxWidth >= 760.dp) {
+        Row(Modifier.widthIn(max = 1160.dp).fillMaxWidth().align(Alignment.TopCenter), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = between, content = plan)
+            Column(Modifier.weight(1f), verticalArrangement = between, content = rest)
+        }
+    } else {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().align(Alignment.TopCenter), verticalArrangement = between) {
+            plan()
+            rest()
+        }
+    }
+}
 
 /** The four steps from a new account to the first song; gone once they are done. */
 @Composable

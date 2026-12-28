@@ -323,7 +323,7 @@ internal fun ForeignThingsAlert(hazeState: HazeState, count: Int) {
 /** "Today", "Yesterday" or the date a device was last used. */
 @Composable
 internal fun lastUsed(device: AccountDevice): String {
-    if (device.here) return uiText("This phone")
+    if (device.here) return uiText("This device")
     val seconds = if (device.last > 100_000_000_000L) device.last / 1_000 else device.last
     if (seconds <= 0) return ""
     val zone = java.time.ZoneId.systemDefault()

@@ -1,0 +1,71 @@
+package com.music.bitchord.ui.motion
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Which cover a finger means, and when one may fly back. */
+class CoverFlightTest {
+    private fun box(x: Float, y: Float, w: Float, h: Float = w) = Rect(x, y, x + w, y + h)
+    private val near = 76f
+
+    @Test
+    fun `the cover under the finger, and the one its words stand under`() {
+        val shelf = listOf("one" to box(20f, 100f, 168f), "two" to box(202f, 100f, 168f))
+        assertEquals("two", coverFor(Offset(250f, 180f), shelf, near)?.first)
+        assertEquals("one", coverFor(Offset(60f, 290f), shelf, near)?.first, "the title under it")
+        assertNull(coverFor(Offset(195f, 180f), shelf, near), "between two cards")
+        assertNull(coverFor(Offset(60f, 380f), shelf, near), "the next heading")
+        assertNull(coverFor(Offset(60f, 60f), shelf, near), "the heading above")
+    }
+
+    @Test
+    fun `the small cover of a row belongs to all of its words`() {
+        val rows = (0..3).map { "row $it" to box(20f, 100f + 64f * it, 48f) }
+        assertEquals("row 2", coverFor(Offset(330f, 250f), rows, near)?.first)
+        // Two columns: the words of the left one end close to the right one's cover.
+        val columns = listOf("left" to box(20f, 100f, 48f), "right" to box(420f, 100f, 48f))
+        assertEquals("left", coverFor(Offset(410f, 124f), columns, near)?.first)
+        assertEquals("right", coverFor(Offset(600f, 124f), columns, near)?.first)
+        // Read from the right the words are at the other side.
+        assertEquals("right", coverFor(Offset(100f, 124f), columns, near, fromRight = true)?.first)
+    }
+
+    @Test
+    fun `a badge on a cover is not the cover`() {
+        val spots = listOf("cover" to box(20f, 100f, 300f), "small" to box(40f, 300f, 60f))
+        assertEquals("small", coverFor(Offset(60f, 320f), spots, near)?.first)
+        assertEquals("cover", coverFor(Offset(200f, 200f), spots, near)?.first)
+    }
+
+    @Test
+    fun `a cover scrolled off the screen does not fly back`() {
+        val screen = Rect(0f, 0f, 1000f, 2000f)
+        assertTrue(mostlyIn(box(100f, 200f, 700f), screen))
+        assertTrue(mostlyIn(box(100f, -300f, 700f), screen), "a little more than half is seen")
+        assertFalse(mostlyIn(box(100f, -500f, 700f), screen))
+        assertFalse(mostlyIn(box(100f, -900f, 700f), screen))
+    }
+
+    @Test
+    fun `the card is found again where it was`() {
+        val then = box(202f, 640f, 420f)
+        assertTrue(sameSpot(box(203f, 641f, 420f), then))
+        assertFalse(sameSpot(box(202f, 700f, 420f), then), "the list has moved")
+        assertFalse(sameSpot(box(202f, 640f, 300f), then), "another size")
+    }
+
+    @Test
+    fun `a picture opens out into one as wide as the page only where it is not torn wide`() {
+        val card = Rect(20f, 300f, 188f, 468f)
+        val row = Rect(16f, 300f, 64f, 348f)
+        val phone = Rect(0f, 0f, 390f, 430f)
+        assertTrue(opensOut(card, phone))
+        assertFalse(opensOut(row, phone), "a row's thumbnail")
+        assertFalse(opensOut(card, Rect(0f, 0f, 1204f, 400f)), "a tablet on its side")
+    }
+}

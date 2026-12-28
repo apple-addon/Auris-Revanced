@@ -1,0 +1,146 @@
+package com.music.bitchord.ui.player
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Where title, artist and buttons are between the bar and the player: one of each, and never on the cover. */
+class CoverTripTest {
+    /** The bar and the open player of one layout, in dp: cover, title, artist, play, next. */
+    private class Look(val name: String, val mini: Rect, val open: Rect, val bar: List<Rect>, val player: List<Rect>, val flip: Float? = null)
+
+    private fun box(x: Float, y: Float, w: Float, h: Float) = Rect(x, y, x + w, y + h)
+
+    private val upright = Look(
+        "upright", box(22f, 772f, 44f, 44f), box(32f, 130f, 343f, 343f),
+        listOf(box(78f, 772f, 180f, 22f), box(78f, 794f, 120f, 20f), box(300f, 784f, 21f, 21f), box(344f, 784f, 21f, 21f)),
+        listOf(box(32f, 545f, 260f, 27f), box(32f, 572f, 160f, 24f), box(188f, 690f, 30f, 30f), box(292f, 680f, 51f, 51f)),
+    )
+    private val sideways = Look(
+        "sideways", box(816f, 682f, 44f, 44f), box(90f, 117f, 516f, 516f),
+        listOf(box(872f, 682f, 120f, 22f), box(872f, 704f, 100f, 20f), box(1050f, 694f, 21f, 21f), box(1090f, 694f, 21f, 21f)),
+        listOf(box(715f, 205f, 340f, 27f), box(715f, 234f, 130f, 24f), box(915f, 360f, 30f, 30f), box(1010f, 350f, 51f, 51f)),
+    )
+
+    /** With the queue open the cover is a small one in the head, and the names stand beside it. */
+    private val queue = Look(
+        "queue", box(22f, 772f, 44f, 44f), box(32f, 60f, 62f, 62f),
+        listOf(box(78f, 772f, 180f, 22f), box(78f, 794f, 120f, 20f), box(300f, 784f, 21f, 21f), box(344f, 784f, 21f, 21f)),
+        listOf(box(106f, 68f, 180f, 22f), box(106f, 90f, 130f, 20f), box(188f, 690f, 30f, 30f), box(292f, 680f, 51f, 51f)),
+    )
+    private val looks = listOf(upright, sideways, queue)
+
+    /** The bar's pill and the window, from which the player's panel grows. The player hangs in the panel's head. */
+    private val Look.pill get() = Rect(mini.left - 8f, mini.top - 7f, bar.last().right + 20f, mini.bottom + 7f)
+    private val Look.window get() = if (name == "sideways") 753f else 852f
+    private fun Look.down(t: Float) = (1f - t) * pill.top
+    private fun Look.lowest(t: Float) = pill.bottom + (window - pill.bottom) * t - down(t)
+
+    /** Something of the bar, seen from the player at [t]: the bar stands still and the player rises. */
+    private fun Look.barAt(rect: Rect, t: Float) = rect.translate(0f, -down(t))
+    private fun Look.cover(t: Float) = lerp(barAt(mini, t), open, t)
+    private fun Look.at(t: Float) = CoverTrip(barAt(mini, t), open, cover(t))
+    private fun Look.name(i: Int, t: Float): Rect {
+        val trip = at(t)
+        val from = barAt(bar[i], t)
+        val at = trip.name(from, player[i], player[0].top, t)
+        val high = from.height + (player[i].height - from.height) * t
+        val wide = from.width + (player[i].width - from.width) * t
+        val left = if (trip.mirrored) at.x - wide else at.x
+        return Rect(left, at.y - high / 2f, left + wide, at.y + high / 2f)
+    }
+    private fun Look.button(i: Int, t: Float) = at(t).button(barAt(bar[i], t), player[i], t, lowest = lowest(t))
+
+    @Test
+    fun `they leave the bar where they stand and arrive where they belong`() = looks.forEach { look ->
+        for (i in 0..1) {
+            near(look.barAt(look.bar[i], 0f).topLeft, look.name(i, 0f).topLeft, "${look.name} $i in the bar")
+            near(look.player[i].topLeft, look.name(i, 1f).topLeft, "${look.name} $i in the player")
+        }
+        for (i in 2..3) {
+            near(look.barAt(look.bar[i], 0f).center, look.button(i, 0f), "${look.name} $i in the bar")
+            near(look.player[i].center, look.button(i, 1f), "${look.name} $i in the player")
+        }
+    }
+
+    @Test
+    fun `no name lies on the cover on the way, and the artist stays under the title`() = looks.forEach { look ->
+        for (step in 0..200) {
+            val t = step / 200f
+            val cover = look.cover(t)
+            for (i in 0..1) {
+                val name = look.name(i, t)
+                val into = minOf(cover.right - name.left, cover.bottom - name.top)
+                assertTrue(name.left >= cover.right - 1f || into <= name.height * 0.35f, "${look.name}: $i at $t lies $into on the cover")
+            }
+            assertTrue(look.name(1, t).center.y > look.name(0, t).center.y + 12f, "${look.name}: the lines at $t")
+        }
+    }
+
+    private fun around(at: Offset, side: Float) = Rect(at.x - side / 2f, at.y - side * 0.35f, at.x + side / 2f, at.y + side * 0.35f)
+
+    /** The five buttons of the wide bar and where they go: transport in a row, the words and the queue in one below it. */
+    @Test
+    fun `lying on its side no button crosses another, a name or the seek bar`() {
+        val bar = listOf(1010f, 1050f, 1090f, 1132f, 1168f).map { box(it, 694f, 21f, 21f) }
+        val player = listOf(box(808f, 350f, 51f, 51f), box(915f, 360f, 30f, 30f), box(1010f, 350f, 51f, 51f), box(778f, 480f, 24f, 24f), box(1054f, 480f, 24f, 24f))
+        val seek = box(715f, 300f, 430f, 8f)
+        for (step in 0..200) {
+            val t = step / 200f
+            val at = bar.indices.map { i ->
+                val middle = sideways.at(t).button(sideways.barAt(bar[i], t), player[i], t, late = i >= 3, lowest = sideways.lowest(t))
+                around(middle, 14f + (if (i == 0 || i == 2) 20f else 12f) * t)
+            }
+            for (a in at.indices) for (b in a + 1 until at.size) assertTrue(!at[a].overlaps(at[b]), "$a and $b at $t: ${at[a]} ${at[b]}")
+            for (i in 0..1) {
+                // As long as the bar's own words, then the player's, cut where their column ends.
+                val name = sideways.name(i, t)
+                val end = if (t < 0.46f) name.left + sideways.bar[i].width * (1f + 0.2f * t)
+                else sideways.at(t).column(sideways.barAt(Rect(872f, 682f, 992f, 726f), t), Rect(715f, 205f, 1055f, 258f), 205f, t).right
+                for (b in at) assertTrue(!Rect(name.left, name.top + 3f, minOf(end, name.left + 340f * (0.7f + 0.3f * t)), name.bottom - 3f).overlaps(b), "name $i to $end at $t under $b")
+            }
+            for (b in at) assertTrue(b.bottom <= sideways.lowest(t) + 1f, "cut by the panel's edge at $t: $b, ${sideways.lowest(t)}")
+            // The seek bar is seen from about here on.
+            if (t > 0.72f) for (b in at) assertTrue(!b.overlaps(seek), "over the seek bar at $t: $b")
+        }
+    }
+
+    @Test
+    fun `upright play and next stay on the panel, clear of the names, and take their row before the row is seen`() {
+        for (step in 0..200) {
+            val t = step / 200f
+            val at = (2..3).map { around(upright.button(it, t), 14f + 16f * t) }
+            assertTrue(!at[0].overlaps(at[1]), "at $t")
+            assertTrue(kotlin.math.abs(at[0].center.y - at[1].center.y) < 1f, "not level at $t: ${at[0].center.y} ${at[1].center.y}")
+            for (b in at) {
+                assertTrue(b.bottom <= upright.lowest(t) + 1f, "cut by the panel's edge at $t: $b, ${upright.lowest(t)}")
+                // Names end where the bar's did, and further along as the column widens.
+                for (i in 0..1) assertTrue(!upright.name(i, t).let { Rect(it.left, it.top + 4f, minOf(it.right, it.left + 130f), it.bottom - 4f) }.overlaps(b), "name $i ${upright.name(i, t)} at $t under $b")
+            }
+            // "Previous" is not in the bar and waits in its place: the two others are level with it once the panel reaches there.
+            if (t > 0.72f && upright.lowest(t) > 690f + 51f) assertTrue(kotlin.math.abs(at[0].center.y - upright.player[2].center.y) < 1f, "play at $t: ${at[0].center.y}")
+        }
+    }
+
+    @Test
+    fun `nothing leaps between two pictures`() = looks.forEach { look ->
+        val far = (look.mini.center - look.open.center).getDistance() + look.open.width
+        for (step in 1..200) for (i in 0..3) {
+            val before = if (i < 2) look.name(i, (step - 1) / 200f).topLeft else look.button(i, (step - 1) / 200f)
+            val now = if (i < 2) look.name(i, step / 200f).topLeft else look.button(i, step / 200f)
+            assertTrue((now - before).getDistance() < far / 40f, "${look.name}: $i leaps ${(now - before).getDistance()} at ${step / 200f}")
+        }
+    }
+
+    @Test
+    fun `read from the right it is the same, mirrored`() {
+        fun Rect.flip() = Rect(400f - right, top, 400f - left, bottom)
+        val urdu = Look("mirrored", upright.mini.flip(), upright.open.flip(), upright.bar.map { it.flip() }, upright.player.map { it.flip() })
+        for (step in 0..20) for (i in 0..1) near(upright.name(i, step / 20f).flip().topLeft, urdu.name(i, step / 20f).topLeft, "at $step")
+    }
+
+    private fun near(want: Offset, is_: Offset, what: String) = assertTrue((want - is_).getDistance() < 0.6f, "$what: $is_, wanted $want")
+}
