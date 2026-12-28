@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.model.artworkCutTo
 import com.music.bitchord.ui.theme.AppleCollectionScheme
 import com.music.bitchord.data.model.ROW_ART_PX
@@ -1284,6 +1286,9 @@ private fun AppleRadioLogoWall(
     }
 }
 
+/** So many letters fit on one line of a card of "On Air Now". */
+private const val ONE_ON_AIR_LINE = 36
+
 /**
  * Kind 488: "On Air Now". Measured on Apple Music 7.0.3 (S24 FE): a 316dp
  * tile, the station art at 3:2 (888x592px) and the show in a footer under
@@ -1297,6 +1302,8 @@ private fun AppleRadioOnAir(
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleEditorialHeading(element.title)
+        // The cards end at one height, whether a show has a line to say of itself or two.
+        val twoLines = remember(element.items) { element.items.any { it.description.ifBlank { it.subtitle }.length > ONE_ON_AIR_LINE } }
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -1360,21 +1367,23 @@ private fun AppleRadioOnAir(
                             overflow = TextOverflow.Ellipsis,
                         )
                         val under = item.description.ifBlank { item.subtitle }
-                        if (under.isNotBlank()) {
+                        if (twoLines || under.isNotBlank()) {
                             Text(
                                 text = under,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = AppleTokens.SubheadSize,
                                 ),
                                 color = quiet,
+                                minLines = if (twoLines) 2 else 1,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         item.stationId?.takeIf { item.isLive }?.let { station ->
+                            val schedule = stringResource(Res.string.radio_schedule)
                             // What is on next; the day's schedule behind it.
                             Text(
-                                text = item.nextLine.ifBlank { "Schedule" },
+                                text = item.nextLine.ifBlank { schedule },
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = AppleTokens.SubheadSize,
                                     fontWeight = FontWeight.Medium,
@@ -1386,7 +1395,7 @@ private fun AppleRadioOnAir(
                                     .clickable {
                                         onItemClick(
                                             ShelfItem(
-                                                title = "Schedule", subtitle = "", thumbnailUrl = null, videoId = null,
+                                                title = schedule, subtitle = "", thumbnailUrl = null, videoId = null,
                                                 browseId = com.music.bitchord.data.model.APPLE_SCHEDULE_PREFIX + station,
                                             ),
                                             element.title,
