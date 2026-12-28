@@ -40,6 +40,27 @@ class PlayerDock {
     /** What stands in the bar the player comes from, so that its own copy on the way is the same. */
     var miniBar by mutableStateOf<MiniBarShape?>(null)
 
+    /** How far the cover's two edges go between the bar and the open player, in pixels; written as the cover is placed. */
+    private var leftGoes = 0f
+    private var rightGoes = 0f
+
+    internal fun coverGoes(mini: Rect, open: Rect) {
+        leftGoes = open.left - mini.left
+        rightGoes = open.right - mini.right
+    }
+
+    /**
+     * How far the names in the bar stand aside for the cover while it is on its way: it is wider than its place there
+     * until the last moment, and lay over the first letters (2026-12-28).
+     */
+    fun namesAside(rtl: Boolean): Float {
+        val open = openFraction()
+        return if (rtl) leftGoes.coerceAtMost(0f) * open else rightGoes.coerceAtLeast(0f) * open
+    }
+
+    /** Whose [clipColor] it is: the song, and how the player lay. */
+    internal var clipColorOf: String? = null
+
     /** Opened at the words or the queue from a button of the bar: a step back leads to the bar, not to the player. */
     var openedStraight by mutableStateOf(false)
 

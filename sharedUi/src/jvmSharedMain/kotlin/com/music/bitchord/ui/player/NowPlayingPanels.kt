@@ -68,7 +68,9 @@ internal class PlayerPanelState(restored: LastPlayerScreen) {
      * Read only inside layout and draw lambdas and the player's thresholds,
      * never as a value in composition.
      */
-    val queueSlide: MutableFloatState = mutableFloatStateOf(0f)
+    // Left on the queue, the player comes back on it: from 0 the cover grew to the full sleeve and shrank again on the
+    // first opening after a start (2026-12-28).
+    val queueSlide: MutableFloatState = mutableFloatStateOf(if (restored == LastPlayerScreen.QUEUE) 1f else 0f)
 
     /**
      * Whether the lyrics or queue list is actively mid-scroll. The player's own

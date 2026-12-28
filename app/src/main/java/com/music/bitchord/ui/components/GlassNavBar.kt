@@ -171,6 +171,8 @@ internal fun GlassMiniRow(
     onLyrics: (() -> Unit)?,
     onQueue: (() -> Unit)?,
     artModifier: Modifier,
+    /** For the player's copy: title and artist stand aside for the cover that comes. */
+    namesModifier: Modifier = Modifier,
     /** The player's own cover is on its way: this one stands aside. */
     covered: () -> Boolean,
 ) {
@@ -224,7 +226,7 @@ internal fun GlassMiniRow(
                 modifier = Modifier.weight(1f),
             )
         } else {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).then(namesModifier)) {
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium,

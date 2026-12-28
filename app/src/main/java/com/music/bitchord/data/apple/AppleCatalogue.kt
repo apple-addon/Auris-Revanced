@@ -1019,6 +1019,39 @@ object AppleCatalogue {
         }
     }
 
+    /**
+     * The library's first albums and playlists, kept before one is tapped: opened for the first time they stood
+     * without songs for more than a second (2026-12-28). One at a time, and only those without a copy, so each is
+     * asked for once. Of a playlist with more than one page nothing is kept: half of it must never pass for all.
+     */
+    internal suspend fun readLibraryAhead(baseUrl: String, pages: List<LibraryAhead>) {
+        var failures = 0
+        for (page in pages) {
+            val name = keptPageName((if (page.library) "libtracks-" else "catalog-") + page.collection, page.id) ?: continue
+            val file = keptFile(baseUrl, name) ?: return
+            if (file.isFile && System.currentTimeMillis() - file.lastModified() in 0 until KEPT_PAGE_MAX_AGE_MS) continue
+            val failed = if (page.library) {
+                val first = libraryTracks(baseUrl, page.collection, page.id)
+                first.getOrNull()?.takeIf { !it.hasMore && it.tracks.isNotEmpty() }?.let { whole ->
+                    withContext(Dispatchers.IO) {
+                        keep(
+                            baseUrl, name,
+                            json.encodeToString(
+                                AppleLibraryPage.serializer(),
+                                AppleLibraryPage(tracks = whole.tracks, version = whole.version),
+                            ),
+                        )
+                    }
+                }
+                first.isFailure
+            } else {
+                catalogDetail(baseUrl, page.collection, page.id).isFailure
+            }
+            if (failed && ++failures > 2) return
+            kotlinx.coroutines.delay(150)
+        }
+    }
+
     private const val AHEAD_RENEW_MS = 12 * 60 * 60 * 1000L
 
     /** An ordinary curator's complete playlist catalogue, not a search for its name. */

@@ -2128,7 +2128,13 @@ fun NowPlayingScreen(
     )
     if (dock != null) {
         val clipFill = clipStrips.held?.takeIf { clipBackdropKey != null }?.let { Color(it.mean) }
-        SideEffect { dock.clipColor = clipFill }
+        // Known from the last time this song was open, it stays until the clip is there again: the panel came up in the
+        // cover's colour and changed to the clip's on the way (2026-12-28).
+        val of = song.videoId + landscape
+        SideEffect {
+            if (clipFill != null || dock.clipColorOf != of) dock.clipColor = clipFill
+            if (clipFill != null) dock.clipColorOf = of
+        }
     }
     val clipInk = clipStrips.held.takeIf { !panels.lyricsOpen && !panels.queueOpen }
     val clipInkNow = rememberUpdatedState(clipInk)
@@ -3296,6 +3302,7 @@ fun NowPlayingScreen(
                                 scaleX = scale
                                 scaleY = scale
                                 transformOrigin = TransformOrigin(0f, 0.5f)
+                                alpha = geometry.titleShown()
                             },
                     song = song,
                     textGlow = textGlow,

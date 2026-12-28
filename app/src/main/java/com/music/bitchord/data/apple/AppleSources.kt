@@ -713,6 +713,9 @@ internal object AppleSources {
         destinations.filter { it.kind != "concerts" && it.id.isNotBlank() },
     )
 
+    internal suspend fun readLibraryAhead(handle: Handle, items: List<ShelfItem>) =
+        AppleCatalogue.readLibraryAhead(handle.baseUrl, libraryAhead(items))
+
     private fun AppleEditorialPage.toDetails(handle: Handle): AppleEditorialDetails =
         AppleEditorialDetails(
             heroes = heroes.mapNotNull { it.toEditorialHero(handle) },
@@ -990,6 +993,22 @@ private fun AppleItem.libraryRow(
         isFavoritesPlaylist = isFavorites,
     )
 }
+
+/** A page of the library to read before it is tapped: one of the library's own, or an album of the catalogue. */
+internal data class LibraryAhead(val library: Boolean, val collection: String, val id: String)
+
+/** As many as a tablet shows without scrolling. */
+internal const val LIBRARY_AHEAD_MOST = 12
+
+internal fun libraryAhead(items: List<ShelfItem>): List<LibraryAhead> = items.take(LIBRARY_AHEAD_MOST).mapNotNull { item ->
+    val at = item.browseId ?: return@mapNotNull null
+    when {
+        at.startsWith(AppleSources.LIB_ALBUM_PREFIX) -> LibraryAhead(true, "albums", at.removePrefix(AppleSources.LIB_ALBUM_PREFIX))
+        at.startsWith(AppleSources.ALBUM_PREFIX) -> LibraryAhead(false, "albums", at.removePrefix(AppleSources.ALBUM_PREFIX))
+        at.startsWith(AppleSources.PAGE_PREFIX) -> LibraryAhead(true, "playlists", at.removePrefix(AppleSources.PAGE_PREFIX))
+        else -> null
+    }?.takeIf { it.id.isNotBlank() }
+}.distinct()
 
 /** Apple's mixed Recently Added order; undated rows keep their upstream order last. */
 internal fun appleRecentlyAdded(

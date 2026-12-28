@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 // Internal Appix player panel module. a sibling fork of
 // BitChord: the mini player's pill and the full player as one panel.
 
+import androidx.compose.ui.draw.clipToBounds
 import com.music.bitchord.ui.components.atFullSpeed
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -423,6 +424,8 @@ private fun PanelMiniRow(
     // the artwork style for both, the row closed with smaller buttons nearer
     // the title and they jumped to the bar's on the frame it took over.
     val appleBar = !glass && art == MiniArt.Apple
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val namesAside = Modifier.clipToBounds().graphicsLayer { translationX = dock.namesAside(rtl) }
     val glyphSlot: Dp = if (inline || appleBar) 32.dp else 40.dp
     val glyphSize: Dp = when {
         inline -> 24.dp
@@ -469,6 +472,7 @@ private fun PanelMiniRow(
             onQueue = { motion?.open(); Unit }.takeIf { dock.miniBar?.queue == true },
             // The player's own cover is the one that flies; this one stands aside while it does.
             artModifier = Modifier.graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f },
+            namesModifier = namesAside,
         ) { dock.coversMiniArt } else Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -508,7 +512,7 @@ private fun PanelMiniRow(
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).then(namesAside)) {
                     ExplicitSongTitle(
                         song = song,
                         style = if (appleBar) {

@@ -148,6 +148,21 @@ internal class SleeveGeometry(
         lerp(collapsedTitleTop, regularTitleTop(), deckReveal())
     } ?: regularTitleTop()
     fun titleStart(): Dp = lerp(0.dp, THUMB_SIZE + 12.dp, p())
+    /** How much of the title and the artist shows on their way between the head and the card: see [namesShown]. */
+    fun titleShown(): Float {
+        val at = p()
+        if (at <= 0f || at >= 1f) return 1f
+        val shown = with(density) {
+            val cover = cardRect()
+            namesShown(
+                coverRight = cover.right, coverBottom = cover.bottom,
+                namesStart = titleStart().toPx(), namesTop = (currentTitleTop() + NAMES_INSET).toPx(),
+                soft = 20.dp.toPx(),
+            )
+        }
+        // Over a cover of the whole width the names stand on the picture anyway.
+        return shown + (1f - shown) * bannerShare()
+    }
 
     // Where the sleeve is drawn, as a function of the collapse — see
     // [p] — in this box's own pixels. Called at measure, placement
@@ -261,6 +276,16 @@ internal class SleeveGeometry(
     }
 }
 
+/** From the head's upper edge to its first line. */
+private val NAMES_INSET = 14.dp
+
+/**
+ * The names go from beside the small cover to below the big one, and the cover grows over them on the way: as far as the
+ * two would lie on each other the names are not drawn (2026-12-28).
+ */
+internal fun namesShown(coverRight: Float, coverBottom: Float, namesStart: Float, namesTop: Float, soft: Float): Float =
+    1f - (minOf(coverRight - namesStart, coverBottom - namesTop) / soft).coerceIn(0f, 1f)
+
 /**
  * The portrait sleeve: the artwork itself — card, banner and thumbnail in
  * turn, see [SleeveGeometry.sleeveRect] — the slot that keeps the card's place
@@ -330,7 +355,10 @@ internal fun BoxScope.PortraitSleeve(
                 // within this, and for the player's own draw.
                 val mini = geometry.miniInBox()
                 val open = geometry.sleeveRect()
-                if (mini != null) dockFrame.ride = geometry.dockRide(open, mini)
+                if (mini != null) {
+                    dockFrame.ride = geometry.dockRide(open, mini)
+                    dock?.coverGoes(mini, open)
+                }
                 val rect = geometry.towardsDock(open, mini)
                 dockFrame.miniInBox = mini
                 dockFrame.sleeve = rect

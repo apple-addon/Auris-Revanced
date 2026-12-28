@@ -417,14 +417,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val failure = playlistsResult.exceptionOrNull() ?: albumsResult.exceptionOrNull()
         when {
             playlistsResult.isSuccess && albumsResult.isSuccess -> {
-                _appleLibrary.value = UiState.Success(
-                    AppleLibraryContent(
-                        recentlyAdded = com.music.bitchord.data.apple.appleRecentlyAdded(
-                            playlists,
-                            albums,
-                        ),
-                    ),
-                )
+                val added = com.music.bitchord.data.apple.appleRecentlyAdded(playlists, albums)
+                _appleLibrary.value = UiState.Success(AppleLibraryContent(recentlyAdded = added))
+                readLibraryAhead(handle, added)
             }
             retained != null -> Unit // A failed refresh never erases the last valid page.
             playlists.isNotEmpty() || albums.isNotEmpty() -> {
@@ -7722,6 +7717,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 delay(40)
             }
+        }
+    }
+
+    private var libraryAheadJob: kotlinx.coroutines.Job? = null
+
+    /** The songs of what stands first in the library, before one of them is opened. */
+    private fun readLibraryAhead(handle: com.music.bitchord.data.apple.AppleSources.Handle, items: List<ShelfItem>) {
+        libraryAheadJob?.cancel()
+        libraryAheadJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(2_500)
+            com.music.bitchord.data.apple.AppleSources.readLibraryAhead(handle, items)
         }
     }
 
