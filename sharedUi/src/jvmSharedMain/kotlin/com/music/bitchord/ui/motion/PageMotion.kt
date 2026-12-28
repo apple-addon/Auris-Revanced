@@ -292,13 +292,14 @@ private fun Modifier.zoomed(
     val solid = fade.strength(at)
     if (at == 0f && pulled == 0f) return@graphicsLayer
     alpha = solid
-    // Gone already: spared drawing the screen twice.
-    if (solid <= 0f) return@graphicsLayer
     // In place, whoever closes it: a swiped page went off to the side and pushed into the wall there (user, 2026-12-29).
     // Under the finger it shrinks over the app's own colour, and the page behind comes once this one is gone.
+    // Its size also while it cannot be seen: [PageRest] reckons with it, and what flew to a place on it aimed beside it at first.
     val size = PageZoom.scale(at, tier) * (1f - PageZoom.PULL_SHRINK * pulled)
     scaleX = size
     scaleY = size
+    // Gone already: spared drawing the screen twice.
+    if (solid <= 0f) return@graphicsLayer
     compositingStrategy = CompositingStrategy.Offscreen
     val corner = max(
         if (at > 0f && tier == PageTier.FLAGSHIP) PageZoom.OPEN_CORNER * at else 0f,
@@ -395,7 +396,8 @@ class PageRest {
         val outer = box?.takeIf { it.isAttached }
         val now = scale()
         if (outer == null || now == 1f || now <= 0f) return Rect(found.positionInWindow(), size)
-        val seen = outer.localPositionOf(found, Offset.Zero)
+        // An opening page is far off for the fingers, and what is far off is moved away before it is made smaller.
+        val seen = outer.localPositionOf(found, Offset.Zero).asDrawn()
         return Rect(outer.positionInWindow() + atRest(seen, outer.size.toSize(), now), size)
     }
 }

@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.positionInWindow
@@ -110,7 +115,18 @@ internal class DockFlights(val dock: PlayerDock, private val frame: DockFrame, p
         val turned = ((t - TURNS_FROM) / (TURNED_BY - TURNS_FROM)).coerceIn(0f, 1f)
         // The panel is told in the window's pixels, which in a window beside another app are not the screen's.
         val window = host.positionOnScreen().y - host.positionInWindow().y
-        val lowest = dock.panelBounds(host.size.toSize()).bottom + window - anchor.y - down
+        val panel = dock.panelBounds(host.size.toSize())
+        val lowest = panel.bottom + window - anchor.y - down
+        val across = host.positionOnScreen().x - host.positionInWindow().x - anchor.x
+        // Where the buttons are in this picture: a name ends at the one that stands at its height.
+        val buttons = DockSlot.entries.mapNotNull { slot ->
+            if (slot.isName) return@mapNotNull null
+            val bar = dock.mini(slot) ?: return@mapNotNull null
+            val flyer = flyers[slot.ordinal]?.takeIf { it.size > 0f } ?: return@mapNotNull null
+            val to = place(host, slot) ?: return@mapNotNull null
+            val side = lerp(bar.size, flyer.size, t)
+            Rect(trip.button(bar.at.onScreen().here(), to, t, late = slot >= DockSlot.LYRICS, lowest = lowest), side / 2f)
+        }
         for (slot in DockSlot.entries) {
             val bar = dock.mini(slot) ?: continue
             val flyer = flyers[slot.ordinal]
@@ -131,8 +147,14 @@ internal class DockFlights(val dock: PlayerDock, private val frame: DockFrame, p
             flyer.layer.alpha = (if (slot.isName) turned else (2f * turned).coerceIn(0f, 1f)) * lerp(1f, shown, t)
             if (slot.isName) {
                 val at = trip.name(from, to, head ?: to.top, t)
-                val cut = if (column != null && barColumn != null) trip.column(barColumn, column, head ?: to.top, t) else null
-                scope.clipRect(cut?.left ?: 0f, 0f, cut?.right ?: scope.size.width, scope.size.height) {
+                val high = flyer.layer.size.height * size
+                val line = Rect(at.x, at.y - high / 2f, at.x, at.y + high / 2f)
+                val end = if (column == null || barColumn == null) null else if (trip.mirrored) {
+                    trip.reach(line, barColumn.left - from.right, column.left - to.right, panel.left + across, buttons, mini.width * NEAR, t)
+                } else {
+                    trip.reach(line, barColumn.right - from.left, column.right - to.left, panel.right + across, buttons, mini.width * NEAR, t)
+                }
+                scope.upTo(line, end, trip.mirrored, soft = mini.width * SOFT) {
                     for ((layer, by) in arrayOf(bar.layer to barSize, flyer.layer to size)) if (layer.alpha > 0f) lay(
                         layer, if (trip.mirrored) at.x - layer.size.width * by else at.x, at.y - layer.size.height * by / 2f, by,
                     )
@@ -166,6 +188,26 @@ internal class DockFlights(val dock: PlayerDock, private val frame: DockFrame, p
 
     private fun place(host: LayoutCoordinates, slot: DockSlot): Rect? =
         flyers[slot.ordinal]?.at?.takeIf { it.isAttached }?.let { host.localBoundingBoxOf(it, clipBounds = false) }
+}
+
+/** Draws a line of names from [line]'s edge up to [end], where it gives way softly: a hard cut left half a letter. */
+private fun DrawScope.upTo(line: Rect, end: Float?, mirrored: Boolean, soft: Float, draw: DrawScope.() -> Unit) {
+    if (end == null) return draw()
+    val room = (if (mirrored) Rect(end, line.top, line.left, line.bottom) else Rect(line.left, line.top, end, line.bottom)).inflate(1f)
+    if (room.width <= 2f || room.height <= 2f) return
+    val gone = minOf(soft, room.width / 2f)
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(room, Paint())
+        clipRect(room.left, room.top, room.right, room.bottom) {
+            draw()
+            val (from, to) = if (mirrored) room.left + gone to room.left else room.right - gone to room.right
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = from, endX = to),
+                Offset(minOf(from, to), room.top), Size(gone, room.height), blendMode = BlendMode.DstIn,
+            )
+        }
+        canvas.restore()
+    }
 }
 
 private fun DrawScope.lay(layer: GraphicsLayer, left: Float, top: Float, size: Float) =
@@ -251,12 +293,23 @@ internal class CoverTrip(val mini: Rect, val open: Rect, val now: Rect) {
         )
     }
 
-    /** What the names are cut at: their column in the bar, on its way to the one in the player. */
-    fun column(from: Rect, to: Rect, head: Float, t: Float): Rect {
-        val start = name(from, to, head, t).x
-        val wide = smooth(HOME_FROM, HOME_BY, t)
-        return if (mirrored) Rect(lerp(from.left, to.left, wide), 0f, maxOf(start, 0f), 0f).let { Rect(minOf(it.left, it.right), 0f, it.right, 0f) }
-        else Rect(start, 0f, maxOf(lerp(from.right, to.right, wide), start), 0f)
+    /**
+     * How far a [line] of names may be read: as [long] as its column in the player lets it be there, but not over the panel's
+     * edge and no further than a button that stands at its height, [near] which it never comes. In the bar it is
+     * [barLong], as in the bar's. The column moves along with the line: in an upright player it is only as wide as its words, and cut at its place
+     * there a title on its way read "I Love You B" (2026-12-29).
+     */
+    fun reach(line: Rect, barLong: Float, long: Float, panelEnd: Float, buttons: List<Rect>, near: Float, t: Float): Float {
+        if (mirrored) {
+            return -CoverTrip(mini.flip(), open.flip(), now.flip()).reach(line.flip(), -barLong, -long, -panelEnd, buttons.map { it.flip() }, near, t)
+        }
+        var end = minOf(line.left + long, panelEnd - near)
+        for (button in buttons) {
+            if (button.center.x <= line.left) continue
+            val apart = kotlin.math.abs(button.center.y - line.center.y) - (button.height + line.height) / 2f
+            end = lerp(minOf(end, button.left - near), end, smooth(0f, near, apart))
+        }
+        return maxOf(lerp(line.left + barLong, end, smooth(0f, BAR_UNTIL, t)), line.left)
     }
 
     /** How high something stands that is beside the cover at both ends: led by the cover at first, and in its own place in
@@ -288,6 +341,11 @@ internal class CoverTrip(val mini: Rect, val open: Rect, val now: Rect) {
 private const val DOWN_BY = 0.28f
 private const val HOME_FROM = 0.16f
 private const val HOME_BY = 0.6f
+
+/** How near a name comes to a button, over what length it gives way there, both in covers of the bar, and how long it ends as in the bar. */
+private const val NEAR = 0.18f
+private const val SOFT = 0.4f
+private const val BAR_UNTIL = 0.1f
 
 /** How far under the cover they are until then, in heights of the bar's cover. */
 private const val CLOSE_UNDER = 0.14f

@@ -31,11 +31,19 @@ class CoverTripTest {
         listOf(box(78f, 772f, 180f, 22f), box(78f, 794f, 120f, 20f), box(300f, 784f, 21f, 21f), box(344f, 784f, 21f, 21f)),
         listOf(box(106f, 68f, 180f, 22f), box(106f, 90f, 130f, 20f), box(188f, 690f, 30f, 30f), box(292f, 680f, 51f, 51f)),
     )
-    private val looks = listOf(upright, sideways, queue)
+
+    /** A tablet held upright (Tab S9, 753 x 1204 dp): a narrow bar in the middle, a cover much wider than it. */
+    private val tablet = Look(
+        "tablet", box(190f, 1066f, 36f, 36f), box(133f, 183f, 472f, 472f),
+        listOf(box(232f, 1066f, 196f, 18f), box(232f, 1084f, 90f, 16f), box(484f, 1074f, 21f, 21f), box(520f, 1074f, 21f, 21f)),
+        listOf(box(98f, 778f, 262f, 27f), box(98f, 805f, 137f, 24f), box(355f, 1012f, 36f, 36f), box(442f, 1012f, 36f, 36f)),
+    )
+    private val looks = listOf(upright, sideways, queue, tablet)
+    private val Look.wide get() = if (name == "sideways") 1204f else if (name == "tablet") 753f else 393f
 
     /** The bar's pill and the window, from which the player's panel grows. The player hangs in the panel's head. */
     private val Look.pill get() = Rect(mini.left - 8f, mini.top - 7f, bar.last().right + 20f, mini.bottom + 7f)
-    private val Look.window get() = if (name == "sideways") 753f else 852f
+    private val Look.window get() = if (name == "sideways") 753f else if (name == "tablet") 1204f else 852f
     private fun Look.down(t: Float) = (1f - t) * pill.top
     private fun Look.lowest(t: Float) = pill.bottom + (window - pill.bottom) * t - down(t)
 
@@ -96,10 +104,10 @@ class CoverTripTest {
             }
             for (a in at.indices) for (b in a + 1 until at.size) assertTrue(!at[a].overlaps(at[b]), "$a and $b at $t: ${at[a]} ${at[b]}")
             for (i in 0..1) {
-                // As long as the bar's own words, then the player's, cut where their column ends.
+                // As long as they may be read, in the bar's words or the player's.
                 val name = sideways.name(i, t)
-                val end = if (t < 0.46f) name.left + sideways.bar[i].width * (1f + 0.2f * t)
-                else sideways.at(t).column(sideways.barAt(Rect(872f, 682f, 992f, 726f), t), Rect(715f, 205f, 1055f, 258f), 205f, t).right
+                val trip = sideways.at(t)
+                val end = trip.reach(Rect(name.left, name.top, name.left, name.bottom), 120f, 340f, 1190f, at, 7f, t)
                 for (b in at) assertTrue(!Rect(name.left, name.top + 3f, minOf(end, name.left + 340f * (0.7f + 0.3f * t)), name.bottom - 3f).overlaps(b), "name $i to $end at $t under $b")
             }
             for (b in at) assertTrue(b.bottom <= sideways.lowest(t) + 1f, "cut by the panel's edge at $t: $b, ${sideways.lowest(t)}")
@@ -122,6 +130,23 @@ class CoverTripTest {
             }
             // "Previous" is not in the bar and waits in its place: the two others are level with it once the panel reaches there.
             if (t > 0.72f && upright.lowest(t) > 690f + 51f) assertTrue(kotlin.math.abs(at[0].center.y - upright.player[2].center.y) < 1f, "play at $t: ${at[0].center.y}")
+        }
+    }
+
+    @Test
+    fun `a title that fits into the bar is read whole all the way, up to a button at its height`() = listOf(upright, tablet).forEach { look ->
+        for (step in 0..200) {
+            val t = step / 200f
+            val at = (2..3).map { around(look.button(it, t), 14f + 16f * t) }
+            for (i in 0..1) {
+                val name = look.name(i, t)
+                // The player's column is as wide as its words upright.
+                val line = Rect(name.left, name.top, name.left, name.bottom)
+                val end = look.at(t).reach(line, look.bar[i].width, look.player[i].width, look.wide - 10f, at, 6f, t)
+                val button = at.filter { it.top - 6f < name.bottom && it.bottom + 6f > name.top }.minOfOrNull { it.left - 6f } ?: look.wide
+                assertTrue(end >= minOf(name.right, button) - 1f, "${look.name}: $i at $t is cut at ${end - name.left} of ${name.width}")
+                assertTrue(at.none { it.top < name.bottom && it.bottom > name.top && it.left < minOf(end, name.right) }, "${look.name}: $i on a button at $t")
+            }
         }
     }
 

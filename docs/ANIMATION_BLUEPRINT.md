@@ -603,6 +603,9 @@ The user: "make the transitions better and smooth", "the page closing has the go
 - **The player's words and queue buttons**: the tile grows out of the middle of the glyph (cross-faded, the glyph was invisible half way).
 - **The account picture** flies between the button and the head of Settings where the way is short (`FaceFlight.kt`, 420 dp at most), and is drawn from memory in a page's first frame.
 - **Other content in one place** (`SoftSwap.kt`): the old is dimmed to 18 %, the new comes up from there; for lists, where an `AnimatedContent` would build both. Replay uses it for its periods.
+- **The title on its way between player and bar** is read whole as long as it fits (`CoverTrip.reach` in `DockFlight.kt`): it is as long as its column lets it be at either end, the column moves along with it, and it stops at the panel's edge or at a button that stands at its height, where it gives way softly. It used to be cut at the column's place at rest, and an upright player's column is only as wide as its words ("I Love You B"). `CoverTripTest.a title that fits into the bar is read whole all the way, up to a button at its height`, with a tablet's measures too.
+- **Another theme or accent** (`ui/components/ThemeFade.kt`): the app as it looked a moment ago lies over the new one and fades in 280 ms. The page used to turn from white to black in one picture while the bars took their time. At once with animations off.
+- **Where something will stand on an opening page** (`PageRest`) is right from the first picture: a page that cannot be seen yet now has its size too. What flew to it (covers, the account picture) aimed beside it for the first pictures. `TouchThroughInteractionTest.whereSomethingWillStandIsKnownWhileItsPageOpens`.
 - Measuring Back with `input keyevent 4` shows a pause of 60 ms that is not the app's: a key does not wake the screen to 120 Hz, a finger does. Use a swipe.
 
 ## 11. The sandbox and its checks

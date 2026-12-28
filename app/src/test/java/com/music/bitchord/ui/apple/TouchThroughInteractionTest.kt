@@ -5,6 +5,8 @@
 
 package com.music.bitchord.ui.apple
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.offset
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -63,6 +65,28 @@ class TouchThroughInteractionTest {
     private fun tap() {
         compose.onNodeWithTag("both").performTouchInput { click(Offset(width * 0.4f, height * 0.6f)) }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun whereSomethingWillStandIsKnownWhileItsPageOpens() {
+        val rest = com.music.bitchord.ui.motion.PageRest()
+        var found: androidx.compose.ui.layout.LayoutCoordinates? = null
+        rest.scale = { com.music.bitchord.ui.motion.PageZoom.scale(place, PageTier.FLAGSHIP) }
+        compose.setContent {
+            Box(Modifier.size(300.dp).onGloballyPositioned { rest.box = it }.pageZoom(PageTier.FLAGSHIP) { place }) {
+                Box(Modifier.offset(40.dp, 20.dp).size(50.dp).onGloballyPositioned { found = it })
+            }
+        }
+        compose.waitForIdle()
+        val there = rest.inWindow(found!!)
+        for (at in listOf(0.95f, 0.6f, 0.36f, 0.3f, 0.05f)) {
+            place = at
+            compose.waitForIdle()
+            val now = rest.inWindow(found!!)
+            // It was 1424 pixels to the right while the page was still out of reach (Tab S9, 2026-12-29).
+            assertEquals("at $at", there.left, now.left, 0.6f)
+            assertEquals("at $at", there.top, now.top, 0.6f)
+        }
     }
 
     @Test

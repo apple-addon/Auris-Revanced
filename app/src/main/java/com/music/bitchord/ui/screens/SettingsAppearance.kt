@@ -57,6 +57,7 @@ internal fun AppearanceSettings(
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassIntensity by AppSettings.liquidGlassIntensity.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
+    val softly = com.music.bitchord.ui.components.ThemeFade.change()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -67,7 +68,7 @@ internal fun AppearanceSettings(
             SegmentedControl(
                 options = ThemeMode.entries.map { it.localizedLabel() },
                 selectedIndex = ThemeMode.entries.indexOf(theme),
-                onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
+                onSelect = { softly { AppSettings.setThemeMode(ThemeMode.entries[it]) } },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
         }
@@ -85,7 +86,7 @@ internal fun AppearanceSettings(
                         stringResource(if (it == AccentChoice.RED) R.string.accent_red else R.string.accent_blue)
                     },
                     selectedIndex = AccentChoice.entries.indexOf(accent),
-                    onSelect = { AppSettings.setAccentChoice(AccentChoice.entries[it]) },
+                    onSelect = { softly { AppSettings.setAccentChoice(AccentChoice.entries[it]) } },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }

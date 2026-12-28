@@ -635,6 +635,7 @@ open class MainActivity : AppCompatActivity() {
                 }
                 }
             }
+            com.music.bitchord.ui.components.ThemeFade.Layer()
         }
     }
 
