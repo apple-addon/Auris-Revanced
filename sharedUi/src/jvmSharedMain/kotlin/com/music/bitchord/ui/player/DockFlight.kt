@@ -150,9 +150,9 @@ internal class DockFlights(val dock: PlayerDock, private val frame: DockFrame, p
                 val high = flyer.layer.size.height * size
                 val line = Rect(at.x, at.y - high / 2f, at.x, at.y + high / 2f)
                 val end = if (column == null || barColumn == null) null else if (trip.mirrored) {
-                    trip.reach(line, barColumn.left - from.right, column.left - to.right, panel.left + across, buttons, mini.width * NEAR, t)
+                    trip.reach(line, (barColumn.left - from.right) * barSize, column.left - to.right, panel.left + across, buttons, mini.width * NEAR, mini.width * SOFT, t)
                 } else {
-                    trip.reach(line, barColumn.right - from.left, column.right - to.left, panel.right + across, buttons, mini.width * NEAR, t)
+                    trip.reach(line, (barColumn.right - from.left) * barSize, column.right - to.left, panel.right + across, buttons, mini.width * NEAR, mini.width * SOFT, t)
                 }
                 scope.upTo(line, end, trip.mirrored, soft = mini.width * SOFT) {
                     for ((layer, by) in arrayOf(bar.layer to barSize, flyer.layer to size)) if (layer.alpha > 0f) lay(
@@ -181,6 +181,16 @@ internal class DockFlights(val dock: PlayerDock, private val frame: DockFrame, p
         val from = bar.at.takeIf { it.isAttached }?.let { Rect(it.positionOnScreen(), it.size.toSize()) }?.here() ?: return 0f
         val trip = CoverTrip(mini.here(), frame.openCover ?: return 0f, Rect(Offset(frame.portalLeft, frame.portalTop), sleeveSize * frame.portalScale))
         return trip.name(from, to, to.top, open()).y - to.center.y
+    }
+
+    /**
+     * How much is seen of what stands in the middle of the player's lowest row: the words' button comes past it from the
+     * bar's far end, and the two were read as one mark there (2026-12-29).
+     */
+    fun clearOfWords(): Float {
+        if (!moving || dock.mini(DockSlot.LYRICS) == null) return 1f
+        val x = ((open() - CLEAR_FROM) / (CLEAR_BY - CLEAR_FROM)).coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
     }
 
     /** The cover's own size, as last drawn. */
@@ -227,6 +237,13 @@ internal fun Modifier.dockNames(): Modifier {
 internal fun Modifier.besideDockNames(): Modifier {
     val flights = LocalDockFlights.current ?: return this
     return graphicsLayer { translationY = flights.titleAway() }
+}
+
+/** Stands where the words' button comes past: see [DockFlights.clearOfWords]. */
+@Composable
+internal fun Modifier.givesWayToDock(): Modifier {
+    val flights = LocalDockFlights.current ?: return this
+    return graphicsLayer { alpha = flights.clearOfWords() }
 }
 
 /** The player's own end of [slot]'s flight. While it flies it is drawn by the player over everything, and not here. */
@@ -296,20 +313,21 @@ internal class CoverTrip(val mini: Rect, val open: Rect, val now: Rect) {
     /**
      * How far a [line] of names may be read: as [long] as its column in the player lets it be there, but not over the panel's
      * edge and no further than a button that stands at its height, [near] which it never comes. In the bar it is
-     * [barLong], as in the bar's. The column moves along with the line: in an upright player it is only as wide as its words, and cut at its place
-     * there a title on its way read "I Love You B" (2026-12-29).
+     * [barLong], as in the bar's, at the size the letters have now. The column moves along with the line: in an upright player it is only as wide as its words, and cut at its place
+     * there a title on its way read "I Love You B" (2026-12-29). [soft] is the length over which it gives way at its end:
+     * behind the words, which end by themselves at their column.
      */
-    fun reach(line: Rect, barLong: Float, long: Float, panelEnd: Float, buttons: List<Rect>, near: Float, t: Float): Float {
+    fun reach(line: Rect, barLong: Float, long: Float, panelEnd: Float, buttons: List<Rect>, near: Float, soft: Float, t: Float): Float {
         if (mirrored) {
-            return -CoverTrip(mini.flip(), open.flip(), now.flip()).reach(line.flip(), -barLong, -long, -panelEnd, buttons.map { it.flip() }, near, t)
+            return -CoverTrip(mini.flip(), open.flip(), now.flip()).reach(line.flip(), -barLong, -long, -panelEnd, buttons.map { it.flip() }, near, soft, t)
         }
-        var end = minOf(line.left + long, panelEnd - near)
+        var end = minOf(line.left + long + soft, panelEnd - near)
         for (button in buttons) {
             if (button.center.x <= line.left) continue
             val apart = kotlin.math.abs(button.center.y - line.center.y) - (button.height + line.height) / 2f
             end = lerp(minOf(end, button.left - near), end, smooth(0f, near, apart))
         }
-        return maxOf(lerp(line.left + barLong, end, smooth(0f, BAR_UNTIL, t)), line.left)
+        return maxOf(lerp(line.left + barLong + soft, end, smooth(0f, BAR_UNTIL, t)), line.left)
     }
 
     /** How high something stands that is beside the cover at both ends: led by the cover at first, and in its own place in
@@ -365,8 +383,10 @@ private const val UNDER_BY = 0.85f
 private const val SETTLES_FROM = 0.15f
 private const val SETTLED_BY = 0.64f
 
-/** From here on the words' and the queue's buttons go across. */
+/** From here on the words' and the queue's buttons go across, and between these two the middle one comes, when they are past. */
 private const val LATE_FROM = 0.4f
+internal const val CLEAR_FROM = 0.8f
+private const val CLEAR_BY = 0.97f
 
 /** Between these two shares of the way what flies takes on the look it has in the player. */
 private const val TURNS_FROM = 0.42f

@@ -1097,6 +1097,7 @@ internal fun PlayerActionRow(
                 onClick = onOpenEqHub,
                 onLongClick = onOpenOutput,
                 tint = if (outputActive) CAST_CONNECTED_GREEN else null,
+                middle = true,
             ) else BottomGlyph(
                 icon = PlayerIcons.AirPlay,
                 contentDescription = stringResource(Res.string.audio_output),
@@ -1104,6 +1105,7 @@ internal fun PlayerActionRow(
                 // Green is a route, not a menu: while the sound is on
                 // this device the mark stays in the row's own ink.
                 tint = if (outputActive) CAST_CONNECTED_GREEN else null,
+                middle = true,
             )
             BottomGlyph(
                 icon = PlayerIcons.Queue,
@@ -1690,6 +1692,8 @@ private fun BottomGlyph(
     contentDescription: String,
     onClick: () -> Unit,
     slot: DockSlot? = null,
+    /** Between the two that fly to and from the bar. */
+    middle: Boolean = false,
     highlighted: Boolean = false,
     haptic: Haptic = Haptic.Tap,
     label: String? = null,
@@ -1738,6 +1742,7 @@ private fun BottomGlyph(
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
+            .then(if (middle) Modifier.givesWayToDock() else Modifier)
             .combinedClickable(
                 interactionSource = source,
                 indication = null,

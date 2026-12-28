@@ -107,10 +107,12 @@ class CoverTripTest {
                 // As long as they may be read, in the bar's words or the player's.
                 val name = sideways.name(i, t)
                 val trip = sideways.at(t)
-                val end = trip.reach(Rect(name.left, name.top, name.left, name.bottom), 120f, 340f, 1190f, at, 7f, t)
+                val end = trip.reach(Rect(name.left, name.top, name.left, name.bottom), 120f, 340f, 1190f, at, 7f, 14f, t)
                 for (b in at) assertTrue(!Rect(name.left, name.top + 3f, minOf(end, name.left + 340f * (0.7f + 0.3f * t)), name.bottom - 3f).overlaps(b), "name $i to $end at $t under $b")
             }
             for (b in at) assertTrue(b.bottom <= sideways.lowest(t) + 1f, "cut by the panel's edge at $t: $b, ${sideways.lowest(t)}")
+            // The equalizer's button stands in the middle of the lowest row, and is seen from here on.
+            if (t > CLEAR_FROM) for (b in at) assertTrue(!b.overlaps(around(Offset(928f, 492f), 26f)), "over the equalizer at $t: $b")
             // The seek bar is seen from about here on.
             if (t > 0.72f) for (b in at) assertTrue(!b.overlaps(seek), "over the seek bar at $t: $b")
         }
@@ -142,10 +144,13 @@ class CoverTripTest {
                 val name = look.name(i, t)
                 // The player's column is as wide as its words upright.
                 val line = Rect(name.left, name.top, name.left, name.bottom)
-                val end = look.at(t).reach(line, look.bar[i].width, look.player[i].width, look.wide - 10f, at, 6f, t)
+                // As long as the bar's column, and letters that grow on the way.
+                val bar = look.bar[i].width * name.height / look.bar[i].height
+                val words = name.left + minOf(name.width, bar)
+                val end = look.at(t).reach(line, bar, look.player[i].width, look.wide - 10f, at, 6f, 14f, t)
                 val button = at.filter { it.top - 6f < name.bottom && it.bottom + 6f > name.top }.minOfOrNull { it.left - 6f } ?: look.wide
-                assertTrue(end >= minOf(name.right, button) - 1f, "${look.name}: $i at $t is cut at ${end - name.left} of ${name.width}")
-                assertTrue(at.none { it.top < name.bottom && it.bottom > name.top && it.left < minOf(end, name.right) }, "${look.name}: $i on a button at $t")
+                assertTrue(end >= minOf(words + 14f, button) - 1f, "${look.name}: $i at $t is cut at ${end - name.left} of ${words - name.left}")
+                assertTrue(at.none { it.top < name.bottom && it.bottom > name.top && it.left < minOf(end, words) }, "${look.name}: $i on a button at $t")
             }
         }
     }
