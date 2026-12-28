@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -75,6 +76,7 @@ private class LayerBackdropNode(
         if (coordinates.isAttached) {
             if (backdrop.layerCoordinates !== coordinates) backdrop.geometryChanged()
             backdrop.layerCoordinates = coordinates
+            backdrop.place = coordinates.positionInWindow()
         }
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -50,6 +51,14 @@ class LayerBackdrop internal constructor(
     override val isCoordinatesDependent: Boolean = true
 
     internal var layerCoordinates: LayoutCoordinates? by mutableStateOf(null)
+
+    /**
+     * Where the source stands in the window; read by the samplers as they draw. The coordinates are one object that says
+     * a new place without changing itself: with the side menu shown the page stood 604 px further on, the bar went on
+     * drawing it at its old place, and a moving cover's surface, placed by whoever draws it last, went there too and left
+     * a black square (2026-12-28).
+     */
+    internal var place: Offset by mutableStateOf(Offset.Zero)
 
     /**
      * Changes after the source layer is recorded. Samplers can read this plain

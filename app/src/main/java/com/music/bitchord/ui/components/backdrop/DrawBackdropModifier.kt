@@ -336,6 +336,7 @@ private class DrawBackdropNode(
     /** Position of this surface within the backdrop source's coordinate space. */
     private fun currentBackdropOffset(): Offset? {
         val source = backdrop as? LayerBackdrop ?: return null
+        source.place // read, so that this is drawn again when the page under it has moved over
         val sourceCoordinates = source.layerCoordinates ?: return null
         val selfCoordinates = layoutCoordinates ?: return null
         return try {
