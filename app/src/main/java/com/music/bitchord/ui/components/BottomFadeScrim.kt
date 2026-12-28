@@ -182,23 +182,29 @@ private val TAP_GUARD_MARGIN = 8.dp
  * app root along with it.
  */
 @Composable
-fun FloatingBarsTapGuard(
+internal fun FloatingBarsTapGuard(
     barsHeight: () -> Int,
     modifier: Modifier = Modifier,
     barsWidth: androidx.compose.ui.unit.Dp = FLOATING_BAR_MAX_WIDTH,
+    /** On a big screen the bars do not stand in the middle together: what they take, and the air behind them. Read in layout. */
+    places: (() -> com.music.bitchord.ui.bigscreen.BarsGuard?)? = null,
 ) {
     Box(
         modifier = modifier
             .layout { measurable, constraints ->
                 val bars = barsHeight()
                 val height = if (bars <= 0) 0 else (bars + TAP_GUARD_MARGIN.roundToPx())
+                val at = places?.invoke()
                 val placeable = measurable.measure(
                     Constraints.fixed(
-                        width = tapGuardWidth(constraints.maxWidth, (barsWidth + TAP_GUARD_MARGIN * 2).roundToPx()),
+                        width = tapGuardWidth(constraints.maxWidth, (at?.width ?: (barsWidth + TAP_GUARD_MARGIN * 2)).roundToPx()),
                         height = height.coerceAtMost(constraints.maxHeight),
                     ),
                 )
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                if (at == null) layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                else layout(constraints.maxWidth, placeable.height) {
+                    placeable.placeRelative((constraints.maxWidth - placeable.width - at.toEnd.roundToPx()).coerceAtLeast(0), 0)
+                }
             }
             .pointerInput(Unit) {
                 // Being hit at all is what keeps the page underneath from

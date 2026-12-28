@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
  * bottom, and the menu stands beside the pages where the window is wide enough. Held upright a tablet is a large phone.
  *
  * Nothing changes its place with the menu (2026-12-28, user: the button was at the bottom, then at the top): its button
- * stands at the top left whether it is there or not, the tabs and the player stay in their row at the foot, and the menu
+ * stands at the top left whether it is there or not, the tabs and the player stay where they are at the foot, and the menu
  * comes in from its wall and goes back into it.
  */
 @Stable
@@ -58,6 +58,12 @@ internal class BigScreen {
 
     /** Opened, and no page since: Back takes it away again first. Later it goes last, when nothing else is open. */
     var fresh by mutableStateOf(false)
+
+    /** A song or a video stands in the bar at the foot. */
+    var songInBar by mutableStateOf(false)
+
+    /** Where the bars stand, as [BigBar] has worked it out. */
+    var bars by mutableStateOf<BarPlaces?>(null)
 
     /** 0 behind its wall, 1 the whole menu. */
     val place = Animatable(0f)

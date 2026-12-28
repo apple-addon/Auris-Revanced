@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.VisibilityOff
 import android.media.AudioFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -389,4 +390,26 @@ private fun SeekStepDialog(
             androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("Cancel")) }
         },
     )
+}
+
+/** The artists the listener has blocked, to have them back: this row is the only way to them. */
+@Composable
+internal fun BlockedArtistsSetting(search: SettingsSearch, sheets: SettingsSheets) {
+    val blocked by AppSettings.blockedArtists.collectAsStateWithLifecycle()
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Hide music") {
+        val title = stringResource(R.string.blocked_artists)
+        row(title, "block", "hide", "artist") {
+            SettingsRow(
+                icon = Icons.Rounded.VisibilityOff,
+                title = title,
+                subtitle = if (blocked.isEmpty()) {
+                    stringResource(R.string.blocked_artists_subtitle)
+                } else {
+                    stringResource(R.string.blocked_artists_count, blocked.size)
+                },
+                value = blocked.size.takeIf { it > 0 }?.toString(),
+                onClick = { sheets.showBlockedArtists = true },
+            )
+        }
+    }
 }

@@ -518,7 +518,6 @@ class ScreenLab {
         "set_general" to { Settings(com.music.bitchord.ui.screens.SettingsPage.GENERAL.id) },
         "set_appearance" to { Settings(com.music.bitchord.ui.screens.SettingsPage.APPEARANCE.id) },
         "set_playback" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PLAYBACK.id) },
-        "set_home_library" to { Settings(com.music.bitchord.ui.screens.SettingsPage.HOME_LIBRARY.id) },
         "set_storage" to { Settings(com.music.bitchord.ui.screens.SettingsPage.STORAGE.id) },
         "set_advanced" to { Settings(com.music.bitchord.ui.screens.SettingsPage.ADVANCED.id) },
         "sheet_quality" to { Sheet { com.music.bitchord.ui.screens.QualitySheet(com.music.bitchord.ui.screens.QualityTarget.entries.first(), com.music.bitchord.data.settings.AudioQuality.entries.last()) {} } },
@@ -953,6 +952,6 @@ class ScreenLab {
         /** Pages that come up with a movement of their own. */
         val SLOW = setOf("signin", "pay_upi", "pay_paid", "pay_connect")
         val LONG = setOf("help", "sound", "sources", "plans", "replay", "dash_full", "dash_renew", "dash_next", "dash_trial", "dash_unlinked", "dash_again", "dash_apple", "dash_stopped", "dash_new", "dash_ended", "plans_in", "plans_us", "plans_pk", "plans_closed", "plans_own", "plans_renew", "plans_next", "pay_review_in", "pay_review_us", "pay_upi", "pay_paypal", "accounts_full", "accounts_own", "accounts_new", "artist", "genre", "discord",
-            "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_home_library", "set_storage", "set_advanced")
+            "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_storage", "set_advanced")
     }
 }

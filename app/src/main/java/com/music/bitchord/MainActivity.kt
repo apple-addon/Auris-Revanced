@@ -5473,6 +5473,7 @@ private fun BitChordApp(
                 FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
                     barsWidth = if (big.oneRow) com.music.bitchord.ui.bigscreen.ROW_MOST else FLOATING_BAR_MAX_WIDTH,
+                    places = if (big.active) ({ big.bars?.let { com.music.bitchord.ui.bigscreen.barsGuard(big.width, it, big.songInBar) } }) else null,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         // With the bars, wherever the keyboard leaves them.
@@ -6565,10 +6566,6 @@ private fun RootPage(
             },
             onOpenMessages = { nav.turnTo(sheets) { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP } },
             onShowUpdate = { sheets.showUpdateDialog = true },
-            onImportPlaylists = {
-                nav.showSettings = false
-                viewModel.openPlaylistImport()
-            },
             category = nav.settingsCategory,
             onOpenCategory = { nav.turnTo(sheets) { nav.settingsCategory = it } },
             categoryBack = nav.settingsCategoryBack,

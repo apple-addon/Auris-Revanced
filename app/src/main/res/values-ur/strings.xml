@@ -87,7 +87,6 @@
     <string name="settings_category_playback">پلے بیک</string>
     <string name="settings_category_downloads">ڈاؤن لوڈز</string>
     <string name="settings_category_now_playing">ابھی چل رہا ہے</string>
-    <string name="settings_category_home_library">ہوم اور لائبریری</string>
     <string name="settings_category_appearance">ظاہری شکل</string>
     <string name="settings_category_performance">کارکردگی</string>
     <string name="settings_category_storage">اسٹوریج</string>
@@ -202,7 +201,6 @@
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="animated_cover_cellular">موبائل ڈیٹا پر متحرک کور چلائیں</string>
     <string name="replay">Replay</string>
-    <string name="replay_subtitle">آپ کے مقبول ترین گانے، فنکار، البمز اور اصناف</string>
     <string name="your_replay">آپ کا Replay</string>
     <string name="export_data">ڈیٹا ایکسپورٹ کریں</string>
     <string name="export_data_subtitle">ترتیبات، اس فون پر بنی پلے لسٹس اور پری سیٹس، سننے کی تاریخ</string>
@@ -888,9 +886,7 @@
     <string name="custom_upgrade_badge">کوالٹی اپ گریڈ بیج</string>
     <string name="custom_upgrade_badge_help">جب تک ٹریک کی بہتر کاپی تلاش ہو رہی ہو ایک بیج دکھاتا ہے۔</string>
     <string name="custom_use_artwork">آرٹ ورک استعمال کریں</string>
-    <string name="custom_library_sort">سب دکھانے کی ترتیب</string>
     <string name="change">تبدیل کریں</string>
-    <string name="sort_title_asc">عنوان A–Z</string>
     <string name="sort_title_desc">عنوان Z–A</string>
     <string name="spotify_monthly_listeners">Spotify · %1$s ماہانہ سامعین</string>
     <string name="spotify_followers">Spotify · %1$s فالوورز</string>

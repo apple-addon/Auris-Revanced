@@ -73,7 +73,7 @@ class RootPageKeyTest {
     @Test fun `Replay opened from its row in Settings is shown, and Settings are back after it`() {
         val nav = RootNav().apply {
             showSettings = true
-            settingsCategory = "home_library"
+            settingsCategory = "storage"
             settingsSubScreen = "replay"
             showReplay = true
         }

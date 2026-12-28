@@ -88,9 +88,10 @@ import kotlinx.coroutines.launch
  * The foot of a big screen: the tabs and the player side by side in one row, where a phone has them on top of each
  * other (the user, 2026-12-28: the tabs belong at the bottom, not at the top as Apple has them on a tablet).
  *
- * They stand there with the menu beside the page and without it: the row only glides to the middle of what the page has
- * then. The tabs keep their size on the way, the player gives up a little of its own. All of that is worked out in
- * layout, nothing is built again.
+ * The tabs stand in the middle of the window and the player at the end of the row (2026-12-28, user: "bottom bar at the
+ * middle, the song bar somewhere else suitable"). Neither moves with the menu beside the page or with a song that comes:
+ * until then the two were one row in the middle of what the page had. A window with no room for that has them so still
+ * ([barPlaces]).
  */
 @Composable
 internal fun BigBar(
@@ -107,36 +108,88 @@ internal fun BigBar(
     player: @Composable (roomy: Boolean) -> Unit,
 ) {
     val foot = WindowInsets.navigationBars.union(WindowInsets(bottom = if (big.active) 14.dp else 10.dp))
-    // The two share it evenly, as much as there is with the menu beside the page.
-    val room = minOf(big.width - BAR_GUTTER * 2, ROW_MOST)
-    val beside = if (big.active && big.docks) minOf(big.width - BigScreen.MENU_ROOM - BAR_GUTTER * 2, ROW_MOST) else room
-    val forTabs = minOf(beside * (if (big.active) TABS_SHARE else 0.49f), beside - GAP - PLAYER_NEEDS)
-    val tab = ((forTabs - ENDS * 2) / tabs.size).coerceIn(TAB_LEAST, TAB_MOST)
-    val tabsWidth = tab * tabs.size + ENDS * 2
-    val playerBeside = beside - tabsWidth - GAP
-    val playerAlone = if (big.active) minOf(room - tabsWidth - GAP, maxOf(playerBeside, BIG_PLAYER_BAR)) else playerBeside
+    // The glass round the chosen tab keeps its own distance to the bar's edge, the same on every side. With more at the
+    // ends its curve did not follow the bar's (2026-12-28, user: "the oval is not perfect").
+    val ends = if (glass) 0.dp else MARK_INSET
+    val at = barPlaces(big.width, big.active, big.docks, tabs.size, ends)
+    SideEffect {
+        big.bars = at
+        big.songInBar = hasPlayer
+    }
     Layout(
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(foot).padding(horizontal = BAR_GUTTER),
         content = {
-            if (hasPlayer) Box(Modifier.layoutId(PLAYER)) { player((if (big.stands) playerBeside else playerAlone) >= ROOMY) }
-            TabsPill(tabs, selected, onTab, tab, Modifier.layoutId(TABS), surface, glass)
+            if (hasPlayer) Box(Modifier.layoutId(PLAYER)) { player(at.roomy(big.stands)) }
+            TabsPill(tabs, selected, onTab, at.tab, ends, Modifier.layoutId(TABS), surface, glass)
         },
     ) { measurables, constraints ->
         // Laid over the page the menu takes no room, and nothing moves.
         val taken = if (big.docks) big.part.coerceIn(0f, 1f) else 0f
-        val kept = (tabsWidth + GAP).roundToPx()
+        val kept = (at.tabs + GAP).roundToPx()
         val bar = measurables.firstOrNull { it.layoutId == PLAYER }?.let {
-            val width = lerp(playerAlone.toPx(), playerBeside.toPx(), taken).roundToInt().coerceIn(0, (constraints.maxWidth - kept).coerceAtLeast(0))
+            val width = lerp(at.player.toPx(), at.playerBeside.toPx(), taken).roundToInt().coerceIn(0, (constraints.maxWidth - kept).coerceAtLeast(0))
             it.measure(Constraints(minWidth = width, maxWidth = width))
         }
         val tall = bar?.height ?: BAR_HEIGHT.roundToPx()
-        val row = measurables.first { it.layoutId == TABS }.measure(Constraints.fixed(tabsWidth.roundToPx(), tall))
-        val from = (constraints.maxWidth - (if (bar != null) kept + bar.width else row.width)) / 2
+        val row = measurables.first { it.layoutId == TABS }.measure(Constraints.fixed(at.tabs.roundToPx(), tall))
+        // The page's own room begins behind the menu, by just as many pixels as [SideMenuRoom] takes: the middle of the
+        // window stays where it is while the menu comes and goes.
+        val menu = (BigScreen.MENU_ROOM.toPx() * taken).roundToInt()
+        val from = if (at.middle) ((constraints.maxWidth + menu - row.width) / 2 - menu).coerceAtLeast(0)
+        else (constraints.maxWidth - (if (bar != null) kept + bar.width else row.width)) / 2
         layout(constraints.maxWidth, tall) {
             row.placeRelative(from, 0)
-            bar?.placeRelative(from + kept, 0)
+            bar?.placeRelative(if (at.middle) constraints.maxWidth - bar.width else from + kept, 0)
         }
     }
+}
+
+/** Where tabs and player stand in the row, and how wide they are. */
+internal class BarPlaces(
+    val tab: Dp,
+    val tabs: Dp,
+    /** The player's bar with the page alone, and with the menu beside it. */
+    val player: Dp,
+    val playerBeside: Dp,
+    /** The tabs in the middle of the window and the player at the row's end; otherwise both together in the middle. */
+    val middle: Boolean,
+) {
+    fun roomy(menu: Boolean): Boolean = if (middle) player >= ROOMY_ASIDE else (if (menu) playerBeside else player) >= ROOMY
+}
+
+internal fun barPlaces(width: Dp, active: Boolean, docks: Boolean, count: Int, ends: Dp): BarPlaces {
+    if (active) {
+        // What is left for a tab when the player has [player] at one side, and nothing stands at the other.
+        fun tabBeside(player: Dp): Dp = (width - (BAR_GUTTER + player + GAP + ends) * 2) / count
+        val withAll = tabBeside(ROOMY_ASIDE)
+        val tab = if (withAll >= TAB_GOOD) minOf(withAll, TAB_WIDE) else minOf(tabBeside(PLAYER_ASIDE), TAB_PHONE)
+        if (tab >= TAB_LEAST) {
+            val tabs = tab * count + ends * 2
+            val player = minOf((width - tabs) / 2 - GAP - BAR_GUTTER, BIG_PLAYER_BAR)
+            return BarPlaces(tab, tabs, player, player, middle = true)
+        }
+    }
+    // The two share it evenly, as much as there is with the menu beside the page.
+    val room = minOf(width - BAR_GUTTER * 2, ROW_MOST)
+    val beside = if (active && docks) minOf(width - BigScreen.MENU_ROOM - BAR_GUTTER * 2, ROW_MOST) else room
+    val forTabs = minOf(beside * (if (active) TABS_SHARE else 0.49f), beside - GAP - PLAYER_NEEDS)
+    val tab = ((forTabs - ends * 2) / count).coerceIn(TAB_LEAST, TAB_MOST)
+    val tabs = tab * count + ends * 2
+    val playerBeside = beside - tabs - GAP
+    val player = if (active) minOf(room - tabs - GAP, maxOf(playerBeside, BIG_PLAYER_BAR)) else playerBeside
+    return BarPlaces(tab, tabs, player, playerBeside, middle = false)
+}
+
+/**
+ * Where a thumb may miss the bars, for [com.music.bitchord.ui.components.FloatingBarsTapGuard]: from the tabs to the end
+ * of the row, or the tabs alone while no song is there. The page beside them takes its taps and scrolls as elsewhere.
+ */
+internal class BarsGuard(val width: Dp, val toEnd: Dp)
+
+internal fun barsGuard(width: Dp, places: BarPlaces, song: Boolean, margin: Dp = 8.dp): BarsGuard? {
+    if (!places.middle) return null
+    val side = (width - places.tabs) / 2 - margin
+    return if (song) BarsGuard(width - side, 0.dp) else BarsGuard(places.tabs + margin * 2, side)
 }
 
 /** The tabs, picture over name as in a phone's bar, with the same glass round the chosen one. */
@@ -146,6 +199,7 @@ private fun TabsPill(
     selected: Int,
     onTab: (Int) -> Unit,
     tabWidth: Dp,
+    ends: Dp,
     modifier: Modifier,
     surface: Modifier,
     glass: Boolean,
@@ -160,7 +214,7 @@ private fun TabsPill(
     val plate = rememberLayerBackdrop()
     Box(modifier) {
         Box(Modifier.matchParentSize().layerBackdrop(plate).then(surface))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight().padding(horizontal = ENDS)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight().padding(horizontal = ends)) {
             Box(Modifier.width(tabWidth * tabs.size).fillMaxHeight()) {
                 if (glass) GlassTabs(tabs, { now }, chosenTab, plate, ink) else PlainTabs(tabs, selected, chosenTab, tabWidth, ink)
             }
@@ -289,12 +343,22 @@ private const val TABS_SHARE = 0.5f
 /** From this width on the player has them: a step back, the words and the queue. */
 private val ROOMY = 415.dp
 
+/** The same at the end of the row, beside tabs in the middle: a name of about eighteen letters is left. */
+private val ROOMY_ASIDE = 390.dp
+
+/** The least it has there. */
+private val PLAYER_ASIDE = 304.dp
+
 /** A cover, a name that can be read and two buttons. */
 private val PLAYER_NEEDS = 310.dp
 private val BAR_HEIGHT = 60.dp
 private val GAP = 10.dp
-private val ENDS = 5.dp
 private val TAB_LEAST = 56.dp
+
+/** Tabs in the middle: no narrower for the sake of the player's further buttons, as wide as a phone's without them, and the most. */
+private val TAB_GOOD = 64.dp
+private val TAB_PHONE = 72.dp
+private val TAB_WIDE = 88.dp
 private val TAB_MOST = 100.dp
 private val MARK_INSET = 5.dp
 

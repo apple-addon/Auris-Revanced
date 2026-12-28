@@ -116,7 +116,6 @@
     <string name="auto_download_songs_subtitle">इस प्लेलिस्ट में जोड़े गए गाने अपने आप डाउनलोड हो जाते हैं। जिस गाने को आप खुद हटाते हैं, वह फिर कभी नहीं लाया जाता।</string>
     <string name="animated_cover_cellular">मोबाइल डेटा पर एनिमेटेड कवर चलाएं</string>
     <string name="replay">Replay</string>
-    <string name="replay_subtitle">आपके टॉप गाने, कलाकार, एल्बम और शैलियां</string>
     <string name="export_data">डेटा एक्सपोर्ट करें</string>
     <string name="export_data_subtitle">सेटिंग, इस फ़ोन पर बनी प्लेलिस्ट और प्रीसेट, सुनने का इतिहास</string>
     <string name="import_data">डेटा इंपोर्ट करें</string>
@@ -1027,7 +1026,6 @@
     <string name="settings_category_playback">प्लेबैक</string>
     <string name="settings_category_downloads">डाउनलोड</string>
     <string name="settings_category_now_playing">अभी चल रहा है</string>
-    <string name="settings_category_home_library">होम और लाइब्रेरी</string>
     <string name="settings_category_appearance">दिखावट</string>
     <string name="settings_category_performance">परफ़ॉर्मेंस</string>
     <string name="settings_category_storage">स्टोरेज</string>
@@ -1134,9 +1132,7 @@
     <string name="custom_reset_colors">प्लेयर के सभी रंग रीसेट करें</string>
     <string name="perf_save_log_failed">परफ़ॉर्मेंस लॉग सहेजा नहीं जा सका: %1$s</string>
     <string name="custom_use_artwork">कवर के रंग इस्तेमाल करें</string>
-    <string name="custom_library_sort">“सभी दिखाएँ” का क्रम</string>
     <string name="change">बदलें</string>
-    <string name="sort_title_asc">नाम A–Z</string>
     <string name="sort_title_desc">नाम Z–A</string>
     <string name="spotify_monthly_listeners">Spotify · हर महीने %1$s श्रोता</string>
     <string name="spotify_followers">Spotify · %1$s फ़ॉलोअर</string>

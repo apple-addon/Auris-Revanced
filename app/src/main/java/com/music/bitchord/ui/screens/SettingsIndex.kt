@@ -24,7 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.CardMembership
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 internal fun SettingsCategoryIndex(
     onOpen: (String) -> Unit,
     onOpenAudiophiles: () -> Unit,
+    onOpenReplay: () -> Unit,
     onSupport: () -> Unit,
     /** The page open beside the list on a big screen; null on a phone. */
     chosen: String? = null,
@@ -94,7 +95,7 @@ internal fun SettingsCategoryIndex(
         SettingsGroup(topSpacing = between) {
             page(SettingsPage.APPEARANCE, Icons.Rounded.Palette)
             RowDivider()
-            page(SettingsPage.HOME_LIBRARY, Icons.Rounded.Home)
+            IndexRow(Icons.Rounded.BarChart, stringResource(R.string.replay), false, row, onOpenReplay)
             RowDivider()
             page(SettingsPage.STORAGE, Icons.Rounded.Storage)
         }

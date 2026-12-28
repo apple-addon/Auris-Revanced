@@ -30,7 +30,6 @@ enum class SettingsCategory(
     PLAYBACK("playback", R.string.settings_category_playback),
     DOWNLOADS("downloads", R.string.settings_category_downloads),
     NOW_PLAYING("now_playing", R.string.settings_category_now_playing),
-    HOME_LIBRARY("home_library", R.string.settings_category_home_library),
     APPEARANCE("appearance", R.string.settings_category_appearance),
     PERFORMANCE("performance", R.string.settings_category_performance),
     STORAGE("storage", R.string.settings_category_storage),
@@ -67,10 +66,6 @@ enum class SettingsPage(
         listOf(SettingsCategory.APPEARANCE, SettingsCategory.PERFORMANCE, SettingsCategory.LANGUAGE),
     ),
     PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK, SettingsCategory.NOW_PLAYING)),
-    HOME_LIBRARY(
-        R.string.settings_category_home_library,
-        listOf(SettingsCategory.HOME_LIBRARY),
-    ),
     STORAGE(R.string.settings_category_storage, listOf(SettingsCategory.STORAGE, SettingsCategory.DATA)),
     ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
     ;
@@ -121,6 +116,7 @@ object SettingsCatalog {
             "playback.play_next_on_swipe",
             "playback.dont_repeat_songs",
             "playback.stop_music_on_close",
+            "playback.blocked_artists",
         ),
         SettingsCategory.DOWNLOADS to listOf(
             "downloads.quality",
@@ -148,13 +144,6 @@ object SettingsCatalog {
             "now_playing.lossless_badge",
             "now_playing.hires_badge",
             "now_playing.transport_smoothness",
-        ),
-        SettingsCategory.HOME_LIBRARY to listOf(
-            "home_library.show_flow_on_home",
-            "home_library.shelf_order",
-            "home_library.show_replay",
-            "home_library.sort",
-            "home_library.blocked_artists",
         ),
         SettingsCategory.APPEARANCE to listOf(
             "appearance.theme",

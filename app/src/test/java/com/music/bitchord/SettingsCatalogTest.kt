@@ -87,7 +87,6 @@ class SettingsCatalogTest {
             "appearance.reduce_dynamic_blur",
             "appearance.liquid_glass",
             "performance.high_performance_mode",
-            "home_library.show_flow_on_home",
         )
         for (id in formerlyDuplicated) {
             assertEquals(
@@ -130,8 +129,7 @@ class SettingsCatalogTest {
             "now_playing.hide_song_status", "now_playing.colors", "now_playing.text_glow",
             "now_playing.show_lyrics", "now_playing.next_track_status", "now_playing.upgrade_badge",
             "now_playing.lossless_badge", "now_playing.hires_badge", "now_playing.transport_smoothness",
-            "home_library.show_flow_on_home", "home_library.shelf_order", "home_library.show_replay",
-            "home_library.sort", "home_library.blocked_artists",
+            "playback.blocked_artists",
             "appearance.theme", "appearance.fonts", "appearance.script_fonts",
             "appearance.liquid_glass", "appearance.liquid_glass_intensity", 
             "appearance.reduce_animation", "appearance.reduce_dynamic_blur",

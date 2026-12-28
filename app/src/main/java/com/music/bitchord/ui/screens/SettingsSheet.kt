@@ -150,7 +150,6 @@ fun SettingsScreen(
     /** The back swipe over an open category, which leans that page alone. */
     categoryBack: com.music.bitchord.PageBackGesture? = null,
     /** Brings a Spotify playlist into the account's own playlists. */
-    onImportPlaylists: () -> Unit = {},
     /** On a big screen: the page beside the list when it is none of the categories. */
     beside: SettingsBeside? = null,
 ) {
@@ -176,7 +175,6 @@ fun SettingsScreen(
             category = category,
             onOpenCategory = onOpenCategory,
             categoryBack = categoryBack,
-            onImportPlaylists = onImportPlaylists,
         ) }
         // The same shape as `BigScreen.oneRow` on a phone: its head stands beside the buttons.
         val low = com.music.bitchord.ui.theme.windowHeightDp() < 480.dp && com.music.bitchord.ui.theme.windowWidthDp() >= 640.dp
@@ -209,7 +207,6 @@ fun SettingsScreen(
                 onShowUpdate = onShowUpdate,
                 onOpenCategory = onOpenCategory,
                 categoryBack = categoryBack,
-                onImportPlaylists = onImportPlaylists,
                 onAudioHubOpenChange = {},
                 contentPadding = contentPadding,
                 modifier = Modifier.fillMaxSize(),
@@ -240,7 +237,6 @@ fun SettingsScreen(
                     onShowUpdate = onShowUpdate,
                     onOpenCategory = onOpenCategory,
                     categoryBack = null,
-                    onImportPlaylists = onImportPlaylists,
                     onAudioHubOpenChange = onAudioHubOpenChange,
                     contentPadding = padding,
                     category = shown,
@@ -396,7 +392,6 @@ private fun SettingsPane(
     /** The back swipe over an open category, which leans that page alone. */
     categoryBack: com.music.bitchord.PageBackGesture? = null,
     /** Brings a Spotify playlist into the account's own playlists. */
-    onImportPlaylists: () -> Unit = {},
     /** The category open beside this list, on a big screen. */
     chosen: String? = null,
     /** A category beside the list: it has neither a search field nor a way back of its own. */
@@ -661,6 +656,7 @@ private fun SettingsPane(
             SettingsCategoryIndex(
                 chosen = chosen,
                 onOpen = onOpenCategory,
+                onOpenReplay = onOpenReplay,
                 onOpenAudiophiles = {
                     onAudioEditor(
                         com.music.bitchord.ui.audio.AudioEditorTarget.Page(
@@ -723,6 +719,7 @@ private fun SettingsPane(
                 search = search,
                 sheets = sheets,
             )
+            BlockedArtistsSetting(search, sheets)
         }
         if (shows(SettingsCategory.NOW_PLAYING)) SettingsPlace(SettingsCategory.NOW_PLAYING) {
             NowPlayingSettings(
@@ -731,14 +728,6 @@ private fun SettingsPane(
                 windowWidth = windowWidth,
                 onLyricsSources = onLyricsSources,
                 onTranslationLanguage = onTranslationLanguage,
-            )
-        }
-        if (shows(SettingsCategory.HOME_LIBRARY)) SettingsPlace(SettingsCategory.HOME_LIBRARY) {
-            HomeLibrarySettings(
-                search = search,
-                sheets = sheets,
-                onImportPlaylists = onImportPlaylists,
-                onOpenReplay = onOpenReplay,
             )
         }
         if (shows(SettingsCategory.STORAGE)) SettingsPlace(SettingsCategory.STORAGE) {
@@ -1149,7 +1138,6 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.PLAYBACK -> Icons.Rounded.PlayArrow
         SettingsCategory.DOWNLOADS -> Icons.Rounded.Download
         SettingsCategory.NOW_PLAYING -> Icons.Rounded.MusicNote
-        SettingsCategory.HOME_LIBRARY -> Icons.Rounded.Home
         SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
         SettingsCategory.PERFORMANCE -> Icons.Rounded.Speed
         SettingsCategory.STORAGE -> Icons.Rounded.Storage

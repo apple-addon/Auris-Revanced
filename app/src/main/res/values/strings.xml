@@ -88,7 +88,6 @@
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_category_now_playing">Now Playing</string>
-    <string name="settings_category_home_library">Home &amp; library</string>
     <string name="settings_category_appearance">Appearance</string>
     <string name="settings_category_performance">Performance</string>
     <string name="settings_category_storage">Storage</string>
@@ -205,7 +204,6 @@
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="animated_cover_cellular">Play animated cover over cellular</string>
     <string name="replay">Replay</string>
-    <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
     <string name="your_replay">Your Replay</string>
     <string name="export_data">Export data</string>
     <string name="export_data_subtitle">Settings, playlists and presets made on this phone, listening history</string>
@@ -978,9 +976,7 @@
     <string name="custom_upgrade_badge">Quality upgrade badge</string>
     <string name="custom_upgrade_badge_help">Shows a badge while a better copy of the track is still being looked for.</string>
     <string name="custom_use_artwork">Use artwork</string>
-    <string name="custom_library_sort">Show-all order</string>
     <string name="change">Change</string>
-    <string name="sort_title_asc">Title A–Z</string>
     <string name="sort_title_desc">Title Z–A</string>
     <string name="spotify_monthly_listeners">Spotify · %1$s monthly listeners</string>
     <string name="spotify_followers">Spotify · %1$s followers</string>

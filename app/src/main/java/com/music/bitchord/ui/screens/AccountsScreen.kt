@@ -6,10 +6,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import com.music.bitchord.ui.components.MenuAnchor
 import com.music.bitchord.ui.components.AnchoredMenu
@@ -229,7 +225,10 @@ internal fun AccountsPage(
     }
 }
 
-/** Who is signed in, in the middle of Settings' first page: their picture, name and Apple Music handle. */
+/**
+ * Who is signed in, in the middle of Settings' first page: their picture and name, and the date the plan ends. Their "@name" is
+ * under Accounts only (2026-12-28, the user: "keep expiry date only").
+ */
 @Composable
 internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
     val context = LocalContext.current
@@ -252,13 +251,11 @@ internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null, picture: Dp = 4
     val ends = plan?.takeIf { it.active && it.expiry > 0L }?.let {
         stringResource(R.string.addon_expires_at, android.text.format.DateUtils.formatDateTime(context, it.expiry * 1000L, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH))
     }
-    val handle = appleFace?.handle?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: session?.email.orEmpty().takeIf { appleFace == null }
     AccountHeader(
         name = appleFace?.name?.takeIf { it.isNotBlank() }
             ?: session?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.accounts),
-        about = listOfNotNull(handle, ends).filter { it.isNotBlank() }
-            .ifEmpty { if (hasAppleAddon) listOf(stringResource(R.string.provider_apple)) else emptyList() },
+        about = ends,
         onClick = onOpen,
         beside = beside,
         picture = picture,
@@ -285,7 +282,7 @@ internal fun SideMenuListener(onOpen: () -> Unit) {
 }
 
 @Composable
-private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
+private fun AccountHeader(name: String, about: String?, onClick: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
     // At the head of a big screen's list they stand in one row, and the whole list has room under them. On a phone's
     // side too, beside the way back: there picture over name left room for one row of the settings (2026-12-28).
     if (beside != null) {
@@ -308,8 +305,8 @@ private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                for (part in about) Text(
-                    text = part,
+                if (about != null) Text(
+                    text = about,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = if (picture > 50.dp) 13.5.sp else 12.5.sp, lineHeight = if (picture > 50.dp) 18.sp else 16.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -338,31 +335,15 @@ private fun AccountHeader(name: String, about: List<String>, onClick: () -> Unit
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),
         )
-        if (about.isNotEmpty()) BoxWithConstraints(contentAlignment = Alignment.Center) {
-            val style = MaterialTheme.typography.bodyMedium
-            val room = rememberTextMeasurer()
-                .measure(aboutOnOneLine(about), style, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                for (part in aboutLines(about, room, LocalLayoutDirection.current == LayoutDirection.Rtl)) Text(
-                    text = part,
-                    style = style,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        if (about != null) Text(
+            text = about,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
-
-private fun aboutOnOneLine(about: List<String>): String = about.joinToString(" · ")
-
-/**
- * Side by side where there is room: on a narrower phone the date a plan ends was cut off. In Urdu always a line
- * each: beside the address, which is read the other way, the day of the date changed its place.
- */
-internal fun aboutLines(about: List<String>, room: Boolean, rtl: Boolean): List<String> =
-    if (room && !rtl) listOf(aboutOnOneLine(about)) else about
 
 /** From a row's edge to its words, past the round mark; the lines between the rows begin there too. */
 private val MARK_SIZE = 34.dp
