@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.slidingPill
+import com.music.bitchord.ui.components.pillPlace
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.components.from
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,13 +39,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -58,9 +57,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.zIndex
-import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.pagePlace
 import com.music.bitchord.ui.motion.pageZoom
@@ -294,9 +290,10 @@ private fun SidePanes(
                 androidx.compose.animation.ContentTransform(androidx.compose.animation.EnterTransition.None, androidx.compose.animation.ExitTransition.None)
             } else {
                 androidx.compose.animation.ContentTransform(
-                    androidx.compose.animation.fadeIn(tween(190, delayMillis = 70)) +
-                        androidx.compose.animation.slideInVertically(tween(260, delayMillis = 70, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 48 },
-                    androidx.compose.animation.fadeOut(tween(70)),
+                    // It starts as the old page is all but gone, and quickly: with both held apart the place stood empty for a blink.
+                    androidx.compose.animation.fadeIn(tween(200, delayMillis = 45, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
+                        androidx.compose.animation.slideInVertically(tween(300, delayMillis = 45, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 40 },
+                    androidx.compose.animation.fadeOut(tween(60)),
                 )
             }
         },
@@ -587,8 +584,6 @@ private fun SettingsPane(
         whole = searchActive || scrollState.value > 0 ||
             motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
     )
-    val uncovered = { categoryBack?.uncovers() == true }
-    PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f), uncovered) { place.value }
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     val side = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
     Column(
@@ -597,7 +592,6 @@ private fun SettingsPane(
             .pageZoom(
                 pageTier,
                 pull = { categoryBack?.pull(pageCategory) ?: 0f },
-                uncovered = uncovered,
                 leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
             ) { place.value }
             .ignoresEarlyTaps { place.value }
@@ -1520,6 +1514,7 @@ internal fun SegmentedControl(
     enabled: Boolean = true,
 ) {
     val haptics = LocalHapticFeedback.current
+    val places = remember { com.music.bitchord.ui.components.PillPlaces() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1529,34 +1524,17 @@ internal fun SegmentedControl(
             // selected pill sat all but flush against the container's own edge,
             // so the two rounded rectangles merged into one shape and the
             // control stopped looking like something with a position in it.
+            .slidingPill(places, selectedIndex, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, corner = 8.dp)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { index, label ->
             val chosen = index == selectedIndex
-            val pill by animateColorAsState(
-                targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    Color.Transparent
-                },
-                animationSpec = tween(160),
-                label = "segmentPill",
-            )
-            val labelColor by animateColorAsState(
-                targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = tween(160),
-                label = "segmentLabel",
-            )
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .pillPlace(places, index)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(pill)
                     .clickable(enabled = enabled) {
                         if (!chosen) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1569,7 +1547,7 @@ internal fun SegmentedControl(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = labelColor,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     // Four segments on a phone leave ~85dp each. "Now Playing"
                     // on one line was clipped to "Now" and the rest of the word
                     // simply vanished — the label has to be allowed to wrap.

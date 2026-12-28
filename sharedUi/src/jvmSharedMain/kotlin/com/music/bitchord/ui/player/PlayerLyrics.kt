@@ -614,7 +614,9 @@ private fun rememberLyricClock(
         if (!isPlaying || !foreground) return@LaunchedEffect
         engine.restart()
         while (true) {
-            withFrameNanos { frameNanos ->
+            withFrameNanos { told ->
+                // The voice does not wait for a late picture, as movements do: see [CalmClock].
+                val frameNanos = told + com.music.bitchord.ui.motion.CalmClock.behind
                 // Readings are stamped on the System.nanoTime clock. The frame
                 // time is that clock too wherever it is a vsync stamp, and is
                 // preferred for being evenly spaced; anywhere it is not, the

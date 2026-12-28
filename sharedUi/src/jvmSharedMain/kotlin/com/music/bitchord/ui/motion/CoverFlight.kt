@@ -146,7 +146,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
 
     /** How much there is to see of the page round the cover and its words: they pass over it, and two texts cannot be read. */
     internal fun restShows(): Float {
-        val flight = flight?.takeIf { it.keepsNames } ?: return 1f
+        val flight = flight ?: return 1f
         val t = 1f - place().coerceIn(0f, 1f)
         return if (flight.returning) smooth(0.7f, 1f, t) else smooth(0.45f, 0.9f, t)
     }
@@ -170,8 +170,8 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         }
     }
 
-    /** The page goes back: its cover to the card, if both can be seen. [pulled] aside by a finger it keeps its words. */
-    internal fun closes(pulled: Boolean) {
+    /** The page goes back: its cover to the card, if both can be seen. */
+    internal fun closes() {
         waiting = null
         if (flight != null) return
         val from = origin ?: return
@@ -180,7 +180,6 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         if (head.wide || !head.ready() || !mostlyIn(now, flights.layerAt?.let { Rect(it.positionInWindow(), it.size.toSize()) } ?: return)) return
         flight = Flight(flights, this, from.rect, from.corner, returning = true).also {
             it.stood = now
-            it.keepsNames = !pulled
             flights.under += it
             // In this very frame, or the page's own cover is seen under the one that leaves it.
             it.takeHead()
@@ -194,7 +193,6 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
     var cover: FlightNode? = null
         private set
     var over = false
-    var keepsNames = true
 
     /** On the way back: where the head was seen when it left. */
     var stood: Rect? = null
@@ -222,7 +220,7 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
         val head = page.head ?: return
         if (head.wide) return
         head.give(headLayer)
-        if (keepsNames) page.names.forEach { name -> name.give(nameLayers.getOrPut(name) { layer() }) }
+        page.names.forEach { name -> name.give(nameLayers.getOrPut(name) { layer() }) }
     }
 
     /** The page has a wide picture now, and shows its own words. */
@@ -290,7 +288,7 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
         if (carded) cover?.aloft = true
         if (headed) head?.aloft = true
 
-        if (wide != null || !keepsNames) return
+        if (wide != null) return
         // One piece with the cover: at its distance and its size.
         val by = rect.width / to.width
         val named = if (returning) smooth(0.62f, 0.95f, t) else smooth(0.3f, 0.8f, t)
@@ -518,11 +516,10 @@ fun Modifier.flightPage(page: FlightPage?): Modifier {
 }
 
 /**
- * A page over the tabs as it comes and goes: [place] as in [PageZoom], [goes] once it is on its way back, [pulled] if a finger
- * pulled it aside.
+ * A page over the tabs as it comes and goes: [place] as in [PageZoom], [goes] once it is on its way back.
  */
 @Composable
-fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean, pulled: () -> Boolean) {
+fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
     if (page == null) return
     page.place = place
     val began = remember(page) { booleanArrayOf(false) }
@@ -531,7 +528,7 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean, pulled: () ->
             began[0] = true
             if (place() == 1f) page.opens()
         }
-        if (goes && !page.goes) page.closes(pulled())
+        if (goes && !page.goes) page.closes()
         page.goes = goes
     }
     val flight = page.flight ?: return

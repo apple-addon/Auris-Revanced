@@ -188,13 +188,16 @@ private fun Under(texts: List<String>, dark: Boolean) = Row(Modifier.fillMaxWidt
     texts.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = ink(dark).copy(alpha = 0.45f), maxLines = 1) }
 }
 
-/** They grow once, from the foot, when they first come into sight. */
+/** They grow from the foot when they first come into sight, and when they are the bars of another period. */
 @Composable
 private fun Bars(values: List<Long>, chosen: Int, dark: Boolean, tall: Int, says: String, onChoose: (Int) -> Unit) {
     val ink = ink(dark)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val grown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { grown.animateTo(1f, tween(620, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(values.size) {
+        grown.snapTo(0f)
+        grown.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+    }
     val most = remember(values) { values.maxOrNull()?.coerceAtLeast(1L) ?: 1L }
     fun nth(index: Int) = if (rtl) values.lastIndex - index else index
     Box(

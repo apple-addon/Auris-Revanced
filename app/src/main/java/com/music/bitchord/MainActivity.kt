@@ -12,10 +12,8 @@ import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.appText
-import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.uiText
 import com.music.bitchord.ui.motion.LocalPageTier
-import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.PageZoom
 import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.landOn
@@ -24,7 +22,6 @@ import com.music.bitchord.ui.motion.pageStack
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.motion.rememberPagePlace
 import com.music.bitchord.ui.motion.resolvePageTier
-import com.music.bitchord.ui.components.findActivity
 import com.music.bitchord.ui.components.PageHold
 import com.music.bitchord.ui.components.held
 import com.music.bitchord.ui.components.holdOnTouch
@@ -35,9 +32,6 @@ import androidx.compose.ui.res.vectorResource
 import android.Manifest
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -56,7 +50,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -207,7 +200,6 @@ import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.ui.screens.ListenTogetherScreen
 import com.music.bitchord.ui.screens.PartyServerEditor
 import com.music.bitchord.ui.screens.SettingsScreen
-import com.music.bitchord.ui.screens.AudiophileAudioScreen
 import com.music.bitchord.ui.screens.SourceEditorAlert
 import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
@@ -377,7 +369,6 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
@@ -3894,10 +3885,9 @@ private fun BitChordApp(
             }
         }
         PulledPageCovers(pageBack)
-        // The back gesture follows the finger: the pushed page shrinks and
-        // leans away from the edge being swiped, the way Android's own
-        // back preview does, and lifting the finger lets it slide off with
-        // the ordinary pop. A gesture let go of early springs back.
+        // The back gesture follows the finger: the pushed page shrinks in its
+        // place, and lifting the finger closes it exactly as the button does.
+        // A gesture let go of early springs back.
         androidx.activity.compose.PredictiveBackHandler(
             enabled = detail != null && !nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
                 !nav.showReplay,
@@ -3959,10 +3949,7 @@ private fun BitChordApp(
             if (nav.settingsSubScreen == "sources") nav.settingsSubScreen = null
         }
         // Settings, its categories, Accounts and Sources follow the finger
-        // back the way a pushed album page does (see the handler above): the
-        // page shrinks and leans away from the edge, lifting the finger lets
-        // it slide off with the ordinary pop, and a swipe let go of early
-        // springs back. They used to sit still under the swipe and jump at
+        // back the way a pushed album page does (see the handler above). They used to sit still under the swipe and jump at
         // the end of it, each page a different way (2026-12-22, user).
         // Composed after their plain handlers, so this one answers first;
         // anything it does not cover still falls through to them.
@@ -4829,15 +4816,6 @@ private fun BitChordApp(
                     inputs = pageInputs,
                     motionMode = motionMode,
                 )
-                if (tabsPresent) {
-                    PageShade(
-                        pageTier,
-                        light = MaterialTheme.colorScheme.background.luminance() > 0.5f,
-                        uncovered = pageBack::uncovers,
-                    ) {
-                        keptTabs.place?.value ?: 0f
-                    }
-                }
                 AnimatedContent(
                     targetState = stackKey,
                     // Through [latestTransitionSpec]: AnimatedContent keeps the
@@ -4855,7 +4833,6 @@ private fun BitChordApp(
                     label = "content",
                 ) { key ->
                     if (key == TABS_HOST_KEY) {
-                        keptTabs.uncovered = pageBack::uncovers
                         keptTabs.leaving = { transition.targetState != androidx.compose.animation.EnterExitState.Visible }
                         KeptTabsStandIn(
                             kept = keptTabs,
@@ -4913,7 +4890,6 @@ private fun BitChordApp(
                             flightPage,
                             place = { place.value },
                             goes = pageTransition.targetState == androidx.compose.animation.EnterExitState.PostExit && pageDirection < 0,
-                            pulled = pageBack::uncovers,
                         )
                         CompositionLocalProvider(
                             com.music.bitchord.ui.motion.LocalPageRest provides pageRest,
@@ -4927,7 +4903,6 @@ private fun BitChordApp(
                                 .pageZoom(
                                     pageTier,
                                     pull = { if (reducePlayerMotion) 0f else pageBack.pull(key) },
-                                    uncovered = pageBack::uncovers,
                                     leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
                                 ) { place.value }
                                 .ignoresEarlyTaps { place.value }
@@ -4942,7 +4917,6 @@ private fun BitChordApp(
                             RootPage(key = key, inputs = shownInputs)
                         }
                         }
-                        PageShade(pageTier, light = pageFill.luminance() > 0.5f, uncovered = pageBack::uncovers) { place.value }
                     }
                 }
                 com.music.bitchord.ui.motion.CoverFlightLayer(coverFlights)
@@ -5010,7 +4984,7 @@ private fun BitChordApp(
                 val twoLists = big.active && nav.showSettings && !nav.replayOverSettings && !nav.showListenTogether
                 // On a phone's side the list's head stands up there as well, and its pages fade by themselves.
                 val lowSettings = !big.active && big.oneRow && settingsRootKey == "settings" && nav.settingsSubScreen == null && !nav.replayOverSettings
-                val topFadeAlpha by remember(
+                val topFade by remember(
                     artistListState,
                     bigPageList,
                     twoLists,
@@ -5043,13 +5017,21 @@ private fun BitChordApp(
                             (header * TOP_FADE_RAMP)).coerceIn(0f, 1f)
                     }
                 }
+                // Another page's shade comes and goes with the page: taken away at once, it laid bare what the page before
+                // had scrolled under the clock, for as long as that page was still seen. Under a finger it follows the list.
+                val topFadeOf = listOf(settingsRootKey, nav.selectedTab)
+                val topFadeAlpha = remember { androidx.compose.animation.core.Animatable(topFade) }
+                LaunchedEffect(topFadeOf) {
+                    topFadeAlpha.animateTo(topFade, androidx.compose.animation.core.tween(if (reducePlayerMotion) 0 else 150))
+                    androidx.compose.runtime.snapshotFlow { topFade }.collect { topFadeAlpha.snapTo(it) }
+                }
                 BottomFadeScrim(
                     pageColor = chromePageColor,
                     livePageColor = { liveChromeColor() },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .rotate(180f)
-                        .graphicsLayer { alpha = topFadeAlpha },
+                        .graphicsLayer { alpha = topFadeAlpha.value },
                 )
 
                 com.music.bitchord.ui.components.OfflineBanner(
@@ -5465,6 +5447,8 @@ private fun BitChordApp(
                         },
                     )
                 }
+
+                com.music.bitchord.ui.components.FaceFlight.Layer()
 
                 // Drawn before the bars so their own glass reads on top of it.
                 BottomFadeScrim(
@@ -10234,9 +10218,6 @@ private class KeptTabs {
     /** Where the tabs stand among the pages; see [PageZoom]. */
     var place: androidx.compose.runtime.State<Float>? by mutableStateOf(null)
 
-    /** Whether a Back swipe is pulling the page in front of them aside. */
-    var uncovered: () -> Boolean = { true }
-
     /** Whether a page is opening over them. */
     var leaving: () -> Boolean = { false }
     var standIns by androidx.compose.runtime.mutableIntStateOf(0)
@@ -10301,8 +10282,10 @@ internal class TabPlace {
 
 /** A phone's width: what a tab's way is measured by on a big screen. */
 private val TAB_SPAN = 400.dp
-private const val TAB_COMES_FROM = 1f / 8f
-private const val TAB_GOES_TO = 1f / 10f
+private const val TAB_COMES_FROM = 1f / 14f
+
+/** The one that goes stays where it is: nothing leaves this app through the side (user, 2026-12-29). */
+private const val TAB_GOES_TO = 0f
 
 /**
  * Every tab visited so far, kept composed. Rebuilding a tab on each switch was
@@ -10403,7 +10386,7 @@ private fun KeptTabPages(
                                 .fillMaxSize()
                                 .onGloballyPositioned { tabsRest.box = it }
                                 .flightPage(flightPage)
-                                .pageZoom(pageTier, uncovered = { kept.uncovered() }, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
+                                .pageZoom(pageTier, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
                                 .graphicsLayer {
                                     // On a big screen a tab comes no further than on a phone, and from below or above
                                     // where the tabs stand under each other.
@@ -10475,9 +10458,6 @@ class PageBackGesture {
 
     /** How far the page called [page] is pulled: read in its layer. */
     fun pull(page: String?): Float = if (page != null && page == key) progress.value else 0f
-
-    /** Whether a page is being pulled aside now, so that the one behind it shows. */
-    fun uncovers(): Boolean = key != null && progress.value > 0f
 
     /** The finger has let go and the page is closing. */
     var released = false

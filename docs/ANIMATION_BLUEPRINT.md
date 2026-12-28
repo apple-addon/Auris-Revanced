@@ -502,7 +502,7 @@ Branch `feat/motion-preview` from `Exclusive-V3`, built 2026-12-23 after you app
 
 - **Closing a page froze the screen** for 72 ms on the POCO and 23 ms on the S24. Its moving cover gave its picture surface back before the page knew it was closing, and the screen waited for the video decoder. `LeavingTextureView` in `CanvasArtworkPlayer.kt` notices in time.
 - **A moving page is a picture of itself** (`CompositingStrategy.Offscreen`, both tiers, only while it moves). Without it two whole pages were painted again in every frame. The budget tier first had the strength put into each thing drawn instead (`ModulateAlpha`); on the S22, same build, alternating: 11.2 late frames an opening with that, 6.0 with the picture.
-- **Budget tier: the page behind is not drawn once the one in front is solid**, except while a Back swipe pulls the front page aside (`uncovered` in `Modifier.pageZoom`).
+- **Budget tier: the page behind is not drawn once the one in front is solid.**
 - **Rows come two a frame** while a page opens, one a frame on the budget tier (`firstFramesOf` in `DetailScreen.kt`); before, all but four came in one frame. The rest of the list waits until the page stands still, is scrolled, or 700 ms have passed.
 - **Rows beyond the screen are made ready before they are scrolled to** (`pageListState()` in `MainActivity.kt`: three quarters of a screen ahead, half behind). The first frame of a fling on the S22 took 52 ms because several rows were built in it.
 - **Moving covers are put away while a page is pulled by a Back swipe** (`PulledPageCovers`): they play behind the window, and the hole they are seen through would show the page behind.
@@ -591,6 +591,19 @@ The user: "why can't we have smooth transitions of the title ... same for the bu
 - What a page is answered while it opens waits until it has all but landed (`heldWhileOpening`): its rows are built in one go, 50 ms on a Tab S9.
 - The constants of the player's paths were found by calculation: no button, name or seek bar crosses another at any moment. `CoverTripTest` holds them to it; change them together.
 - With "reduce motion" nothing flies.
+
+### Smooth everywhere (2026-12-29, second round)
+
+The user: "make the transitions better and smooth", "the page closing has the going to right side wall effect, I don't want that effect anywhere".
+
+- **Nothing leaves through the side.** A page closed by a Back swipe shrinks and fades in its place, exactly as by the button (`zoomed` in `PageMotion.kt`; `TouchThroughInteractionTest.aPageThatClosesStaysInTheMiddle`). Under the finger it shrinks over the app's own colour; the page behind is not shown beside it. A tab that goes stays where it is and only fades (`TAB_GOES_TO` 0). Search results swiped to the next tab fade where the finger left them.
+- **One clock for the whole app** (`ui/motion/CalmClock.kt`, set for every window in `BitChordApplication.moveCalmly`): a picture that came late counts as one on time (17 ms at most), so fades, menus, switches and pills no longer leap over a slow one. At most 160 ms are held back in one movement, so a phone that is always slow is not made slower. Who compares a frame's time with real time adds `CalmClock.behind` (lyrics, `PlayerSheetMotion.calm`).
+- **The app is compiled when it is installed.** The profile lies in the APK a second time as `assets/art-profile/baseline.prof`, where Android's own installer looks: `speed-profile` after a plain install (Tab S9, Android 17); before, every install by adb or browser stayed on `verify` until the phone's next idle night. Put in by `appix-fast-install`. Check: `pm art dump app.appix.music | grep status`.
+- **A pill that glides** (`ui/components/SlidingPill.kt`): Settings' rows of choices and Replay's periods have one pill that moves, with the words in the other colour exactly under it; `slidingLine` for the tabs of Search.
+- **The player's words and queue buttons**: the tile grows out of the middle of the glyph (cross-faded, the glyph was invisible half way).
+- **The account picture** flies between the button and the head of Settings where the way is short (`FaceFlight.kt`, 420 dp at most), and is drawn from memory in a page's first frame.
+- **Other content in one place** (`SoftSwap.kt`): the old is dimmed to 18 %, the new comes up from there; for lists, where an `AnimatedContent` would build both. Replay uses it for its periods.
+- Measuring Back with `input keyevent 4` shows a pause of 60 ms that is not the app's: a key does not wake the screen to 120 Hz, a finger does. Use a swipe.
 
 ## 11. The sandbox and its checks
 

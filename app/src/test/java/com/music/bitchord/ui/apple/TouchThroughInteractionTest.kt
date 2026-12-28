@@ -44,6 +44,7 @@ class TouchThroughInteractionTest {
 
     private var place by mutableFloatStateOf(0f)
     private var leaving by mutableStateOf(false)
+    private var pulled by mutableFloatStateOf(0f)
     private var behind = 0
     private var front = 0
 
@@ -53,15 +54,30 @@ class TouchThroughInteractionTest {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageZoom(PageTier.FLAGSHIP, leaving = { leaving }) { place }
+                    .pageZoom(PageTier.FLAGSHIP, pull = { pulled }, leaving = { leaving }) { place }
                     .ignoresEarlyTaps { place },
-            ) { Box(Modifier.fillMaxSize().clickable { front++ }) }
+            ) { Box(Modifier.fillMaxSize().testTag("page").clickable { front++ }) }
         }
     }
 
     private fun tap() {
         compose.onNodeWithTag("both").performTouchInput { click(Offset(width * 0.4f, height * 0.6f)) }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun aPageThatClosesStaysInTheMiddle() {
+        // Swiped back, it went off to the right and into the wall there (user, 2026-12-29).
+        twoPages()
+        for (pull in listOf(0f, 0.5f, 1f)) for (at in listOf(0f, 0.1f, 0.3f)) {
+            pulled = pull
+            place = at
+            compose.waitForIdle()
+            val whole = compose.onNodeWithTag("both").fetchSemanticsNode().boundsInRoot
+            val page = compose.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot
+            assertEquals("pulled $pull at $at", whole.center.x, page.center.x, 0.6f)
+            assertEquals("pulled $pull at $at", whole.center.y, page.center.y, 0.6f)
+        }
     }
 
     @Test

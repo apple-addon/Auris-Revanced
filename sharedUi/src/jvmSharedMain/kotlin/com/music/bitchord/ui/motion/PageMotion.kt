@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.motion
 
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,9 +26,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -99,8 +97,6 @@ object PageZoom {
     private const val OVER_FROM = 0.92f
     private const val OVER_FROM_BUDGET = 0.96f
     private const val UNDER_TO = 0.96f
-    private const val SHADE_DARK = 0.45f
-    private const val SHADE_LIGHT = 0.20f
 
     /** A page's corners as it opens, and under a Back swipe; hidden by the screen's own at rest. */
     internal const val OPEN_CORNER = 28f
@@ -141,11 +137,6 @@ object PageZoom {
         else -> 1f
     }
 
-    /** How dark a page behind another gets. The budget tier leaves it alone. */
-    fun shade(place: Float, tier: PageTier, light: Boolean): Float =
-        if (place >= 0f || tier != PageTier.FLAGSHIP) 0f
-        else (if (light) SHADE_LIGHT else SHADE_DARK) * ramp(-place, 0f, 0.6f)
-
     internal fun ramp(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
 }
 
@@ -167,8 +158,8 @@ class PageFade {
     private var now = 0f
     private var floorNow = 0f
 
-    /** At [place]: 0 is on screen, 1 or -1 is gone. [held] keeps the page whole, as under a Back swipe. */
-    fun strength(place: Float, held: Boolean = false): Float {
+    /** At [place]: 0 is on screen, 1 or -1 is gone. */
+    fun strength(place: Float): Float {
         val far = abs(place).coerceAtMost(1f)
         if (last.isNaN()) {
             last = far
@@ -188,13 +179,6 @@ class PageFade {
             last = far
         }
         when {
-            held -> {
-                from = far
-                had = 1f
-                hadFloor = 1f
-                now = 1f
-                floorNow = 1f
-            }
             far <= 0f -> { now = 1f; floorNow = 1f }
             far >= 1f -> { now = 0f; floorNow = 0f }
             comes -> {
@@ -280,8 +264,6 @@ fun Modifier.ignoresEarlyTaps(place: () -> Float): Modifier = pointerInput(Unit)
 fun Modifier.pageZoom(
     tier: PageTier,
     pull: () -> Float = { 0f },
-    /** Whether the page in front is being pulled away, so that this one shows beside it. */
-    uncovered: () -> Boolean = { false },
     /** Whether it is on its way out, to either side. */
     leaving: () -> Boolean = { false },
     /** For a page that opens over everything by itself: its colour, which hides what is under it first. */
@@ -291,7 +273,7 @@ fun Modifier.pageZoom(
     val fade = remember { PageFade() }
     return letsTouchesThrough { PageZoom.letsThrough(place(), leaving()) }
         .then(if (floor.isSpecified) Modifier.pageFloor(fade, floor, place) else Modifier)
-        .zoomed(tier, fade, pull, uncovered, place)
+        .zoomed(tier, fade, pull, place)
 }
 
 private fun Modifier.pageFloor(fade: PageFade, colour: Color, place: () -> Float): Modifier = drawBehind {
@@ -303,20 +285,17 @@ private fun Modifier.zoomed(
     tier: PageTier,
     fade: PageFade,
     pull: () -> Float,
-    uncovered: () -> Boolean,
     place: () -> Float,
 ): Modifier = graphicsLayer {
     val at = place()
     val pulled = pull().coerceIn(0f, 1f)
-    val swiped = uncovered()
-    val solid = fade.strength(at, held = at != 0f && swiped)
+    val solid = fade.strength(at)
     if (at == 0f && pulled == 0f) return@graphicsLayer
     alpha = solid
     // Gone already: spared drawing the screen twice.
     if (solid <= 0f) return@graphicsLayer
-    // The page a Back swipe has pulled aside goes off to the side, whole: the one behind it is seen already, and
-    // fading out over it left the two to be read through each other (2026-12-26).
-    if (at > 0f && swiped) translationX = this.size.width * at
+    // In place, whoever closes it: a swiped page went off to the side and pushed into the wall there (user, 2026-12-29).
+    // Under the finger it shrinks over the app's own colour, and the page behind comes once this one is gone.
     val size = PageZoom.scale(at, tier) * (1f - PageZoom.PULL_SHRINK * pulled)
     scaleX = size
     scaleY = size
@@ -329,22 +308,6 @@ private fun Modifier.zoomed(
         shape = RoundedCornerShape(corner.dp)
         clip = true
     }
-}
-
-/**
- * The shade over the page a Back swipe uncovers. A layer of its own, so the page is not drawn again for it.
- * Only then: in any other change the page behind is gone by itself, and the shade was a grey dip between two
- * pages of a light theme.
- */
-@Composable
-fun PageShade(tier: PageTier, light: Boolean, modifier: Modifier = Modifier, uncovered: () -> Boolean, place: () -> Float) {
-    if (tier != PageTier.FLAGSHIP) return
-    Box(
-        modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = if (uncovered()) PageZoom.shade(place(), tier, light) else 0f }
-            .background(Color.Black),
-    )
 }
 
 /**
@@ -380,8 +343,8 @@ fun pageStack(back: Boolean): ContentTransform =
 fun contentSwap(mode: MotionMode, tier: PageTier): ContentTransform = if (mode == MotionMode.OFF) {
     EnterTransition.None togetherWith ExitTransition.None
 } else {
-    val out = 60
-    fadeIn(tween(if (tier == PageTier.FLAGSHIP) 150 else 90, delayMillis = out)) togetherWith fadeOut(tween(out))
+    // The new one starts as the old one is all but gone, and quickly: a slow start left the place empty for a blink.
+    fadeIn(tween(if (tier == PageTier.FLAGSHIP) 170 else 100, delayMillis = 45, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(60))
 }
 
 /** The place of a page that opens over everything by itself, without an `AnimatedContent`. */

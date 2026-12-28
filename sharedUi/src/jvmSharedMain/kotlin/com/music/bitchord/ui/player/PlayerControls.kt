@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1754,25 +1755,25 @@ private fun BottomGlyph(
             // Lit, BitChord's way: a rounded square tile with the glyph cut out
             // of it, the artwork showing through. The glyph is drawn first and
             // the tile over it with SrcOut, which keeps the tile only where the
-            // glyph is not. Turning on and off, that picture and the plain
-            // glyph change places. A layer of its own only while there is any
-            // tile, so an unlit glyph costs nothing.
+            // glyph is not. Turning on and off, the tile grows out of the middle
+            // and back into it: outside it the glyph is plain, inside it is cut
+            // out. Faded into each other, white on nothing and nothing on white,
+            // the glyph was gone half way (2026-12-29). A layer of its own only
+            // while there is any tile, so an unlit glyph costs nothing.
             .then(
                 if (cutOut) {
                     Modifier.drawWithContent {
                         val on = lit.value.coerceIn(0f, 1f)
-                        if (on < 1f) throughLayer((1f - on) * restAlpha) { drawContent() }
-                        if (on > 0f) throughLayer(on) {
+                        val side = BOTTOM_ACTIVE_TILE_SIZE.toPx() * on
+                        val corner = CornerRadius(BOTTOM_ACTIVE_TILE_CORNER.toPx() * (2f - on) * on)
+                        val from = Offset((size.width - side) / 2f, (size.height - side) / 2f)
+                        if (on < 1f) throughLayer(restAlpha) {
                             drawContent()
-                            val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
-                            val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
-                            drawRoundRect(
-                                color = tileColor,
-                                topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
-                                size = Size(side, side),
-                                cornerRadius = CornerRadius(corner, corner),
-                                blendMode = BlendMode.SrcOut,
-                            )
+                            drawRoundRect(Color.Black, from, Size(side, side), corner, blendMode = BlendMode.Clear)
+                        }
+                        if (on > 0f) throughLayer(1f) {
+                            clipRect(from.x, from.y, from.x + side, from.y + side) { this@drawWithContent.drawContent() }
+                            drawRoundRect(tileColor, from, Size(side, side), corner, blendMode = BlendMode.SrcOut)
                         }
                     }
                 } else {

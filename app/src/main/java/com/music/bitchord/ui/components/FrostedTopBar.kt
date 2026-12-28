@@ -26,7 +26,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -522,11 +521,14 @@ fun TopBarAccountButton(
     val unread = accountUpkeep()
     val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings)
     IconButton(
-        onClick = onOpen,
+        onClick = {
+            FaceFlight.leaves()
+            onOpen()
+        },
         // A picture alone: a screen reader had nothing to say for it.
         modifier = modifier.semantics { contentDescription = name },
     ) {
-        androidx.compose.foundation.layout.Box {
+        androidx.compose.foundation.layout.Box(with(FaceFlight) { Modifier.faceButton() }) {
             AppleAccountAvatar(size = AVATAR_SIZE)
             if (unread > 0) {
                 androidx.compose.foundation.layout.Box(

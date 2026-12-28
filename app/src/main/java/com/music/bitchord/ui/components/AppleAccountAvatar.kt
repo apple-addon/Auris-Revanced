@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +63,11 @@ fun AppleAccountAvatar(
             .thumbnailBorder(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (letter != null) {
+        // The picture as it was last drawn, wherever that was: a page that opens has it in its first frame.
+        val known = lastFace?.takeIf { it.first == photo }?.second
+        if (known != null) {
+            Image(known, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else if (letter != null) {
             Text(
                 text = letter.toString(),
                 color = MaterialTheme.colorScheme.onSurface,
@@ -82,8 +88,12 @@ fun AppleAccountAvatar(
                 model = photo,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { done -> if (known == null) lastFace = photo to done.painter },
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
+
+/** The account picture that was drawn last, by its address. */
+private var lastFace: Pair<String, androidx.compose.ui.graphics.painter.Painter>? by androidx.compose.runtime.mutableStateOf(null)

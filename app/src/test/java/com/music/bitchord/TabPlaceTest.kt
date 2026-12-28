@@ -24,13 +24,17 @@ class TabPlaceTest {
     }
 
     @Test
-    fun aTabComesFromItsSideAndLeavesTheOther() {
+    fun aTabComesFromItsSideAndTheOneThatGoesStaysWhereItIs() {
         val coming = TabPlace().apply { come(1f) }
-        assertEquals(125f, coming.shift(1000f), 0.01f)
+        assertEquals(1000f / 14f, coming.shift(1000f), 0.01f)
         assertEquals(0f, coming.strength(), 0f)
         val leaving = TabPlace().apply { jump(0f) }
         assertEquals(1f, leaving.strength(), 0f)
         assertEquals(-1f, leaving.leave(-1f), 0f)
+        // Nothing leaves through the side of the screen (user, 2026-12-29): it only fades.
+        leaving.jump(-1f)
+        assertEquals(0f, leaving.shift(1000f), 0f)
+        assertEquals(0f, leaving.strength(), 0f)
     }
 
     @Test

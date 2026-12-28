@@ -1,13 +1,14 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.runtime.remember
+import com.music.bitchord.ui.components.slidingPill
+import com.music.bitchord.ui.components.pillPlace
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import com.music.bitchord.ui.inOrder
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,6 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.stats.ReplayPeriod
-import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.MeshGradientBackground
@@ -108,7 +108,9 @@ fun ReplayScreen(
     landingPage: ReplayStoryPage = ReplayStoryPage.INTRO,
 ) {
     val context = LocalContext.current
-    val summary = state.summary
+    // Another period comes up in the place of the last one; newer numbers of the same one are simply there.
+    val swap = com.music.bitchord.ui.motion.rememberSoftSwap(state.summary, kind = state.summary?.period)
+    val summary = swap.value
     val leadArtwork = summary?.songs?.firstOrNull()?.song?.thumbnailUrl
     val palette = rememberArtworkColors(leadArtwork)
     val topSongs = stringResource(R.string.top_songs)
@@ -167,19 +169,20 @@ fun ReplayScreen(
                 contentPadding = contentPadding,
             ) {
                 item("heading") { Heading(state, onPeriodChange, dark, wide, inPage) }
+                fun soft(key: String, content: @Composable () -> Unit) = item(key = key) { Box(with(swap) { Modifier.swapped() }) { content() } }
 
                 when {
-                    state.loading && summary == null -> item("loading") {
+                    state.loading && summary == null -> soft("loading") {
                         Box(Modifier.fillMaxWidth().padding(64.dp), Alignment.Center) {
                             CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
                         }
                     }
-                    summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
+                    summary == null || summary.isEmpty -> soft("empty") { EmptyReplay(state.period, dark) }
                     else -> {
-                        item("hero") {
+                        soft("hero") {
                             ReplayHero(summary, dark, wide, onPlay = { onOpenStory(ReplayStoryPage.INTRO) }, onShare = onShare, modifier = inPage)
                         }
-                        item("cards") {
+                        soft("cards") {
                             ReplayCardRow(
                                 // The minutes stand above, larger.
                                 cards = summary.cards(context).filter { it.page != ReplayStoryPage.MINUTES },
@@ -210,16 +213,16 @@ fun ReplayScreen(
                         val hours: @Composable () -> Unit = { ListeningHours(summary, dark) }
                         val steps: @Composable () -> Unit = { Milestones(summary, dark) }
                         if (wide) {
-                            item("songs") { Beside(inPage, songs) { artists(); albums() } }
-                            item("hours") { Beside(inPage, hours, steps) }
+                            soft("songs") { Beside(inPage, songs) { artists(); albums() } }
+                            soft("hours") { Beside(inPage, hours, steps) }
                         } else {
-                            item("songs") { Box(inPage) { songs() } }
-                            item("artists") { Box(inPage) { artists() } }
-                            item("albums") { Box(inPage) { albums() } }
-                            item("hours") { Box(inPage) { hours() } }
-                            item("steps") { Box(inPage) { steps() } }
+                            soft("songs") { Box(inPage) { songs() } }
+                            soft("artists") { Box(inPage) { artists() } }
+                            soft("albums") { Box(inPage) { albums() } }
+                            soft("hours") { Box(inPage) { hours() } }
+                            soft("steps") { Box(inPage) { steps() } }
                         }
-                        item("numbers") { Numbers(summary, dark, inPage) }
+                        soft("numbers") { Numbers(summary, dark, inPage) }
                     }
                 }
             }
@@ -274,32 +277,28 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
 private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Unit, dark: Boolean) {
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
+    val places = remember { com.music.bitchord.ui.components.PillPlaces() }
     Row(
         // Large text makes the three wider than the page; they move then.
         Modifier
             .horizontalScroll(rememberScrollState())
             .clip(RoundedCornerShape(12.dp))
             .background(textColor.copy(alpha = 0.10f))
+            .slidingPill(places, selected.ordinal, textColor.copy(alpha = 0.92f), if (dark) Color.Black else Color.White, corner = 10.dp)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        ReplayPeriod.entries.forEach { period ->
-            val active = period == selected
-            val background by animateColorAsState(
-                if (active) textColor.copy(alpha = 0.92f) else Color.Transparent,
-                tween(160),
-                label = "periodChip",
-            )
+        ReplayPeriod.entries.forEachIndexed { index, period ->
             Text(
                 text = period.localizedChip(context),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.W700,
                 maxLines = 1,
                 softWrap = false,
-                color = if (active) if (dark) Color.Black else Color.White else textColor.copy(alpha = 0.75f),
+                color = textColor.copy(alpha = 0.75f),
                 modifier = Modifier
+                    .pillPlace(places, index)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(background)
                     .clickable { onSelect(period) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )

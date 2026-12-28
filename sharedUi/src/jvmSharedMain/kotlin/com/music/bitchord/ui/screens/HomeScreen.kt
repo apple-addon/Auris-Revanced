@@ -1556,7 +1556,7 @@ internal fun NewShelfCard(
     logo: DrawableResource? = null,
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.longPressMenuClickable(onClick = onClick, onLongClick = null),
     ) {
         Box(
             modifier = Modifier
@@ -1648,7 +1648,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
  */
 @Composable
 private fun ReplayPickCard(onClick: () -> Unit) {
-    Column(modifier = Modifier.width(SHELF_CARD_WIDTH).clickable(onClick = onClick)) {
+    Column(modifier = Modifier.width(SHELF_CARD_WIDTH).longPressMenuClickable(onClick = onClick, onLongClick = null)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()

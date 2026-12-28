@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.slidingLine
+import com.music.bitchord.ui.components.pillPlace
+import com.music.bitchord.ui.components.PillPlaces
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import com.music.bitchord.ui.components.tileClickable
 import com.music.bitchord.ui.components.besideMenuButton
 import com.music.bitchord.ui.components.songColumns
 import com.music.bitchord.ui.components.itemsInColumns
@@ -1580,16 +1586,18 @@ private fun SearchFilterTabs(
     if (appleStyle) {
         // content_layout_search2_results: a scrollable 15sp tab strip with a
         // 2dp pink indicator, not the pill row used by the other sources.
+        val places = remember { PillPlaces() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .verticalShelfPassThrough()
+                .slidingLine(places, availableFilters.indexOf(filter).coerceAtLeast(0), MaterialTheme.colorScheme.primary, 2.dp)
                 .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            availableFilters.forEach { entry ->
+            availableFilters.forEachIndexed { index, entry ->
                 val selected = entry == filter
                 val label = appleTitle(if (entry == SearchFilter.ALL) "Top Results" else entry.label)
                 Column(
@@ -1598,29 +1606,25 @@ private fun SearchFilterTabs(
                             if (!selected) haptics.play(Haptic.Select)
                             onFilterChange(entry)
                         }
-                        .padding(bottom = 4.dp),
+                        .padding(bottom = 4.dp)
+                        .pillPlace(places, index),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val ink by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tween(180),
+                        label = "searchTab",
+                    )
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = AppleTokens.SubheadSize,
                             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                         ),
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ink,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else Color.Transparent,
-                            ),
-                    )
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -1716,8 +1720,7 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
     Box(
         modifier = modifier
             .aspectRatio(AppleTokens.SearchTileAspect)
-            .clip(RoundedCornerShape(AppleTokens.CornerMedium))
-            .clickable(onClick = onClick)
+            .tileClickable(RoundedCornerShape(AppleTokens.CornerMedium), onClick)
             // A Brush on both branches: an artwork tile sits on a transparent
             // gradient rather than a Color, which would make the argument
             // `Any` and fail to resolve.
@@ -1811,6 +1814,7 @@ private fun genreBrush(name: String): Brush {
 private fun Modifier.swipesTabs(filter: SearchFilter, tabs: List<SearchFilter>, onFilterChange: (SearchFilter) -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     val at = remember { Animatable(0f) }
+    val there = remember { Animatable(1f) }
     val still = rememberMotionMode() == MotionMode.OFF
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val now by rememberUpdatedState(filter)
@@ -1827,11 +1831,17 @@ private fun Modifier.swipesTabs(filter: SearchFilter, tabs: List<SearchFilter>, 
                 val next = beside(way).takeIf { abs(drawn) > size.width * 0.28f || way == flick && abs(drawn) > 24.dp.toPx() }
                 scope.launch {
                     if (next == null) return@launch run { at.animateTo(0f, spring(1f, 600f)) }
-                    val out = if (way < 0f) -size.width.toFloat() else size.width.toFloat()
-                    if (!still) at.animateTo(out, tween(140, easing = LinearEasing))
+                    // It goes where the finger left it, and the new one settles in from the other side: nothing leaves
+                    // through the edge of the screen (user, 2026-12-29).
+                    val side = if (way < 0f) -1f else 1f
+                    if (!still) {
+                        launch { at.animateTo(at.value + side * 20.dp.toPx(), tween(90, easing = LinearEasing)) }
+                        there.animateTo(0f, tween(90, easing = LinearEasing))
+                    }
                     change(next)
                     if (still) at.snapTo(0f) else {
-                        at.snapTo(-out * 0.3f)
+                        at.snapTo(-side * 36.dp.toPx())
+                        launch { there.animateTo(1f, tween(200, easing = LinearOutSlowInEasing)) }
                         at.animateTo(0f, spring(1f, 500f))
                     }
                 }
@@ -1851,6 +1861,7 @@ private fun Modifier.swipesTabs(filter: SearchFilter, tabs: List<SearchFilter>, 
         }
         .graphicsLayer {
             translationX = at.value
+            alpha *= there.value
             if (size.width > 0f) alpha *= 1f - (abs(at.value) / size.width).coerceIn(0f, 1f) * 0.7f
         }
 }

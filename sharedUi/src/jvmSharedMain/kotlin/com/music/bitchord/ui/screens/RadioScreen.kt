@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.tileClickable
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -200,8 +201,7 @@ private fun RadioFeatureCard(item: ShelfItem?, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
             .aspectRatio(1.52f)
-            .clip(shape)
-            .clickable(onClick = onClick)
+            .tileClickable(shape, onClick)
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         val art = item?.thumbnailUrl

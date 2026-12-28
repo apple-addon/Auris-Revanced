@@ -296,7 +296,7 @@ private fun AccountHeader(name: String, about: String?, onClick: () -> Unit, bes
                 .clickable(onClick = onClick)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
-            AppleAccountAvatar(size = picture)
+            AppleAccountAvatar(size = picture, modifier = with(com.music.bitchord.ui.components.FaceFlight) { Modifier.faceHead() })
             Column(Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -326,7 +326,7 @@ private fun AccountHeader(name: String, about: String?, onClick: () -> Unit, bes
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 2.dp),
     ) {
-        AppleAccountAvatar(size = 52.dp)
+        AppleAccountAvatar(size = 52.dp, modifier = with(com.music.bitchord.ui.components.FaceFlight) { Modifier.faceHead() })
         Text(
             text = name,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),

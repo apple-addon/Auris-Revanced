@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import android.app.Application
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -70,6 +71,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // crash report with a stack in it is the difference between a bug that
         // can be fixed and one that can only be guessed at; see [CrashLog].
         CrashLog.install(this)
+        moveCalmly()
         // Debug builds say where a slow request's time went; see [NetTiming].
         com.music.bitchord.data.NetTiming.enabled = BuildConfig.DEBUG
         com.music.bitchord.playback.AppleQueueWarm.watchFormat()
@@ -395,6 +397,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         com.music.bitchord.data.presence.AndroidPresence.install(this)
         // The app's own caches let go when the system asks; see MemoryPressure.
         com.music.bitchord.util.MemoryPressure.install(this)
+    }
+
+    /** Every window of the app moves by one [com.music.bitchord.ui.motion.CalmClock]. */
+    @kotlin.OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+    private fun moveCalmly() {
+        val screen = androidx.compose.ui.platform.AndroidUiDispatcher.Main[androidx.compose.runtime.MonotonicFrameClock] ?: return
+        val calm = com.music.bitchord.ui.motion.CalmClock(screen)
+        androidx.compose.ui.platform.WindowRecomposerPolicy.setFactory { window -> window.createLifecycleAwareWindowRecomposer(calm) }
     }
 
     /**

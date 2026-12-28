@@ -254,9 +254,11 @@ class PlayerSheetMotion(
      * off among them, it went in leaps. It waits on the bar, where nothing of it is seen, for a frame that comes on time.
      */
     private suspend fun calm() {
-        var last = withFrameNanos { it }
+        // On the screen's own time: the app's makes light of a late picture, which is what is waited out here.
+        suspend fun picture() = withFrameNanos { it + com.music.bitchord.ui.motion.CalmClock.behind }
+        var last = picture()
         repeat(CALM_FRAMES) {
-            val now = withFrameNanos { it }
+            val now = picture()
             if (now - last < CALM_FRAME_NANOS) return
             last = now
         }

@@ -1,9 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.tileClickable
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -156,9 +155,8 @@ private fun MoodGenreCard(
     Box(
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
-            .clip(MOOD_CARD_SHAPE)
-            .background(tone.placeholder)
-            .clickable(onClick = onClick),
+            .tileClickable(MOOD_CARD_SHAPE, onClick)
+            .background(tone.placeholder),
     ) {
         item.thumbnailUrl?.let { artwork ->
             AsyncImage(

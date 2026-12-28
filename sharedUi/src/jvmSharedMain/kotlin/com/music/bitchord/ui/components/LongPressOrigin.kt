@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.music.bitchord.ui.motion.pressFeedback
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -286,3 +289,11 @@ private class HoldCapture {
     var handled = 0
 }
 
+/** A tile that only opens something: it sinks a little under the finger, as the cards with a menu do. */
+@Composable
+fun Modifier.tileClickable(shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return pressFeedback(source, com.music.bitchord.ui.motion.PressSize.ROW)
+        .clip(shape)
+        .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+}

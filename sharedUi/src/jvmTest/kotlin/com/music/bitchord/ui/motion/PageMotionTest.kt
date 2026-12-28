@@ -39,15 +39,12 @@ class PageMotionTest {
     fun aPageAtRestIsWholeAndUnmoved() {
         for (tier in PageTier.entries) {
             assertEquals(1f, PageZoom.scale(0f, tier))
-            assertEquals(0f, PageZoom.shade(0f, tier, light = false))
         }
         assertEquals(0.92f, PageZoom.scale(1f, PageTier.FLAGSHIP), 1e-4f)
         assertEquals(0.96f, PageZoom.scale(-1f, PageTier.FLAGSHIP), 1e-4f)
         assertEquals(0.96f, PageZoom.scale(1f, PageTier.BUDGET), 1e-4f)
         // The budget tier moves one page only.
         assertEquals(1f, PageZoom.scale(-1f, PageTier.BUDGET))
-        assertEquals(0f, PageZoom.shade(-1f, PageTier.BUDGET, light = false))
-        assertTrue(PageZoom.shade(-1f, PageTier.FLAGSHIP, light = true) < PageZoom.shade(-1f, PageTier.FLAGSHIP, light = false))
     }
 
     /** How solid the page that goes and the page that comes are, over a whole change, back or forth. */
@@ -99,17 +96,6 @@ class PageMotionTest {
             to(0f)
             assertEquals(1f, fade.strength(0f))
         }
-    }
-
-    @Test
-    fun thePageUnderABackSwipeIsThereWhole() {
-        val under = PageFade()
-        assertEquals(0f, under.strength(-1f), "behind another page there is nothing to draw")
-        assertEquals(1f, under.strength(-1f, held = true))
-        assertEquals(1f, under.strength(-0.5f, held = true))
-        // Let go of: it does not start again from nothing.
-        assertEquals(1f, under.strength(-0.4f))
-        assertEquals(1f, under.strength(0f))
     }
 
     @Test
