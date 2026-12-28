@@ -41,15 +41,21 @@ data class AddonDashboardState(
     val daysLeft: Int = 0,
     /** Something can be bought: everything, or only some plans. */
     val plansOpen: Boolean = false,
-    val renewalDue: Boolean = false,
     /** The Renew button as the server wants it drawn; it also refuses an order made too early. */
     val renewOpen: Boolean = true,
     val renewText: String = "",
     val renewNote: String = "",
-    val renewalAmountPaise: Int = 0,
-    val renewalUpiLink: String = "",
     val planDays: Int = 30,
     val plan: String = "",
+    /** `own`, `full`, `prelude` (the free days) or, without a plan, blank. */
+    val tier: String = "",
+    /** Another plan that is paid and waits for its turn, and when that is (seconds). */
+    val nextName: String = "",
+    val nextStart: Long = 0L,
+    /** The free days count from the first song. */
+    val trialWaiting: Boolean = false,
+    /** Why the owner has stopped this place, in the server's words; mostly empty. */
+    val stopped: String = "",
     val configToken: String = "",
     val manifestUrl: String = "",
     val portalUrl: String = "",
@@ -65,6 +71,9 @@ data class AddonDashboardState(
         val running = active && expiry > now
         return copy(active = running, daysLeft = if (running) ((expiry - now + 86_399) / 86_400).toInt() else 0)
     }
+
+    /** The days of the plan that runs now: [daysLeft] has those of the one behind it as well. */
+    fun daysNow(now: Long): Int = if (nextName.isBlank() || nextStart <= now) daysLeft else ((nextStart - now + 86_399) / 86_400).toInt()
 
     val isGoogleLogin: Boolean get() = provider == "google"
     val loginLabel: String get() = if (isGoogleLogin) "Google" else "Discord"
@@ -98,15 +107,19 @@ enum class AddonPaypalStatus {
     PAID,
     REFUNDED,
 
-    /** Refused, cancelled or run out: nothing was taken. */
-    OVER;
+    /** Refused: nothing was taken. */
+    FAILED,
+
+    /** Cancelled or run out: nothing was paid. */
+    CLOSED;
 
     companion object {
         fun of(status: String): AddonPaypalStatus = when (status) {
             "paid" -> PAID
             "pending" -> CHECKING
             "refunded" -> REFUNDED
-            "failed", "closed" -> OVER
+            "failed" -> FAILED
+            "closed" -> CLOSED
             else -> WAITING
         }
     }
@@ -132,7 +145,10 @@ class AddonDashboardException(message: String, val code: Int = 0, val text: Int?
  */
 object AppleAddonDashboard {
     const val BASE_URL = AurisModuleIdentity.SITE
-    private const val BASE = BASE_URL
+
+    /** Another one only in tests. */
+    @Volatile
+    internal var base: String = BASE_URL
     private val JSON = "application/json".toMediaType()
 
     suspend fun fetchState(sessionToken: String): AddonDashboardState {
@@ -190,11 +206,13 @@ object AppleAddonDashboard {
 
     /** Opens a PayPal order for this plan; [AddonPaypalOrder.url] is the page to pay on. */
     suspend fun startPaypal(sessionToken: String, tier: String, months: Int): AddonPaypalOrder {
+        val near = if (tier == "full") NearServer.name() else null
         val json = call(
             "/account/api/paypal/start",
             sessionToken,
             method = "POST",
-            body = JSONObject().put("tier", tier).put("months", months).put("app", true),
+            // Without a value the name is left out.
+            body = JSONObject().put("tier", tier).put("months", months).put("app", true).putOpt("near", near),
         )
         return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"))
     }
@@ -248,7 +266,7 @@ object AppleAddonDashboard {
         body: JSONObject? = null,
     ): JSONObject = withContext(Dispatchers.IO) {
         val builder = Request.Builder()
-            .url(BASE + path)
+            .url(base + path)
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")
             .header(LANGUAGE_HEADER, appLanguageTag())
@@ -282,7 +300,8 @@ object AppleAddonDashboard {
                 active = it.optInt("active"),
             )
         }
-        val renew = json.optJSONObject("addon_plan")?.optJSONObject("renew")
+        val running = json.optJSONObject("addon_plan")
+        val renew = running?.optJSONObject("renew")
         return AddonDashboardState(
             provider = json.optString("provider"),
             name = json.optString("name"),
@@ -300,14 +319,16 @@ object AppleAddonDashboard {
             daysLeft = json.optInt("days_left"),
             plansOpen = json.optBoolean("purchases_open", false) ||
                 (json.optJSONArray("open_plans")?.length() ?: 0) > 0,
-            renewalDue = json.optBoolean("renewal_due", false),
             renewOpen = renew?.optBoolean("open", true) ?: true,
             renewText = renew?.optString("text").orEmpty(),
             renewNote = renew?.optString("note").orEmpty(),
-            renewalAmountPaise = json.optInt("renewal_amount_paise"),
-            renewalUpiLink = json.optString("renewal_upi_link"),
             planDays = json.optInt("plan_days", 30).coerceAtLeast(1),
-            plan = json.optString("plan"),
+            plan = running?.optString("name").orEmpty().ifBlank { json.optString("plan") },
+            tier = running?.optString("tier").orEmpty(),
+            nextName = running?.optString("next_name").orEmpty(),
+            nextStart = running?.optLong("next_start") ?: 0L,
+            trialWaiting = running?.optBoolean("trial_waiting") ?: false,
+            stopped = json.optString("stopped"),
             configToken = json.optString("config_token"),
             manifestUrl = json.optString("manifest_url"),
             portalUrl = json.optString("portal_url"),

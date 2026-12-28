@@ -21,6 +21,12 @@ internal enum class Refusal(val code: String) {
 
     /** The owner stopped a link that was used in many places. */
     STOPPED("stopped"),
+
+    /** Paid by UPI, and asked for from outside India. */
+    INDIA_ONLY("india_only"),
+
+    /** The member's own subscription at Apple, not the plan. */
+    APPLE_ENDED("apple_ended"),
     ;
 
     val words: String
@@ -30,6 +36,8 @@ internal enum class Refusal(val code: String) {
             TOO_MANY_DEVICES -> appText("Your account is on as many devices as it can be.")
             DEVICE_REMOVED -> appText("This phone was removed from your account. Sign in to use it here again.")
             STOPPED -> appText("Your place has been stopped because your link was used in many places. Please write to us.")
+            INDIA_ONLY -> appText("Your plan was paid in India and plays in India. If you use a VPN, switch it off.")
+            APPLE_ENDED -> appText("Your Apple Music subscription has ended. Renew it with Apple, and your songs play again a few minutes later.")
         }
 
     companion object {
@@ -61,6 +69,8 @@ internal object Refusals {
             Refusal.TOO_MANY_DEVICES -> scope.launch { Devices.again() }
             Refusal.OTHER_PLACE, Refusal.THREE_PLAYING -> TurnAnswers.question(body)?.let { Turn.refused(it) }
             Refusal.STOPPED -> if (System.currentTimeMillis() > quietUntil) _open.value = refusal
+            // Said where the song or the page would have been; there is nothing to choose.
+            Refusal.INDIA_ONLY, Refusal.APPLE_ENDED -> Unit
         }
     }
 

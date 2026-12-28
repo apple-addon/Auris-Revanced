@@ -127,7 +127,6 @@ internal fun SavedThingsCard(status: SavedThings.Status = SavedThings.status.col
 
 @Composable
 private fun CardTitle(title: String, text: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-    Spacer(Modifier.height(2.dp))
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PlanHeading(title)
+    PlanSaying(text, modifier = Modifier.padding(top = 4.dp))
 }

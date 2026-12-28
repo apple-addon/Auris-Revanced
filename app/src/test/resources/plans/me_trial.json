@@ -1,0 +1,71 @@
+{
+ "authenticated": true,
+ "provider": "google",
+ "auth_provider": "google",
+ "name": "A Listener",
+ "display_name": "A Listener",
+ "email": "listener@example.org",
+ "discord_username": "listener",
+ "google_linked": false,
+ "discord_linked": true,
+ "link_google_available": false,
+ "link_discord_available": false,
+ "active": true,
+ "expiry": 1798597008,
+ "expiry_text": "30 December 2026",
+ "days_left": 3,
+ "purchases_open": false,
+ "open_plans": [
+  "own:1",
+  "full:1",
+  "full:3",
+  "prelude:0"
+ ],
+ "renewal_due": false,
+ "renewal_amount_paise": 0,
+ "renewal_upi_link": "",
+ "addon_plan": {
+  "upgrade_title": "Your trial includes everything",
+  "upgrade_text": "Enjoy it all for free. When it ends, choose the plan that fits you.",
+  "renew_at": 0,
+  "renew": {
+   "open": true,
+   "text": "Renew",
+   "note": ""
+  },
+  "tier": "prelude",
+  "name": "3 free days",
+  "region": "in",
+  "trial_available": false,
+  "trial_waiting": true,
+  "limit_gb": 0,
+  "used_gb": 0.0,
+  "over": false,
+  "access": {
+   "dolby": true,
+   "hires": true,
+   "radio": true,
+   "video": true
+  },
+  "upgrades": [],
+  "reminder": {
+   "id": "1798597008-3",
+   "title": "Your plan ends on 30 December at 7:46 AM",
+   "text": "Renew it now to keep your music playing."
+  },
+  "reminder_minutes": 360
+ },
+ "plan_days": 3,
+ "plan": "3 free days",
+ "config_token": "made-up",
+ "manifest_url": "https://music.alac.in/a/made-up/manifest.json",
+ "wish": "",
+ "stopped": "",
+ "portal_url": "https://alac.in/portal?config_token=made-up",
+ "apple_linked": false,
+ "session_local": false,
+ "storefront": "",
+ "reauth_required": false,
+ "apple_ended_at": 0,
+ "server_time": 1798420609
+}

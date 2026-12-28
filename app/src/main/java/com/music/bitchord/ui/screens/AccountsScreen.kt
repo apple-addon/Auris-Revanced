@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
@@ -71,9 +73,8 @@ import com.music.bitchord.ui.MainViewModel
 import org.jetbrains.compose.resources.painterResource as composePainterResource
 
 /**
- * The Accounts page behind the profile card at the top of Settings: the app's
- * own sign-in, the addon dashboard, YouTube Music, Spotify and Discord's Rich
- * Presence, all in one list.
+ * The Accounts page behind the profile card at the top of Settings: the plan, the app's own sign-in, YouTube Music,
+ * Spotify and Discord's Rich Presence.
  */
 @Composable
 fun AccountsScreen(
@@ -90,14 +91,13 @@ fun AccountsScreen(
     val context = LocalContext.current
 
     val session by AppAuth.session.collectAsStateWithLifecycle()
-    // The dashboard is one tap away: its details are read now, so it opens filled.
-    val dashboardToken = session?.sessionToken.orEmpty()
-    LaunchedEffect(dashboardToken) {
-        val dashboard = com.music.bitchord.data.apple.AppleAddonDashboard
-        if (dashboardToken.isNotBlank() && dashboard.lastState() == null) {
-            runCatching { dashboard.fetchState(dashboardToken) }
-        }
+    // The plan stands at the head of this page: as it was last read, and read again behind it.
+    val token = session?.sessionToken.orEmpty()
+    var plan by remember(token) { mutableStateOf(com.music.bitchord.data.apple.AppleAddonDashboard.lastState()) }
+    LaunchedEffect(token) {
+        if (token.isNotBlank()) runCatching { com.music.bitchord.data.apple.AppleAddonDashboard.fetchState(token) }.onSuccess { plan = it }
     }
+    val face by AppleFace.face.collectAsStateWithLifecycle()
     val accounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -105,20 +105,13 @@ fun AccountsScreen(
     val discordUsername by AppSettings.discordUsername.collectAsStateWithLifecycle()
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-    ) {
-        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.accounts))
-
-        // A line for each account, what can be done with it behind a tap (2026-12-27, user: a cluster of texts).
-        SettingsGroup(topSpacing = 6.dp) {
-            AppAccountLines(onOpenAddonDashboard, onSignOutApp)
-        }
-
-        SettingsGroup(topSpacing = 12.dp) {
+    AccountsPage(
+        name = face?.name?.takeIf { it.isNotBlank() } ?: session?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.accounts),
+        about = face?.handle?.takeIf { it.isNotBlank() }?.let { "@$it" }.orEmpty(),
+        discordSignIn = session?.provider == "discord",
+        email = session?.email.orEmpty(),
+        plan = plan,
+        youtube = {
             accounts.forEach { account ->
                 GoogleAccountLine(
                     account = account,
@@ -134,21 +127,80 @@ fun AccountsScreen(
                 title = stringResource(R.string.add_youtube_account),
                 onClick = onAddYoutubeAccount,
             )
-        }
+        },
+        spotifyConnected = spotifyToken.isNotBlank(),
+        onSpotifySignOut = {
+            clearSpotifyWebSession()
+            AppSettings.setSpotifySpdcToken("")
+        },
+        // For who knows what that is: Advanced > Show stats for nerds.
+        onSpotifyToken = onOpenSpotifyToken.takeIf { AppSettings.showNerdStats.collectAsStateWithLifecycle().value },
+        discord = when {
+            discordToken.isBlank() -> stringResource(R.string.not_connected)
+            !discordRpcEnabled -> stringResource(R.string.connected)
+            else -> discordUsername.ifBlank { stringResource(R.string.connected) }
+        },
+        contentPadding = contentPadding, onOpenPlan = onOpenAddonDashboard, onSignOut = onSignOutApp,
+        onConnectSpotify = onConnectSpotify, onOpenDiscord = onOpenDiscord, modifier = modifier,
+    )
+}
+
+/**
+ * Who listens and on which plan first, in the plan's own colour; then a line for each account, what can be done with it
+ * behind a tap (2026-12-27, user: a cluster of texts; 2026-12-28, user: improve it).
+ */
+@Composable
+internal fun AccountsPage(
+    name: String,
+    about: String,
+    discordSignIn: Boolean,
+    email: String,
+    plan: com.music.bitchord.data.apple.AddonDashboardState?,
+    youtube: @Composable () -> Unit,
+    spotifyConnected: Boolean,
+    onSpotifySignOut: () -> Unit,
+    onSpotifyToken: (() -> Unit)?,
+    discord: String,
+    contentPadding: PaddingValues,
+    onOpenPlan: () -> Unit,
+    onSignOut: () -> Unit,
+    onConnectSpotify: () -> Unit,
+    onOpenDiscord: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding),
+    ) {
+        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.accounts))
+        Spacer(Modifier.height(6.dp))
+        AccountHero(name = name, about = about, state = plan, onOpenPlan = onOpenPlan)
 
         SettingsGroup(topSpacing = 12.dp) {
+            AccountLine(
+                leading = { ServiceMark(painterResource(if (discordSignIn) R.drawable.ic_discord else R.drawable.google_logo)) },
+                title = stringResource(R.string.app_sign_in),
+                value = email.ifBlank { stringResource(if (discordSignIn) R.string.discord else R.string.google) },
+                menu = listOf(signOut(onSignOut)),
+            )
+            appleWord(plan)?.let { word ->
+                AccountDivider()
+                AccountLine(leading = { ServiceMark(Icons.Rounded.MusicNote) }, title = stringResource(R.string.provider_apple), value = word, onClick = onOpenPlan)
+            }
+        }
+
+        SettingsGroup(header = stringResource(R.string.acc_other_services)) {
+            youtube()
+            AccountDivider()
             val spotifyMark: @Composable () -> Unit = { ServiceMark(composePainterResource(Res.drawable.spotify_logo)) }
-            if (spotifyToken.isNotBlank()) {
+            if (spotifyConnected) {
                 AccountLine(
                     leading = spotifyMark,
                     title = stringResource(R.string.spotify),
                     value = stringResource(R.string.connected),
-                    menu = listOf(
-                        signOut {
-                            clearSpotifyWebSession()
-                            AppSettings.setSpotifySpdcToken("")
-                        },
-                    ),
+                    menu = listOf(signOut(onSpotifySignOut)),
                 )
             } else {
                 AccountLine(
@@ -157,13 +209,12 @@ fun AccountsScreen(
                     value = stringResource(R.string.not_connected),
                     onClick = onConnectSpotify,
                 )
-                // For who knows what that is: Advanced > Show stats for nerds.
-                if (AppSettings.showNerdStats.collectAsStateWithLifecycle().value) {
+                if (onSpotifyToken != null) {
                     AccountDivider()
                     AccountLine(
                         leading = { ServiceMark(Icons.Rounded.Person) },
                         title = stringResource(R.string.spotify_use_spdc_token),
-                        onClick = onOpenSpotifyToken,
+                        onClick = onSpotifyToken,
                     )
                 }
             }
@@ -171,11 +222,7 @@ fun AccountsScreen(
             AccountLine(
                 leading = { ServiceMark(ImageVector.vectorResource(R.drawable.ic_discord)) },
                 title = stringResource(R.string.discord),
-                value = when {
-                    discordToken.isBlank() -> stringResource(R.string.not_connected)
-                    !discordRpcEnabled -> stringResource(R.string.connected)
-                    else -> discordUsername.ifBlank { stringResource(R.string.connected) }
-                },
+                value = discord,
                 onClick = onOpenDiscord,
             )
         }
@@ -234,25 +281,6 @@ internal fun SideMenuListener(onOpen: () -> Unit) {
         name = face?.name?.takeIf { it.isNotBlank() } ?: session?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.accounts),
         about = stringResource(R.string.settings),
         onOpen = onOpen,
-    )
-}
-
-/** How the person signed in to the app, and their plan. */
-@Composable
-private fun AppAccountLines(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -> Unit) {
-    val session by AppAuth.session.collectAsStateWithLifecycle()
-    val discord = session?.provider == "discord"
-    AccountLine(
-        leading = { ServiceMark(painterResource(if (discord) R.drawable.ic_discord else R.drawable.google_logo)) },
-        title = stringResource(R.string.app_sign_in),
-        value = session?.email.orEmpty().ifBlank { stringResource(if (discord) R.string.discord else R.string.google) },
-        menu = listOf(signOut(onSignOutApp)),
-    )
-    AccountDivider()
-    AccountLine(
-        leading = { ServiceMark(Icons.Rounded.MusicNote) },
-        title = stringResource(R.string.my_plan),
-        onClick = onOpenAddonDashboard,
     )
 }
 
@@ -405,7 +433,7 @@ private fun AccountLine(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f).padding(start = 14.dp, end = 6.dp),

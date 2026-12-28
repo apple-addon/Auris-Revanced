@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -36,16 +35,12 @@ import kotlinx.coroutines.withContext
 /**
  * A party invite as a square somebody else can point a camera at.
  *
- * Drawn rather than decoded into a bitmap. ZXing hands back a bit matrix and
- * this paints it, which costs nothing extra — the matrix is the expensive part
- * — and buys the two things a stock QR bitmap cannot give: the modules are
- * rounded to match every other shape in the app, and the colours come from the
- * theme instead of being baked black on white.
+ * ZXing hands back a bit matrix and this paints it, in the colours it is given.
  *
  * Painted once, off the main thread, into an [ImageBitmap]. Both halves of the
  * work are too heavy to sit in a frame: encoding walks the matrix several times
- * over, and a version-7 code is two thousand rounded rectangles, which is two
- * thousand draw calls on *every* frame of the sheet sliding up if the painting
+ * over, and a version-7 code is some eight hundred rectangles, which is as many
+ * draw calls on *every* frame of the sheet sliding up if the painting
  * happens in a [androidx.compose.foundation.Canvas]. Once it is a bitmap the
  * sheet's animation is blitting one image, and the encode has already happened
  * on [Dispatchers.Default] while the drawer was opening.
@@ -127,23 +122,23 @@ private fun renderQr(
     if (modules <= 0) return null
 
     val image = ImageBitmap(sidePx, sidePx)
-    val side = sidePx.toFloat()
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(side, side)) {
-        val cell = side / modules
-        // Slightly smaller than the cell so neighbouring modules read as
-        // separate dots rather than merging into a solid block, which is what
-        // makes a rounded code still scan.
-        val dot = cell * 0.86f
-        val radius = CornerRadius(dot * 0.3f, dot * 0.3f)
-        val inset = (cell - dot) / 2f
+    // Whole pixels, and no gaps: with thin white lines between the squares a payment's code could not be read.
+    val cell = (sidePx / modules).coerceAtLeast(1)
+    val start = ((sidePx - cell * modules) / 2).coerceAtLeast(0)
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(sidePx.toFloat(), sidePx.toFloat())) {
         for (y in 0 until modules) {
-            for (x in 0 until modules) {
-                if (!matrix.get(x, y)) continue
-                drawRoundRect(
+            var x = 0
+            while (x < modules) {
+                if (!matrix.get(x, y)) {
+                    x++
+                    continue
+                }
+                val from = x
+                while (x < modules && matrix.get(x, y)) x++
+                drawRect(
                     color = foreground,
-                    topLeft = Offset(x * cell + inset, y * cell + inset),
-                    size = Size(dot, dot),
-                    cornerRadius = radius,
+                    topLeft = Offset((start + from * cell).toFloat(), (start + y * cell).toFloat()),
+                    size = Size(((x - from) * cell).toFloat(), cell.toFloat()),
                 )
             }
         }
@@ -151,11 +146,5 @@ private fun renderQr(
     return image
 }
 
-/**
- * The requested matrix size handed to ZXing.
- *
- * Not the drawn size: the encoder rounds up to whatever QR version actually
- * fits the content, so this is only a floor. Asking for something near the
- * final pixel size keeps that rounding from inflating the version.
- */
-private const val QR_MATRIX_SIZE = 256
+/** The smallest there is: ZXing then gives one bit for each square of the code. At 256 each square came as many small ones. */
+private const val QR_MATRIX_SIZE = 1

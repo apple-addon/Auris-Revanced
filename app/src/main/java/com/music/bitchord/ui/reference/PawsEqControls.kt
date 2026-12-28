@@ -124,6 +124,8 @@ internal object PawsColors {
     val Thumb get() = pawsTone(Color(0xFF262626))
     val ThumbEdge get() = pawsTone(Color(0xFF454545))
     val Accent get() = PawsTheme.accent
+    val Teal = Color(0xFF22E0B0)
+    val Volume = Color(0xFFFF1A1A)
 
     /** A knob is lit from above: its body, and the dish in the middle of it. */
     val KnobTop get() = if (PawsTheme.light) Color.White else Color(0xFF505054)
@@ -278,7 +280,7 @@ internal fun PawsKnob(
             startAngle to 270f * fraction
         }
         if (sweep > 0.5f) {
-            val colour = arcColour ?: PawsColors.Accent
+            val colour = arcColour ?: pawsArcColour(fraction)
             drawArc(
                 color = colour.copy(alpha = 0.28f),
                 startAngle = from,
@@ -435,7 +437,7 @@ internal fun PawsFader(
         // The colour bar, from the value down to its start point, with the
         // same colour as a soft glow behind it.
         if (fill != null && enabled) {
-            val colour = if (fill == Color.Unspecified) PawsColors.Accent else fill
+            val colour = if (fill == Color.Unspecified) pawsHiliteColour(fraction, pressed) else fill
             val barW = 4.dp.toPx()
             // From the thumb's centre, which is where the value is read.
             val from = g.thumbCentre
@@ -843,4 +845,25 @@ internal fun pawsToneValue(
     com.music.bitchord.ui.audiophile.EqValueLabels.DB ->
         pawsDb(fraction * 12.5f)
     com.music.bitchord.ui.audiophile.EqValueLabels.PERCENT -> "${Math.round(fraction * 100f)}%"
+}
+
+/**
+ * Poweramp's value spectrum, measured from its EQ: blue at the bottom of a
+ * range, teal, green in the middle, then yellow, orange and red at the top.
+ */
+internal fun pawsSpectrum(fraction: Float): Color = pawsHiliteColour(fraction)
+
+/** Value-coloured knob arc: green at the start of travel, yellow, then red at the end. */
+internal fun pawsArcColour(fraction: Float): Color = pawsSpectrum(fraction)
+
+/**
+ * Poweramp's "colourful" highlight (EqKnobsHiliteColorful): the colour is a
+ * straight HSV blend from blue #0000FF at the bottom of the range to red
+ * #FF0000 at the top, so 0 dB is pure green. Pressed blends #8888FF..#FF8888.
+ */
+internal fun pawsHiliteColour(fraction: Float, pressed: Boolean = false): Color {
+    val f = fraction.coerceIn(0f, 1f)
+    val hue = 240f * (1f - f)
+    val sat = if (pressed) 0.46666667f else 1f
+    return Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 1f)))
 }

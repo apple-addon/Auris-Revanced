@@ -1,0 +1,117 @@
+{
+ "plans": [
+  {
+   "tier": "own",
+   "name": "Your Apple Music",
+   "headline": "If you already have Apple Music",
+   "chips": [
+    "Lossless",
+    "Dolby",
+    "Hi-Res",
+    "Radio",
+    "Video",
+    "TV+"
+   ],
+   "features": [
+    "Sign in with your own Apple Music subscription",
+    "Works in any player that supports addons; Appix, our own app, is built around it",
+    "Hi-Res Lossless up to 24-bit/192 kHz",
+    "Dolby Atmos",
+    "Songs start in a moment",
+    "Apple Radio, music videos, films and shows",
+    "Apple TV+ included if you are on the Apple Music Student Plan"
+   ],
+   "best": false,
+   "tag": "",
+   "prices": {
+    "1": 39
+   },
+   "shown": {
+    "1": {
+     "price": "$3.99",
+     "total": "$3.99",
+     "percent_less": 0
+    }
+   }
+  },
+  {
+   "tier": "full",
+   "name": "Everything included",
+   "headline": "Our own dedicated account, ready to play",
+   "chips": [
+    "Lossless",
+    "Dolby",
+    "Hi-Res",
+    "Radio",
+    "Video"
+   ],
+   "features": [
+    "Our own dedicated account: no Apple ID or password needed",
+    "Works in any player that supports addons; Appix, our own app, is built around it",
+    "Hi-Res Lossless up to 24-bit/192 kHz",
+    "Dolby Atmos",
+    "Songs start in a moment",
+    "Apple Radio, music videos, films and shows",
+    "Your own library, likes and playlists"
+   ],
+   "best": false,
+   "tag": "",
+   "prices": {
+    "1": 119,
+    "3": 299
+   },
+   "shown": {
+    "1": {
+     "price": "$11.99",
+     "total": "$11.99",
+     "percent_less": 0
+    },
+    "3": {
+     "price": "$9.99",
+     "total": "$29.97",
+     "percent_less": 16
+    }
+   }
+  },
+  {
+   "tier": "prelude",
+   "name": "3 free days",
+   "headline": "Try everything first",
+   "chips": [
+    "Hi-Res",
+    "Dolby",
+    "Radio",
+    "Video"
+   ],
+   "features": [
+    "Everything, with your own Apple Music",
+    "Your 3 days start when you play your first song",
+    "Once per Apple account"
+   ],
+   "best": false,
+   "tag": "",
+   "prices": {
+    "0": 0
+   },
+   "shown": {
+    "0": {
+     "price": "Free",
+     "total": "$0.00",
+     "percent_less": 0
+    }
+   }
+  }
+ ],
+ "open": false,
+ "open_plans": [
+  "own:1",
+  "full:1",
+  "full:3",
+  "prelude:0"
+ ],
+ "trial_days": 3,
+ "country": "us",
+ "money": "USD",
+ "pay": "paypal",
+ "note": ""
+}

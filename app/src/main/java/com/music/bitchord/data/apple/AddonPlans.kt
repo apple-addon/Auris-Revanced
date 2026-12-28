@@ -83,7 +83,7 @@ internal object AddonPlans {
             try {
                 // Signed in, a member keeps the money and the way they paid with before.
                 val token = com.music.bitchord.auth.AppAuth.session.value?.sessionToken.orEmpty()
-                val request = Request.Builder().url(AppleAddonDashboard.BASE_URL + "/api/plans")
+                val request = Request.Builder().url(AppleAddonDashboard.base + "/api/plans")
                     .header(LANGUAGE_HEADER, appLanguageTag())
                     .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
                     .build()
@@ -149,10 +149,10 @@ internal object AddonPlans {
     private fun JSONArray?.texts(): List<String> =
         if (this == null) emptyList() else List(length()) { getString(it) }
 
-    /** Said first wherever the addon is sold (the owner, 2026-12-26); the server says it in the same words. */
-    private const val ANY_PLAYER = "Works in any player that supports addons, best in Appix"
+    /** Said wherever the addon is sold (the owner, 2026-12-26); the server says it in the same words. */
+    private const val ANY_PLAYER = "Works in any player that supports addons; Appix, our own app, is built around it"
 
-    /** Nothing is on sale here: only the server can say so. */
+    /** Nothing is on sale here: only the server can say so. Its own words and prices of 2026-12-28. */
     val BUILT_IN = PlanCatalogue(
         plans = listOf(
             AddonPlan(
@@ -161,30 +161,31 @@ internal object AddonPlans {
                 headline = "If you already have Apple Music",
                 chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video", "TV+"),
                 features = listOf(
-                    ANY_PLAYER,
                     "Sign in with your own Apple Music subscription",
+                    ANY_PLAYER,
                     "Hi-Res Lossless up to 24-bit/192 kHz",
                     "Dolby Atmos",
-                    "No limit on songs",
+                    "Songs start in a moment",
                     "Apple Radio, music videos, films and shows",
+                    "Apple TV+ included if you are on the Apple Music Student Plan",
                 ),
                 prices = mapOf(1 to ShownPrice("₹39", "₹39")),
             ),
             AddonPlan(
                 tier = "full",
                 name = "Everything included",
-                headline = "No Apple Music needed",
+                headline = "Our own dedicated account, ready to play",
                 chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video"),
                 features = listOf(
+                    "Our own dedicated account: no Apple ID or password needed",
                     ANY_PLAYER,
-                    "No Apple Music subscription and no Apple ID needed",
                     "Hi-Res Lossless up to 24-bit/192 kHz",
                     "Dolby Atmos",
-                    "No limit on songs",
+                    "Songs start in a moment",
                     "Apple Radio, music videos, films and shows",
                     "Your own library, likes and playlists",
                 ),
-                prices = mapOf(1 to ShownPrice("₹139", "₹139"), 3 to ShownPrice("₹119", "₹357", 14)),
+                prices = mapOf(1 to ShownPrice("₹119", "₹119"), 3 to ShownPrice("₹99", "₹299", 16)),
             ),
         ),
     )

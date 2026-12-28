@@ -1225,14 +1225,16 @@ private fun PawsResponseStrip(
                     drawPath(
                         area,
                         Brush.verticalGradient(
-                            0f to PawsColors.Accent.copy(alpha = 0.5f),
-                            0.5f to PawsColors.Accent.copy(alpha = 0.08f),
-                            1f to PawsColors.Accent.copy(alpha = 0.5f),
+                            0f to CURVE_COLOURS[0].copy(alpha = 0.42f),
+                            0.25f to CURVE_COLOURS[1].copy(alpha = 0.26f),
+                            0.5f to CURVE_COLOURS[2].copy(alpha = 0.08f),
+                            0.75f to CURVE_COLOURS[3].copy(alpha = 0.26f),
+                            1f to CURVE_COLOURS[4].copy(alpha = 0.42f),
                             startY = 0f,
                             endY = lh,
                         ),
                     )
-                    drawPath(path, PawsColors.Accent, style = Stroke(lw, cap = StrokeCap.Round))
+                    drawPath(path, Brush.verticalGradient(CURVE_COLOURS, startY = 0f, endY = lh), style = Stroke(lw, cap = StrokeCap.Round))
                 }
             }
         } else {
@@ -1593,7 +1595,7 @@ private fun ColumnScope.PawsPlaybackPage(
                     value = state.balance, range = -1f..1f, default = 0f, bipolar = true,
                     onValueChange = { onStateChange(PowerampEqReducer.setBalance(state, it)) },
                     diameter = small, enabled = !locked, description = "Balance",
-                    arcColour = PawsColors.Accent,
+                    arcColour = Color(0xFF9CF06A),
                     onLongPress = { editing = "balance" },
                 )
                 PawsCaption("Balance", String.format(Locale.US, "%.2f", state.balance), onLongPress = { editing = "balance" })
@@ -1630,7 +1632,7 @@ private fun ColumnScope.PawsPlaybackPage(
                         onStateChange(PowerampEqReducer.setTempo(state, snapped))
                     },
                     diameter = small, enabled = !locked, description = "Tempo",
-                    arcColour = PawsColors.Accent,
+                    arcColour = Color(0xFF6AC8F0),
                     onLongPress = { editing = "tempo" },
                 )
                 Text(
@@ -1676,7 +1678,7 @@ private fun ColumnScope.PawsPlaybackPage(
                 onStateChange(PowerampEqReducer.setVolume(state, turn))
             },
             diameter = big, enabled = !locked, description = "Volume",
-            arcColour = PawsColors.Accent,
+            arcColour = PawsColors.Volume,
             onHeld = { volumeHeld = it },
         )
         PawsCaption("Volume", "${((turning ?: state.volume) * 100).roundToInt()}%", onLongPress = { editing = "volume" })
@@ -1806,7 +1808,7 @@ private fun ColumnScope.PawsReverbPage(
             PawsKnob(
                 value = reverb.mix, range = 0f..1f, default = 0f,
                 onValueChange = { onStateChange(PowerampEqReducer.setReverbKnob(state, PowerampReverbKnob.MIX, it)) },
-                diameter = mixD, enabled = on, description = "Mix", arcColour = PawsColors.Accent,
+                diameter = mixD, enabled = on, description = "Mix", arcColour = PawsColors.Teal,
                 onLongPress = { editing = PowerampReverbKnob.MIX },
             )
     }
@@ -2280,3 +2282,8 @@ private val PawsEvenly = object : Arrangement.Vertical {
     }
 }
 
+/**
+ * The curve's colours from the loudest to the softest: red, yellow, green, light blue, blue, as the sliders beside it
+ * have them. One plain accent colour had taken their place for a day (2026-12-28, user: bring them back).
+ */
+private val CURVE_COLOURS = listOf(Color(0xFFFF0000), Color(0xFFFFCC00), Color(0xFF00FF00), Color(0xFF01F4FF), Color(0xFF0000FF))

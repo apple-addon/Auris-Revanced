@@ -17,6 +17,12 @@ internal data class PlanAccess(
     val trialAvailable: Boolean = false,
     /** The plan somebody wants to hear about when it opens, like `own:1`. */
     val wish: String = "",
+    /** Another plan that is paid and starts when this one is over, and when (seconds). */
+    val nextName: String = "",
+    val nextStart: Long = 0L,
+    /** Before this moment (seconds) the running plan is not renewed or changed for a smaller one, and the server's word for it. */
+    val renewAt: Long = 0L,
+    val renewNote: String = "",
 )
 
 /**
@@ -55,6 +61,10 @@ internal object PlanGate {
             radio = may.optBoolean("radio", true),
             video = may.optBoolean("video", true),
             wish = wish,
+            nextName = plan.optString("next_name"),
+            nextStart = plan.optLong("next_start"),
+            renewAt = plan.optLong("renew_at"),
+            renewNote = plan.optJSONObject("renew")?.optString("note").orEmpty(),
         )
     }
 

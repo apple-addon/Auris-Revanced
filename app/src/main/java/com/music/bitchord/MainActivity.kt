@@ -3950,7 +3950,7 @@ private fun BitChordApp(
             enabled = nav.showAccounts && nav.settingsSubScreen == "addon_plans" &&
                 !sheets.showDiscord,
         ) {
-            com.music.bitchord.ui.screens.PlanPayment.leaving { nav.settingsSubScreen = "addon_dashboard" }
+            com.music.bitchord.ui.screens.PlanPayment.back { nav.settingsSubScreen = "addon_dashboard" }
         }
         BackHandler(enabled = nav.showAccounts && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen) && !sheets.showDiscord) {
             nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.back(nav.settingsSubScreen)
@@ -5054,9 +5054,9 @@ private fun BitChordApp(
                                     },
                                 )
                             nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" ->
-                                stringResource(R.string.apple_addon_dashboard)
+                                stringResource(R.string.my_plan)
                             nav.showAccounts && nav.settingsSubScreen == "addon_plans" ->
-                                com.music.bitchord.ui.uiText("Plans")
+                                if (com.music.bitchord.ui.screens.PlanPayment.shown) stringResource(R.string.pay_title) else com.music.bitchord.ui.uiText("Plans")
                             nav.showAccounts -> stringResource(R.string.accounts)
                             nav.showSources -> stringResource(R.string.sources)
                             nav.showListenTogether -> stringResource(R.string.listen_together)
@@ -5109,7 +5109,7 @@ private fun BitChordApp(
                                 if (com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen)) {
                                     nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.back(nav.settingsSubScreen)
                                 } else if (nav.settingsSubScreen == "addon_plans") {
-                                    com.music.bitchord.ui.screens.PlanPayment.leaving { nav.settingsSubScreen = "addon_dashboard" }
+                                    com.music.bitchord.ui.screens.PlanPayment.back { nav.settingsSubScreen = "addon_dashboard" }
                                 } else if (nav.settingsSubScreen == "addon_dashboard") {
                                     com.music.bitchord.ui.screens.PlanPayment.leaving { nav.closePlan() }
                                 } else {
@@ -6385,7 +6385,15 @@ private fun RootPage(
     } else if (key == "support_help") {
         com.music.bitchord.ui.screens.HelpScreen(contentPadding = formPadding)
     } else if (key == "addon_plans") {
-        com.music.bitchord.ui.screens.AddonPlansScreen(contentPadding = listPadding)
+        com.music.bitchord.ui.screens.AddonPlansScreen(
+            contentPadding = listPadding,
+            onOpenAccount = { nav.settingsSubScreen = "addon_dashboard" },
+            onContact = {
+                com.music.bitchord.ui.screens.PlanPayment.leaving {
+                    nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.CONTACT + com.music.bitchord.ui.screens.SupportPages.FROM_DASHBOARD
+                }
+            },
+        )
     } else if (key == "sources") {
         SourcesScreen(
             contentPadding = formPadding,

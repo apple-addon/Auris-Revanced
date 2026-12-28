@@ -316,6 +316,8 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Delete what is saved on the server" to R.string.ui_acc_delete_what_is_saved_on_the_server,
     "Your place has been stopped" to R.string.ui_acc_your_place_has_been_stopped,
     "Your place has been stopped because your link was used in many places. Please write to us." to R.string.ui_acc_your_place_has_been_stopped_because_your_lin,
+    "Your plan was paid in India and plays in India. If you use a VPN, switch it off." to R.string.ui_acc_plan_plays_in_india,
+    "Your Apple Music subscription has ended. Renew it with Apple, and your songs play again a few minutes later." to R.string.ui_acc_apple_subscription_ended,
     "Support & Help" to R.string.support_and_help,
     "Tap again to delete them for good" to R.string.ui_acc_tap_again_to_delete_them_for_good,
     "Ask me later" to R.string.ui_acc_ask_me_later,

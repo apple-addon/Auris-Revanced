@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.inOrder
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import android.content.Intent
@@ -8,8 +7,6 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,10 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,10 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,13 +46,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -70,21 +60,15 @@ import com.music.bitchord.data.apple.AddonDashboardException
 import com.music.bitchord.data.apple.AddonDashboardState
 import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.data.apple.AppleAddonDashboard
-import com.music.bitchord.ui.components.QrCode
+import com.music.bitchord.data.apple.FULL_TIER
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
-import java.util.Locale
 
 /**
- * Native mirror of the website's `/account` dashboard, opened from Accounts →
- * Login method → Apple Addon Dashboard.
- *
- * Every section and action of the web page is here: membership + validity,
- * manifest rotation, Apple linking and 2FA setup, manifest copy, renewal
- * warning, the way to the plans (bought on [AddonPlansScreen]),
- * account-provider linking, account/slot details, refresh and log out.
+ * "My plan": what the website's `/account` page has. The plan with its days, what keeps the music from playing, one's
+ * own Apple Music, the addon link, the devices, what is saved and the ways to sign in. Bought is on [AddonPlansScreen].
  */
 @Composable
 fun AppleAddonDashboardScreen(
@@ -187,14 +171,6 @@ fun AppleAddonDashboardScreen(
             fetchAndApply(notify)
         } finally {
             refreshing = false
-        }
-    }
-
-    fun refreshFromButton() {
-        if (refreshing || !online()) return
-        scope.launch {
-            runCatching { AppAuth.refresh(context) }
-            fetchAndApply(true)
         }
     }
 
@@ -485,62 +461,26 @@ fun AppleAddonDashboardScreen(
                         .padding(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Spacer(Modifier.height(2.dp))
-                    DashboardTopBar(
-                        state = current,
-                        refreshing = refreshing,
-                        onRefresh = {
-                            if (!current.active) refreshFromButton() else if (online()) rotateConfirm = true
-                        },
-                        onSignOut = onSignOutApp,
+                    // What is wrong comes first, then the plan, then what is left to do, then everything that seldom changes.
+                    AccountNotices(
+                        state = current, onContact = onContact,
+                        onApple = { openOnline("https://music.apple.com/account") },
+                        onSignInAgain = { openOnline(current.portalUrl) },
                     )
-
-                    if (!current.active || !current.appleLinked) SetupGuideCard(current)
-
-                    MembershipCard(
-                        state = current,
-                        refreshing = refreshing,
-                        onRelink = { openOnline(current.portalUrl) },
-                        onLinkGoogle = {
-                            openOnline(
-                                "${AppleAddonDashboard.BASE_URL}/portal/auth/google?" +
-                                    "action=link&config_token=${encodeUrl(current.configToken)}&from_app=1",
-                            )
-                        },
-                        onLinkDiscord = {
-                            val base = "${AppleAddonDashboard.BASE_URL}/account/link/discord"
-                            val url = if (current.configToken.isNotBlank()) {
-                                "$base?config_token=${encodeUrl(current.configToken)}"
-                            } else {
-                                base
-                            }
-                            openOnline(url)
-                        },
-                        onRefresh = {
-                            if (!current.active) refreshFromButton() else if (online()) rotateConfirm = true
-                        },
-                    )
-
-                    ValidityCard(state = current, onRenew = { PlanPayment.leaving(onOpenPlans) })
-
+                    PlanHero(state = current, onPlans = { PlanPayment.leaving(onOpenPlans) })
                     if (!current.active) {
-                        HelpLinks(onFaq = { openOnline("${AppleAddonDashboard.BASE_URL}/faq") })
+                        // Whoever had a plan before knows the way.
+                        if (current.expiry == 0L) SetupGuideCard(current)
                     } else {
-                        ActiveAddonCard(
-                            state = current,
-                            lastManifest = lastManifest,
-                            onCopyManifest = { copyText(lastManifest) },
-                            onOpenUpi = { openOnline(current.renewalUpiLink) },
-                            onContact = onContact,
+                        // The plan that brings everything has our account: there is nothing to connect.
+                        if (!current.appleLinked && current.tier != FULL_TIER) AppleSignInCard(
                             appleStep = appleStep,
                             appleId = appleId,
                             onAppleId = { appleId = it },
                             applePassword = applePassword,
                             onApplePassword = { applePassword = it },
                             twofaCode = twofaCode,
-                            onTwofaCode = { value ->
-                                twofaCode = value.filter { it.isDigit() }.take(6)
-                            },
+                            onTwofaCode = { value -> twofaCode = value.filter { it.isDigit() }.take(6) },
                             status1Text = status1Text,
                             status1Kind = status1Kind,
                             status2Text = status2Text,
@@ -554,14 +494,29 @@ fun AppleAddonDashboardScreen(
                             onVerifyCode = ::verifyAppleCode,
                             onGetAddon = ::getAddon,
                             onBackToStep1 = { appleStep = 1 },
-                            onCopyManifestSetup = { copyText(lastManifest) },
+                        )
+                        if (lastManifest.isNotBlank() && (current.appleLinked || appleStep == 3)) AddonLinkCard(
+                            link = lastManifest, onCopy = { copyText(lastManifest) }, onNew = { if (online()) rotateConfirm = true },
                         )
                     }
 
                     DevicesCard()
                     SavedThingsCard()
-                    AccountDetailsCard(state = current)
-                    ContactMeButton(onContact)
+                    SignInCard(
+                        state = current,
+                        onAddGoogle = {
+                            openOnline(
+                                "${AppleAddonDashboard.BASE_URL}/portal/auth/google?" +
+                                    "action=link&config_token=${encodeUrl(current.configToken)}&from_app=1",
+                            )
+                        },
+                        onAddDiscord = {
+                            val link = "${AppleAddonDashboard.BASE_URL}/account/link/discord"
+                            openOnline(if (current.configToken.isNotBlank()) "$link?config_token=${encodeUrl(current.configToken)}" else link)
+                        },
+                        onSignOut = onSignOutApp,
+                    )
+                    HelpLinks(onFaq = { openOnline("${AppleAddonDashboard.BASE_URL}/faq") }, onContact = onContact)
                 }
             }
         }
@@ -588,176 +543,9 @@ private suspend fun formatStateRefresh(token: String): AddonDashboardState =
 
 private fun encodeUrl(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-// ---------------------------------------------------------------------------
-// Header and cards
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun DashboardTopBar(
-    state: AddonDashboardState,
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
-    onSignOut: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.addon_my_account),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 1.2.sp,
-                )
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            if (refreshing) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-            }
-            Pill(
-                text = if (state.active) stringResource(R.string.addon_state_active) else stringResource(R.string.addon_state_inactive),
-                kind = if (state.active) "on" else "off",
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initialFor(state),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = displayNameFor(state),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onSignOut) {
-                Text(stringResource(R.string.addon_log_out), color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-}
-
-@Composable
-private fun displayNameFor(state: AddonDashboardState): String =
-    state.displayName.ifBlank { state.name }.ifBlank { state.discordUsername }.ifBlank {
-        if (state.isGoogleLogin) stringResource(R.string.addon_google_account) else "Discord ${state.discordId}"
-    }
-
-@Composable
-private fun initialFor(state: AddonDashboardState): String =
-    displayNameFor(state).firstOrNull()?.uppercaseChar()?.toString() ?: "A"
-
 /** The day Apple Music ended, as the reader writes days. */
 internal fun appleEndedDay(seconds: Long): String =
     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(seconds * 1000L))
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MembershipCard(
-    state: AddonDashboardState,
-    refreshing: Boolean,
-    onRelink: () -> Unit,
-    onLinkGoogle: () -> Unit,
-    onLinkDiscord: () -> Unit,
-    onRefresh: () -> Unit,
-) {
-    DashboardCard {
-        Text(
-            text = stringResource(R.string.addon_membership),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 1.1.sp,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = when {
-                state.active -> stringResource(R.string.addon_active)
-                state.plansOpen -> stringResource(R.string.addon_choose_plan)
-                else -> stringResource(R.string.addon_plans_soon)
-            },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (state.active) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = when {
-                    state.active -> stringResource(R.string.addon_active_until, state.expiryText.ifBlank { "—" })
-                    state.plansOpen -> stringResource(R.string.addon_choose_then_link)
-                    else -> stringResource(R.string.addon_see_plans_now)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // Without it the songs simply stopped, and nothing said why.
-        if (state.active && state.appleEndedAt > 0L) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.apple_music_ended_text, appleEndedDay(state.appleEndedAt)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (state.active && state.appleLinked && state.reauthRequired && state.portalUrl.isNotBlank()) {
-                DashboardButton(
-                    text = stringResource(R.string.addon_relink),
-                    onClick = onRelink,
-                    primary = true,
-                )
-            }
-            if (state.active && state.linkGoogleAvailable && state.configToken.isNotBlank()) {
-                DashboardButton(
-                    text = stringResource(R.string.addon_link_google),
-                    onClick = onLinkGoogle,
-                )
-            }
-            if (state.linkDiscordAvailable && !state.discordLinked) {
-                DashboardButton(
-                    text = stringResource(R.string.addon_link_discord),
-                    onClick = onLinkDiscord,
-                )
-            }
-            DashboardButton(
-                text = stringResource(R.string.refresh),
-                onClick = onRefresh,
-                primary = true,
-                loading = refreshing,
-            )
-        }
-    }
-}
 
 /** The four steps from a new account to the first song; gone once they are done. */
 @Composable
@@ -769,12 +557,8 @@ private fun SetupGuideCard(state: AddonDashboardState) {
         stringResource(R.string.addon_guide_play) to stringResource(R.string.addon_guide_play_hint),
     )
     val now = if (state.active) 2 else 1
-    DashboardCard {
-        Text(
-            text = stringResource(R.string.addon_guide_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+    PlanCardPlain {
+        PlanHeading(stringResource(R.string.addon_guide_title))
         steps.forEachIndexed { index, (title, hint) ->
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -824,99 +608,9 @@ private fun SetupGuideCard(state: AddonDashboardState) {
     }
 }
 
+/** One's own Apple Music: the Apple ID, the code Apple sends, and the link. */
 @Composable
-private fun ValidityCard(state: AddonDashboardState, onRenew: () -> Unit) {
-    val fraction = if (state.active) {
-        (state.daysLeft.toFloat() / state.planDays.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    DashboardCard {
-        Text(
-            text = stringResource(R.string.addon_validity),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 1.1.sp,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.addon_days, if (state.active) state.daysLeft else 0),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = if (state.active) {
-                state.expiryText.takeIf { it.isNotBlank() }?.let { stringResource(R.string.addon_expires_at, it) } ?: stringResource(R.string.addon_active_word)
-            } else {
-                stringResource(R.string.addon_no_active_plan)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(7.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (state.active) Color(0xFF22D3EE) else Color.Transparent,
-                    ),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = when {
-                state.active -> state.plan.ifBlank { stringResource(R.string.addon_period) }
-                state.plansOpen -> stringResource(R.string.addon_choose_to_start)
-                else -> stringResource(R.string.addon_no_plan_yet)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(14.dp))
-        DashboardButton(
-            text = if (state.active) state.renewText.ifBlank { stringResource(R.string.addon_renew) } else stringResource(R.string.addon_see_plans),
-            onClick = onRenew,
-            modifier = Modifier.fillMaxWidth(),
-            primary = true,
-            enabled = !state.active || state.renewOpen,
-        )
-        // The other plan can be taken on any day; Renew alone hid the page until the last five.
-        if (state.active && !state.renewOpen) {
-            Spacer(Modifier.height(8.dp))
-            DashboardButton(
-                text = stringResource(R.string.plans_see),
-                onClick = onRenew,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (state.active && state.renewNote.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.renewNote,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActiveAddonCard(
-    state: AddonDashboardState,
-    lastManifest: String,
-    onCopyManifest: () -> Unit,
-    onOpenUpi: () -> Unit,
-    onContact: () -> Unit,
+private fun AppleSignInCard(
     appleStep: Int,
     appleId: String,
     onAppleId: (String) -> Unit,
@@ -937,237 +631,67 @@ private fun ActiveAddonCard(
     onVerifyCode: () -> Unit,
     onGetAddon: () -> Unit,
     onBackToStep1: () -> Unit,
-    onCopyManifestSetup: () -> Unit,
-
-) {
-    DashboardCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.addon_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (state.appleLinked) {
-                        stringResource(R.string.addon_connected)
-                    } else {
-                        stringResource(R.string.addon_link_and_make)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Pill(
-                    text = if (state.appleLinked) stringResource(R.string.addon_linked) else stringResource(R.string.addon_not_linked),
-                    kind = if (state.appleLinked) "on" else "off",
-                )
-            }
+) = PlanCardPlain {
+    val shape = RoundedCornerShape(14.dp)
+    PlanHeading(stringResource(R.string.pay_connect))
+    PlanSaying(
+        stringResource(when (appleStep) { 1 -> R.string.addon_guide_link_hint; 2 -> R.string.addon_code_prompt; else -> R.string.addon_generate_now }),
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    Spacer(Modifier.height(14.dp))
+    when (appleStep) {
+        1 -> {
+            OutlinedTextField(
+                value = appleId,
+                onValueChange = onAppleId,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.addon_id_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                shape = shape,
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = applePassword,
+                onValueChange = onApplePassword,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.addon_password)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                shape = shape,
+            )
+            PlanButton(stringResource(R.string.addon_send_code), onSendCode, Modifier.fillMaxWidth().padding(top = 14.dp), busy = sendCodeBusy)
+            Told(status1Text, status1Kind)
         }
-
-        if (state.renewalDue && state.renewalUpiLink.isNotBlank()) {
-            Spacer(Modifier.height(14.dp))
-            StatusBox("", "warn") {
-                Text(
-                    text = stringResource(R.string.addon_ending_soon),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(
-                        R.string.addon_pay_to_keep,
-                        state.expiryText.ifBlank { "—" },
-                        String.format(Locale.US, "%.2f", state.renewalAmountPaise / 100.0),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    QrCode(
-                        content = state.renewalUpiLink,
-                        size = 190.dp,
-                        foreground = Color.Black,
-                        background = Color.White,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DashboardButton(
-                        text = stringResource(R.string.addon_open_upi),
-                        onClick = onOpenUpi,
-                        primary = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    DashboardButton(
-                        text = stringResource(R.string.addon_payment_issue),
-                        onClick = onContact,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.addon_pay_exact_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        2 -> {
+            OutlinedTextField(
+                value = twofaCode,
+                onValueChange = onTwofaCode,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.addon_code_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = shape,
+            )
+            PlanButtonPair(
+                Modifier.padding(top = 14.dp),
+                first = { PlanButton(stringResource(R.string.addon_verify_code), onVerifyCode, it, busy = verifyBusy) },
+                second = { PlanButton(stringResource(R.string.addon_back), onBackToStep1, it, quiet = true) },
+            )
+            Told(status2Text, status2Kind)
         }
-
-        Spacer(Modifier.height(14.dp))
-
-        if (state.appleLinked) {
-            StatusBox(stringResource(R.string.addon_apple_is_linked), "ok")
-            Spacer(Modifier.height(12.dp))
-            DetailRow(stringResource(R.string.addon_storefront), state.storefront.uppercase(Locale.US).ifBlank { "—" })
-            if (state.reauthRequired) {
-                DetailRow(stringResource(R.string.addon_reauth), stringResource(R.string.addon_reauth_yes))
-            }
-            Spacer(Modifier.height(12.dp))
-            if (lastManifest.isNotBlank()) {
-                ManifestBox(
-                    lastManifest = lastManifest,
-                    onCopy = onCopyManifest,
-                )
-            }
-        } else {
-            when (appleStep) {
-                1 -> {
-                    FieldLabel(stringResource(R.string.addon_id_label))
-                    OutlinedTextField(
-                        value = appleId,
-                        onValueChange = onAppleId,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.addon_id_hint)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.addon_id_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    FieldLabel(stringResource(R.string.addon_password))
-                    OutlinedTextField(
-                        value = applePassword,
-                        onValueChange = onApplePassword,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.addon_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    DashboardButton(
-                        text = stringResource(R.string.addon_send_code),
-                        onClick = onSendCode,
-                        primary = true,
-                        enabled = !sendCodeBusy,
-                        loading = sendCodeBusy,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    StatusBox(status1Text, status1Kind)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.addon_password_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                2 -> {
-                    StatusBox(
-                        stringResource(R.string.addon_code_prompt),
-                        "warn",
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    FieldLabel(stringResource(R.string.addon_code_label))
-                    OutlinedTextField(
-                        value = twofaCode,
-                        onValueChange = onTwofaCode,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("123456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DashboardButton(
-                            text = stringResource(R.string.addon_verify_code),
-                            onClick = onVerifyCode,
-                            primary = true,
-                            enabled = !verifyBusy,
-                            loading = verifyBusy,
-                            modifier = Modifier.weight(1f),
-                        )
-                        DashboardButton(
-                            text = stringResource(R.string.addon_back),
-                            onClick = onBackToStep1,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    StatusBox(status2Text, status2Kind)
-                }
-                else -> {
-                    StatusBox(stringResource(R.string.addon_generate_now), "ok")
-                    Spacer(Modifier.height(12.dp))
-                    DashboardButton(
-                        text = stringResource(R.string.addon_get_addon),
-                        onClick = onGetAddon,
-                        primary = true,
-                        enabled = !getAddonBusy,
-                        loading = getAddonBusy,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    StatusBox(status3Text, status3Kind)
-                    if (lastManifest.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        ManifestBox(
-                            lastManifest = lastManifest,
-                            onCopy = onCopyManifestSetup,
-                        )
-                    }
-                }
-            }
+        else -> {
+            PlanButton(stringResource(R.string.addon_get_addon), onGetAddon, Modifier.fillMaxWidth(), busy = getAddonBusy)
+            Told(status3Text, status3Kind)
         }
     }
 }
 
+/** How it goes; before anything was done there is nothing to say. */
 @Composable
-private fun AccountDetailsCard(state: AddonDashboardState) {
-    DashboardCard {
-        Text(
-            text = stringResource(R.string.addon_account),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.addon_account_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        DetailRow(stringResource(R.string.addon_row_login), state.loginLabel)
-        DetailRow("Google", stringResource(state.googleLabel))
-        DetailRow(stringResource(R.string.addon_row_email), state.email.ifBlank { "—" })
-        DetailRow(
-            "Discord",
-            if (state.discordLinked) state.discordId.ifBlank { "—" } else "—",
-            mono = true,
-        )
-        DetailRow(stringResource(R.string.addon_row_plan), state.plan.ifBlank { "—" })
-        DetailRow(stringResource(R.string.addon_row_expires), state.expiryText.ifBlank { "—" })
-        DetailRow(stringResource(R.string.addon_row_apple), if (state.appleLinked) stringResource(R.string.addon_word_yes) else stringResource(R.string.addon_word_no))
-    }
+private fun Told(text: String, kind: String) {
+    if (kind.isNotBlank()) StatusBox(text, kind, Modifier.padding(top = 12.dp))
 }
 
 // ---------------------------------------------------------------------------
@@ -1179,58 +703,7 @@ internal fun DashboardCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(16.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun DashboardButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    primary: Boolean = false,
-    enabled: Boolean = true,
-    loading: Boolean = false,
-) {
-    val content: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(15.dp),
-                    strokeWidth = 2.dp,
-                    color = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(text = text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    if (primary) {
-        Button(
-            onClick = onClick,
-            enabled = enabled && !loading,
-            modifier = modifier.heightIn(min = 44.dp),
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        ) { content() }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled && !loading,
-            modifier = modifier.heightIn(min = 44.dp),
-            shape = RoundedCornerShape(12.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.onBackground,
-            ),
-        ) { content() }
-    }
+    PlanCardPlain(modifier, content = content)
 }
 
 @Composable
@@ -1281,154 +754,12 @@ private fun StatusBox(
     }
 }
 
+/** The answers to common questions, and a message to us. */
 @Composable
-private fun Pill(text: String, kind: String) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val (fg, bg) = when (kind) {
-        "on" -> (if (dark) Color(0xFF34D399) else Color(0xFF047857)) to Color(0xFF34D399).copy(alpha = 0.16f)
-        "warn" -> (if (dark) Color(0xFFFBBF24) else Color(0xFFB45309)) to Color(0xFFFBBF24).copy(alpha = 0.16f)
-        "cyan" -> (if (dark) Color(0xFF22D3EE) else Color(0xFF0E7490)) to Color(0xFF22D3EE).copy(alpha = 0.16f)
-        "off" -> MaterialTheme.colorScheme.onSurfaceVariant to MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-        else -> MaterialTheme.colorScheme.onSurfaceVariant to MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-    }
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun DetailRow(key: String, value: String, mono: Boolean = false) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = key,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.42f),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = if (mono) FontFamily.Monospace else null,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(0.58f),
-        )
-    }
-}
-
-@Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-    Spacer(Modifier.height(6.dp))
-}
-
-@Composable
-private fun ManifestBox(
-    lastManifest: String,
-    onCopy: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-            .padding(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.addon_manifest_url),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.8.sp,
-        )
-        Spacer(Modifier.height(8.dp))
-        ManifestField(
-            value = AppleAddonDashboard.maskManifest(lastManifest).inOrder(),
-            onCopy = onCopy,
-            copyLabel = stringResource(R.string.addon_copy),
-            mono = true,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.addon_any_player) + "\n" + stringResource(R.string.addon_manifest_masked),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun ManifestField(
-    value: String,
-    onCopy: () -> Unit,
-    copyLabel: String,
-    mono: Boolean,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = if (mono) FontFamily.Monospace else null,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        DashboardButton(
-            text = copyLabel,
-            onClick = onCopy,
-            primary = true,
-        )
-    }
-}
-
-@Composable
-private fun HelpLinks(onFaq: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onFaq) { Text(stringResource(R.string.addon_faq)) }
-    }
-}
+private fun HelpLinks(onFaq: () -> Unit, onContact: () -> Unit) = PlanButtonPair(
+    first = { PlanButton(stringResource(R.string.addon_faq), onFaq, it, quiet = true) },
+    second = { PlanButton(stringResource(R.string.contact_me), onContact, it, quiet = true) },
+)
 
 @Composable
 private fun DashboardToast(

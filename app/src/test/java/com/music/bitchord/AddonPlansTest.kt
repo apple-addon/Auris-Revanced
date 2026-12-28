@@ -67,6 +67,20 @@ class AddonPlansTest {
         assertTrue(builtIn.plans.none { plan -> plan.periods.any { builtIn.onSale(plan, it) } })
     }
 
+    @Test
+    fun theCopyInTheAppPromisesNoNumberOfSongs() {
+        assertTrue(builtIn.plans.flatMap { it.features }.none { "limit" in it.lowercase() })
+    }
+
+    @Test
+    fun theFasterServerIsNamedOnlyWhenBothAnswered() {
+        assertEquals("in", com.music.bitchord.data.apple.nearer(20, 130))
+        assertEquals("us", com.music.bitchord.data.apple.nearer(130, 20))
+        assertEquals("in", com.music.bitchord.data.apple.nearer(40, 40))
+        assertEquals(null, com.music.bitchord.data.apple.nearer(null, 20))
+        assertEquals(null, com.music.bitchord.data.apple.nearer(20, null))
+    }
+
     /** The list an older version kept has no written prices: the built-in copy is shown until the server answers. */
     @Test
     fun aListFromBeforeIsNotUsed() {
@@ -79,7 +93,7 @@ class AddonPlansTest {
         assertEquals(
             listOf(
                 AddonPaypalStatus.WAITING, AddonPaypalStatus.WAITING, AddonPaypalStatus.CHECKING, AddonPaypalStatus.PAID,
-                AddonPaypalStatus.OVER, AddonPaypalStatus.OVER, AddonPaypalStatus.REFUNDED, AddonPaypalStatus.WAITING,
+                AddonPaypalStatus.FAILED, AddonPaypalStatus.CLOSED, AddonPaypalStatus.REFUNDED, AddonPaypalStatus.WAITING,
             ),
             given.map(AddonPaypalStatus::of),
         )

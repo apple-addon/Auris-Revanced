@@ -1,5 +1,20 @@
 package com.music.bitchord.lab
 
+import androidx.compose.ui.res.stringResource
+import com.music.bitchord.ui.screens.AccountsPage
+import com.music.bitchord.ui.screens.PayActions
+import com.music.bitchord.ui.screens.PaymentPage
+import com.music.bitchord.ui.screens.PlanList
+import com.music.bitchord.data.apple.AppleAddonDashboard
+import com.music.bitchord.data.apple.AddonPaypalOrder
+import com.music.bitchord.data.apple.AddonUpiReservation
+import com.music.bitchord.data.apple.ShownPrice
+import com.music.bitchord.data.apple.PayStep
+import com.music.bitchord.data.apple.PlanOrder
+import com.music.bitchord.data.apple.PlanPay
+import com.music.bitchord.data.apple.PlanMove
+import com.music.bitchord.data.apple.PlanGate
+import com.music.bitchord.data.apple.AddonPlans
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.music.bitchord.ui.bigscreen.SideMenuButton
@@ -375,11 +390,36 @@ class ScreenLab {
             remember { AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }.let { @Suppress("UNCHECKED_CAST") (it.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = null } }
             AccountGate { }
         },
-        "dashboard_member" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
+        "dash_new" to { Dashboard(answer("me_new")) },
+        "dash_ended" to { Dashboard(answer("me_ended")) },
+        "dash_full" to { Dashboard(answer("me_full")) },
+        "dash_renew" to { Dashboard(answer("me_renew")) },
+        "dash_next" to { Dashboard(answer("me_next")) },
+        "dash_trial" to { Dashboard(answer("me_trial")) },
+        "dash_unlinked" to { Dashboard(answer("me_unlinked")) },
+        "dash_again" to { Dashboard(answer("me_again")) },
+        "dash_apple" to { Dashboard(org.json.JSONObject(answer("me_own")).put("apple_ended_at", 1_798_300_000).toString()) },
+        "dash_stopped" to { Dashboard(org.json.JSONObject(answer("me_own")).put("stopped", "Your place is stopped. Write to us.").toString()) },
+        "plans_in" to { Plans("in", "me_new") },
+        "plans_us" to { Plans("us", "me_new") },
+        "plans_pk" to { Plans("pk", "me_new") },
+        "plans_closed" to { Plans("in", "me_new", closed = true) },
+        "plans_own" to { Plans("in", "me_own") },
+        "plans_renew" to { Plans("us", "me_renew") },
+        "plans_next" to { Plans("in", "me_next", waits = true) },
+        "pay_review_in" to { Pay(PayStep.Review, PlanPay.UPI) },
+        "pay_review_us" to { Pay(PayStep.Review, PlanPay.PAYPAL, move = PlanMove.UP, refused = "This plan is not open yet.") },
+        "pay_upi" to { Pay(PayStep.Upi(AddonUpiReservation("299.07", 300, "appix@upi", "upi://pay?pa=appix@upi&pn=Appix&am=299.07&cu=INR", true, System.currentTimeMillis() / 1000 + 4 * 86400), 0), PlanPay.UPI) },
+        "pay_paypal" to { Pay(PayStep.Paypal(AddonPaypalOrder("7", "", "$29.97"), 0), PlanPay.PAYPAL) },
+        "pay_over" to { Pay(PayStep.TimeOver(AddonUpiReservation("299.07", 300, "", "", false, 0), 0), PlanPay.UPI) },
+        "pay_checking" to { Pay(PayStep.Checking(AddonPaypalOrder("7", "", "$29.97"), 0), PlanPay.PAYPAL) },
+        "pay_failed" to { Pay(PayStep.Failed, PlanPay.PAYPAL) },
+        "pay_paid" to { Pay(PayStep.Paid(0, 1_806_200_000, connect = false), PlanPay.UPI) },
+        "pay_connect" to { Pay(PayStep.Paid(0, 1_801_000_000, connect = true), PlanPay.UPI, tier = "own") },
+        "accounts_full" to { Accounts("me_full") },
+        "accounts_own" to { Accounts("me_again") },
+        "accounts_new" to { Accounts("me_new") },
         "about" to { com.music.bitchord.ui.screens.AboutAppix("1.0", onVersion = {}, onAbout = {}) },
-        "dashboard_ended" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"apple_ended_at":1798000000,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
-        "dashboard_new" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":false,"purchases_open":false}""") },
-        "dashboard_link" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 2 * 86400},"days_left":2,"renewal_due":true,"plan_days":30,"plan":"own","apple_linked":false,"manifest_url":"https://music.alac.in/a/example/manifest.json"}""") },
         "artist" to {
             Album(DetailPage(AppleSources.ARTIST_PREFIX + "1", "The Weeknd", "", null, UiState.Success(songs), BrowseType.ARTIST, sections = shelves.takeLast(2).map { it.copy(title = "Essential Albums") }, description = "Born in Toronto.", appleCatalogue = true))
         },
@@ -598,6 +638,38 @@ class ScreenLab {
         lyrics = listOf(LyricLine(0, "Tum hi ho, ab tum hi ho"), LyricLine(4_000, "Zindagi ab tum hi ho"), LyricLine(8_000, "\u0924\u0941\u092e \u0939\u0940 \u0939\u094b")),
         lyricsSource = null, lyricsProviderStates = emptyMap(), onSelectLyricsProvider = {}, lyricsUnavailable = false, lyricsOffsetOpen = false, onDismissLyricsOffset = {},
         windowWidth = LocalConfiguration.current.screenWidthDp.dp, windowHeight = LocalConfiguration.current.screenHeightDp.dp,
+    )
+
+    /** One of the website's own answers, for members made up there. */
+    private fun answer(name: String): String = javaClass.getResource("/plans/$name.json")!!.readText()
+
+    @Composable
+    private fun Plans(country: String, member: String, closed: Boolean = false, waits: Boolean = false) = PlanList(
+        catalogue = AddonPlans.parse(answer("offer_$country")).let { if (closed) it.copy(openPlans = emptySet()) else it },
+        access = PlanGate.read(org.json.JSONObject(answer(member))).let { if (closed) it.copy(wish = "own:1") else it },
+        contentPadding = PaddingValues(top = 60.dp), busy = false, waits = waits, onWaiting = {}, onChoose = { _, _ -> }, onTell = { _, _, _ -> },
+    )
+
+    @Composable
+    private fun Pay(step: PayStep, pay: PlanPay, tier: String = "full", move: PlanMove = PlanMove.NEW, refused: String? = null) = PaymentPage(
+        order = PlanOrder(
+            tier, if (tier == "full") "Everything included" else "Your Apple Music", if (tier == "full") 3 else 1,
+            when {
+                tier == "own" -> ShownPrice("₹39", "₹39")
+                pay == PlanPay.UPI -> ShownPrice("₹99", "₹299", 16)
+                else -> ShownPrice("$9.99", "$29.97", 16)
+            },
+            pay, move,
+        ),
+        step = step, contentPadding = PaddingValues(top = 60.dp), actions = PayActions(), left = 287, refused = refused,
+    )
+
+    @Composable
+    private fun Accounts(member: String) = AccountsPage(
+        name = "A Listener", about = "@listener", discordSignIn = false, email = "listener@example.org",
+        plan = AppleAddonDashboard.parseState(org.json.JSONObject(answer(member))), youtube = {}, spotifyConnected = member == "me_full", onSpotifySignOut = {},
+        onSpotifyToken = null, discord = stringResource(R.string.not_connected), contentPadding = PaddingValues(top = 60.dp),
+        onOpenPlan = {}, onSignOut = {}, onConnectSpotify = {}, onOpenDiscord = {},
     )
 
     /** The account page as somebody signed in finds it. */
@@ -879,8 +951,8 @@ class ScreenLab {
         val ENGLISH = Regex("[A-Za-z]{3,}")
 
         /** Pages that come up with a movement of their own. */
-        val SLOW = setOf("signin")
-        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dashboard_member", "dashboard_link", "artist", "genre", "discord",
+        val SLOW = setOf("signin", "pay_upi", "pay_paid", "pay_connect")
+        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dash_full", "dash_renew", "dash_next", "dash_trial", "dash_unlinked", "dash_again", "dash_apple", "dash_stopped", "dash_new", "dash_ended", "plans_in", "plans_us", "plans_pk", "plans_closed", "plans_own", "plans_renew", "plans_next", "pay_review_in", "pay_review_us", "pay_upi", "pay_paypal", "accounts_full", "accounts_own", "accounts_new", "artist", "genre", "discord",
             "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_home_library", "set_storage", "set_advanced")
     }
 }

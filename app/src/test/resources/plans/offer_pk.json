@@ -1,0 +1,84 @@
+{
+ "plans": [
+  {
+   "tier": "own",
+   "name": "Your Apple Music",
+   "headline": "If you already have Apple Music",
+   "chips": [
+    "Lossless",
+    "Dolby",
+    "Hi-Res",
+    "Radio",
+    "Video",
+    "TV+"
+   ],
+   "features": [
+    "Sign in with your own Apple Music subscription",
+    "Works in any player that supports addons; Appix, our own app, is built around it",
+    "Hi-Res Lossless up to 24-bit/192 kHz",
+    "Dolby Atmos",
+    "Songs start in a moment",
+    "Apple Radio, music videos, films and shows",
+    "Apple TV+ included if you are on the Apple Music Student Plan"
+   ],
+   "best": false,
+   "tag": "",
+   "prices": {
+    "1": 39
+   },
+   "shown": {
+    "1": {
+     "price": "₹39",
+     "total": "₹39",
+     "percent_less": 0
+    }
+   }
+  },
+  {
+   "tier": "full",
+   "name": "Everything included",
+   "headline": "Our own dedicated account, ready to play",
+   "chips": [
+    "Lossless",
+    "Dolby",
+    "Hi-Res",
+    "Radio",
+    "Video"
+   ],
+   "features": [
+    "Our own dedicated account: no Apple ID or password needed",
+    "Works in any player that supports addons; Appix, our own app, is built around it",
+    "Hi-Res Lossless up to 24-bit/192 kHz",
+    "Dolby Atmos",
+    "Songs start in a moment",
+    "Apple Radio, music videos, films and shows",
+    "Your own library, likes and playlists"
+   ],
+   "best": false,
+   "tag": "",
+   "prices": {
+    "1": 119,
+    "3": 299
+   },
+   "shown": {
+    "1": {
+     "price": "₹119",
+     "total": "₹119",
+     "percent_less": 0
+    },
+    "3": {
+     "price": "₹99",
+     "total": "₹299",
+     "percent_less": 16
+    }
+   }
+  }
+ ],
+ "open": false,
+ "open_plans": [],
+ "trial_days": 3,
+ "country": "pk",
+ "money": "INR",
+ "pay": "",
+ "note": "We can't take payments from your country yet."
+}

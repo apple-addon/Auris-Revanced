@@ -264,7 +264,7 @@ object AppAuth {
             val updated = withContext(Dispatchers.IO) {
                 val body = JSONObject().put("session_token", current.sessionToken).toString()
                 val request = Request.Builder()
-                    .url(SITE + REFRESH_PATH)
+                    .url(com.music.bitchord.data.apple.AppleAddonDashboard.base + REFRESH_PATH)
                     .post(body.toRequestBody("application/json".toMediaType()))
                     .build()
                 com.music.bitchord.data.Http.client.newCall(request).execute().use { response ->
