@@ -54,9 +54,14 @@ class PlayerDock {
      * until the last moment, and lay over the first letters (2026-12-28).
      */
     fun namesAside(rtl: Boolean): Float {
+        // The player's own title flies into the plain bar and lands on these: two of them were seen (2026-12-28).
+        if (namesFly) return 0f
         val open = openFraction()
         return if (rtl) leftGoes.coerceAtMost(0f) * open else rightGoes.coerceAtLeast(0f) * open
     }
+
+    /** The player's own title and artist are on their way into the bar, as of the frame last drawn. */
+    internal var namesFly = false
 
     /** Whose [clipColor] it is: the song, and how the player lay. */
     internal var clipColorOf: String? = null

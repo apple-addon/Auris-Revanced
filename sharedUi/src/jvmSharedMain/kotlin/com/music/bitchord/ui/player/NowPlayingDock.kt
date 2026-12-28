@@ -133,9 +133,9 @@ internal fun Modifier.playerDockHost(
                 val anchor = dockFrame.anchor
                 val offset = dock?.offset()
                 val target = dock?.miniTextOnScreen()
-                if (creditsHandover() && anchor != null && offset != null &&
-                    target != null && dockFrame.creditsKnown
-                ) {
+                val fly = creditsHandover() && anchor != null && offset != null && target != null && dockFrame.creditsKnown
+                dock?.namesFly = fly
+                if (fly) {
                     val progress = (1f - dockT()).coerceIn(0f, 1f)
                     // The title travels first and hands over last. It is home
                     // by the time the sheet's own dimming has cleared the bar
