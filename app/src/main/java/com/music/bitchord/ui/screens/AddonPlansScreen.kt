@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.LocalSidePane
 import com.music.bitchord.ui.inOrder
+import com.music.bitchord.ui.uiText
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -48,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -304,6 +307,11 @@ fun AddonPlansScreen(
         }
     }
 
+    // Beside the list of Settings the page's name stands over it, not in it.
+    LocalSidePane.current?.let { pane ->
+        val name = if (desk.open) stringResource(R.string.pay_title) else uiText("Plans")
+        SideEffect { if (pane.title != null) pane.title = name }
+    }
     AnimatedContent(
         targetState = desk.order.takeIf { desk.open },
         contentKey = { it != null },
@@ -421,6 +429,7 @@ internal fun PlanList(
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val width = Modifier.widthIn(max = if (sideBySide) 980.dp else 560.dp).fillMaxWidth()
+        Column(width) { com.music.bitchord.ui.components.PageTitle(uiText("Plans"), inset = 4.dp, below = 0.dp) }
         if (waits) PlanCardPlain(width, onClick = onWaiting) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WaitingDot()

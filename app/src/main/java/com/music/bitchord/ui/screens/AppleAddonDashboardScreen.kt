@@ -461,6 +461,7 @@ fun AppleAddonDashboardScreen(
                         .padding(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    com.music.bitchord.ui.components.PageTitle(stringResource(R.string.my_plan), inset = 4.dp, below = 0.dp)
                     // What is wrong comes first, then the plan, then what is left to do, then everything that seldom changes.
                     AccountNotices(
                         state = current, onContact = onContact,

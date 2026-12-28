@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,12 +28,12 @@ internal val LocalSidePane = staticCompositionLocalOf<SidePane?> { null }
  * and the room is the page's (2026-12-28, user).
  */
 @Composable
-internal fun PageTitle(text: String) {
+internal fun PageTitle(text: String, inset: Dp = 20.dp, below: Dp = 14.dp) {
     if (LocalSidePane.current != null) return
     Text(
         text = text,
         style = MaterialTheme.typography.displayLarge,
         color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+        modifier = Modifier.padding(start = inset, end = inset, top = 8.dp, bottom = below),
     )
 }

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.PageTitle
 import com.music.bitchord.ui.inLine
 import com.music.bitchord.ui.inOrder
 import androidx.compose.animation.AnimatedContent
@@ -114,6 +115,8 @@ internal fun PaymentPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp).padding(bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val width = Modifier.widthIn(max = if (wide && step is PayStep.Upi) 760.dp else 480.dp).fillMaxWidth()
+        Column(width) { PageTitle(stringResource(R.string.pay_title), inset = 4.dp) }
         // The old step goes before the new one comes: the two are never seen through each other.
         AnimatedContent(
             targetState = step,
@@ -121,7 +124,7 @@ internal fun PaymentPage(
             transitionSpec = { fadeIn(tween(220, delayMillis = 110)) togetherWith fadeOut(tween(110)) },
             contentAlignment = Alignment.TopCenter,
             label = "payment",
-            modifier = Modifier.widthIn(max = if (wide && step is PayStep.Upi) 760.dp else 480.dp).fillMaxWidth(),
+            modifier = width,
         ) { now ->
             Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
                 when (now) {
