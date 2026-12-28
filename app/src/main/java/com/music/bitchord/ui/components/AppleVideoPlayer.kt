@@ -189,15 +189,15 @@ fun AppleHlsVideoPlayer(
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    val player = remember(playback.manifestURL, playback.licenseURL, playback.type, title) {
+    val player = remember(playback.manifestURL, playback.licenseURL, playback.type, title, playback.drm) {
         VideoSession.obtain(
-            key = listOf(playback.manifestURL, playback.licenseURL, playback.type, title).joinToString("|"),
+            key = listOf(playback.manifestURL, playback.licenseURL, playback.type, title, playback.drm).joinToString("|"),
             title = title,
             artist = artist,
             artworkUrl = playback.artworkURL,
             durationMs = playback.durationMs,
         ) { ExoPlayer.Builder(appContext)
-            .setMediaSourceFactory(videoSources(appContext))
+            .setMediaSourceFactory(videoSources(appContext, playback))
             // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
             // the 480x270 rung — a smeared picture for the first segments
             // until the estimate caught up and it stepped to 1080. Start from
@@ -807,9 +807,21 @@ fun AppleHlsVideoPlayer(
  * from another device, and no video played on an account with three (2026-12-25).
  * On connections of its own, see [com.music.bitchord.data.apple.VideoLine].
  */
-private fun videoSources(context: android.content.Context): androidx.media3.exoplayer.source.MediaSource.Factory {
+private fun videoSources(
+    context: android.content.Context,
+    playback: AppleTvPlayback,
+): androidx.media3.exoplayer.source.MediaSource.Factory {
     val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.music.bitchord.data.apple.VideoLine.shared.client)
-    return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+    val base = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
+    val source = if (playback.drm == "fairplay" && playback.keys.isNotEmpty()) {
+        com.music.bitchord.data.apple.FairPlayDataSource.Factory(
+            base,
+            com.music.bitchord.data.apple.FairPlaySession(playback.keys),
+        )
+    } else {
+        base
+    }
+    return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(source)
         .setDrmSessionManagerProvider(
             androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) },
         )
@@ -822,7 +834,7 @@ private fun buildVideoItem(playback: AppleTvPlayback, title: String): MediaItem 
         .setUri(playback.manifestURL)
         .setMimeType(mime)
         .setMediaMetadata(MediaMetadata.Builder().setTitle(title.ifBlank { "Apple Music" }).build())
-    if (playback.licenseURL.isNotBlank() && playback.drm != "none") {
+    if (playback.licenseURL.isNotBlank() && playback.drm == "widevine") {
         // Audio and video are encrypted under different KIDs. Multiple
         // sessions let Media3 request a license for each one.
         builder.setDrmConfiguration(

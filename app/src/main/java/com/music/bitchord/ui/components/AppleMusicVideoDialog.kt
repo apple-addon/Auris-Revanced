@@ -167,8 +167,7 @@ private fun MusicVideoPlayback(
         com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video descriptor ${result.isSuccess}")
         val playback = result.getOrNull()
         when {
-            playback != null && playback.manifestURL.isNotBlank() &&
-                (playback.drm == "none" || playback.licenseURL.isNotBlank()) -> {
+            playback != null && playback.isPlayable -> {
                 VideoSession.rememberLoaded(video.id, playback)
                 descriptor = UiState.Success(playback)
             }

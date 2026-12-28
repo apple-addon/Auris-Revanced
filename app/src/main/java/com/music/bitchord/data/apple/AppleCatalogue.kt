@@ -538,11 +538,15 @@ object AppleCatalogue {
         baseUrl: String,
         videoId: String,
         maxHeight: Int = 1080,
+        fairplay: Boolean = true,
     ): Result<AppleTvPlayback> =
         get(
             baseUrl,
             listOf("tv", "music-video", videoId, "play"),
-            mapOf("maxHeight" to maxHeight.toString()),
+            buildMap {
+                put("maxHeight", maxHeight.toString())
+                if (fairplay) put("drm", "fairplay")
+            },
             AppleTvPlaybackResponse.serializer(),
         ).map { it.playback }
 
@@ -1871,13 +1875,23 @@ data class AppleTvEpisode(
     @kotlinx.serialization.SerialName("url") val url: String? = null,
 )
 
+/** One FairPlay key URI and its raw AES-128 key + content IV, both base64. */
+@kotlinx.serialization.Serializable
+data class AppleFairPlayKey(
+    @kotlinx.serialization.SerialName("uri") val uri: String = "",
+    @kotlinx.serialization.SerialName("key") val key: String = "",
+    @kotlinx.serialization.SerialName("iv") val iv: String = "",
+)
+
 /**
  * The addon's playback descriptor for one Apple TV episode/movie or one full
  * Apple Music music video.
  *
  * [manifestURL] is the addon's proxied HLS playlist. [licenseURL] is where the
  * phone's Widevine CDM sends its challenge; the addon forwards it to Apple, so
- * no Apple token or content key ever reaches the app.
+ * no Apple token or content key ever reaches the app. Music videos can instead
+ * ask for `drm=fairplay`: [keys] carries the raw keys, [licenseURL] is empty and
+ * the phone decrypts Apple's cbcs segments itself.
  */
 @kotlinx.serialization.Serializable
 data class AppleTvPlayback(
@@ -1898,9 +1912,19 @@ data class AppleTvPlayback(
     @kotlinx.serialization.SerialName("videoFormat") val videoFormat: String = "",
     /** The families this title has that the phone can play, best first. */
     @kotlinx.serialization.SerialName("videoFormats") val videoFormats: List<String> = emptyList(),
+    /** FairPlay raw keys: only set when [drm] is "fairplay". */
+    @kotlinx.serialization.SerialName("keys") val keys: List<AppleFairPlayKey> = emptyList(),
     /** Where to start: kept across a format switch. Never sent by the addon. */
     @kotlinx.serialization.Transient val startPositionMs: Long = 0L,
-)
+) {
+    /** Whether the app can hand this descriptor to a player. */
+    val isPlayable: Boolean
+        get() = manifestURL.isNotBlank() && when (drm) {
+            "fairplay" -> keys.isNotEmpty()
+            "none" -> true
+            else -> licenseURL.isNotBlank()
+        }
+}
 
 @kotlinx.serialization.Serializable
 data class AppleTvPlaybackResponse(

@@ -1147,8 +1147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         // A clear HLS title — Apple Music's music movies and
                         // concerts — has no license endpoint at all; only a
                         // DRM stream needs one.
-                        val playable = playback.manifestURL.isNotBlank() &&
-                            (playback.drm == "none" || playback.licenseURL.isNotBlank())
+                        val playable = playback.isPlayable
                         if (playable) {
                             UiState.Success(playback)
                         } else {
