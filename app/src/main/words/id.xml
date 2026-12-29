@@ -2078,7 +2078,7 @@
         <item quantity="other">Rangkaian terpanjang Anda: musik %1$d hari berturut-turut.</item>
     </plurals>
     <string name="apple_catalogue_storefront">Negara katalog Apple Music</string>
-    <string name="apple_catalogue_storefront_subtitle">Jelajahi Beranda, Baru, Radio, Jelajahi, dan genre negara ini. Lagu diputar dari akun Apple Music Anda.</string>
+    <string name="apple_catalogue_storefront_subtitle">Jelajahi Baru, Radio, Jelajahi, dan genre negara ini. Lagu diputar dari akun Apple Music Anda.</string>
     <string name="apple_catalogue_storefront_search">Cari negara</string>
     <string name="apple_catalogue_storefront_failed">Daftar negara tidak dapat dimuat.</string>
     <string name="apple_catalogue_storefront_none">Negara tidak ditemukan</string>

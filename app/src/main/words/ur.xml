@@ -2109,7 +2109,7 @@
         <item quantity="other">آپ کا سب سے لمبا سلسلہ: مسلسل %1$d دن موسیقی۔</item>
     </plurals>
     <string name="apple_catalogue_storefront">Apple Music کیٹلاگ ملک</string>
-    <string name="apple_catalogue_storefront_subtitle">اس ملک کے ہوم، نیا، ریڈیو، دریافت کریں اور اصناف دیکھیں۔ گانے آپ کے Apple Music اکاؤنٹ سے چلیں گے۔</string>
+    <string name="apple_catalogue_storefront_subtitle">اس ملک کے نیا، ریڈیو، دریافت کریں اور اصناف دیکھیں۔ گانے آپ کے Apple Music اکاؤنٹ سے چلیں گے۔</string>
     <string name="apple_catalogue_storefront_search">ملک تلاش کریں</string>
     <string name="apple_catalogue_storefront_failed">ملکوں کی فہرست لوڈ نہیں ہو سکی۔</string>
     <string name="apple_catalogue_storefront_none">کوئی ملک نہیں ملا</string>

@@ -2080,7 +2080,7 @@
         <item quantity="other">En uzun seriniz: art arda %1$d gün müzik.</item>
     </plurals>
     <string name="apple_catalogue_storefront">Apple Music katalog ülkesi</string>
-    <string name="apple_catalogue_storefront_subtitle">Bu ülkenin Ana Sayfa, Yeni, Radyo, Keşfet ve türlerine göz atın. Şarkılar Apple Music hesabınızdan çalınır.</string>
+    <string name="apple_catalogue_storefront_subtitle">Bu ülkenin Yeni, Radyo, Keşfet ve türlerine göz atın. Şarkılar Apple Music hesabınızdan çalınır.</string>
     <string name="apple_catalogue_storefront_search">Ülke ara</string>
     <string name="apple_catalogue_storefront_failed">Ülke listesi yüklenemedi.</string>
     <string name="apple_catalogue_storefront_none">Ülke bulunamadı</string>

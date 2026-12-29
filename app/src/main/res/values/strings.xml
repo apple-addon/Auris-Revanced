@@ -131,7 +131,7 @@
     <string name="provider_apple_page_palette">Apple Music page colours</string>
     <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Appix\'s native colours.</string>
     <string name="apple_catalogue_storefront">Apple Music catalogue country</string>
-    <string name="apple_catalogue_storefront_subtitle">Browse this country\'s Home, New, Radio, Explore and genres. Songs play from your Apple Music account.</string>
+    <string name="apple_catalogue_storefront_subtitle">Browse this country\'s New, Radio, Explore and genres. Songs play from your Apple Music account.</string>
     <string name="apple_catalogue_storefront_search">Search countries</string>
     <string name="apple_catalogue_storefront_failed">Could not load the country list.</string>
     <string name="apple_catalogue_storefront_none">No country found</string>

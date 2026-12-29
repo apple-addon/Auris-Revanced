@@ -158,10 +158,6 @@ data class AppleItem(
 @Serializable
 data class AppleHome(
     @SerialName("shelves") val shelves: List<AppleShelf> = emptyList(),
-    /** Set by a chosen country catalogue: the country's own editorial page. */
-    @SerialName("page") val page: String = "",
-    @SerialName("heroes") val heroes: List<AppleEditorialItem> = emptyList(),
-    @SerialName("elements") val elements: List<AppleEditorialShelf> = emptyList(),
 )
 
 /**

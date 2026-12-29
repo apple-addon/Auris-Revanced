@@ -25,10 +25,14 @@ class CatalogueCountryTest {
     }
 
     @Test
-    fun homeStaysTheListenersOwnUntilACountryIsChosen() {
-        assertEquals("fr", CatalogueCountry.personal(chosen = "fr", account = "in"))
-        assertEquals("", CatalogueCountry.personal(chosen = "", account = "in"))
-        assertEquals("", CatalogueCountry.personal(chosen = "in", account = "in"))
+    fun homeStaysTheListenersOwnWhenACountryIsChosen() {
+        com.music.bitchord.data.settings.AppSettings.run { appleCatalogueStorefront.value = "jp"; appleAccountStorefront.value = "in" }
+        try {
+            assertEquals("jp", CatalogueCountry.of(listOf("browse", "page")))
+            listOf("home", "recommendations").forEach { assertEquals(it, "", CatalogueCountry.of(listOf(it))) }
+        } finally {
+            com.music.bitchord.data.settings.AppSettings.run { appleCatalogueStorefront.value = ""; appleAccountStorefront.value = "" }
+        }
     }
 
     @Test
@@ -37,12 +41,11 @@ class CatalogueCountryTest {
             appleCatalogueStorefront.value = ""; appleCatalogueHere.value = "de"; appleAccountStorefront.value = "in"
         }
         try {
-            listOf("browse", "catalog", "charts", "radio", "search").forEach { assertEquals(it, "de", CatalogueCountry.of(listOf(it, "x"))) }
+            listOf("browse", "catalog", "charts", "radio", "search", "suggest").forEach { assertEquals(it, "de", CatalogueCountry.of(listOf(it, "x"))) }
             listOf("home", "recommendations", "library", "storefronts", "lyrics").forEach { assertEquals(it, "", CatalogueCountry.of(listOf(it))) }
             assertEquals("de", CatalogueCountry.of(listOf("tv", "music-video", "1", "play")))
             assertEquals("", CatalogueCountry.of(listOf("tv", "movie", "1", "play")))
             assertEquals("de", CatalogueCountry.ofKept("page-new")); assertEquals("", CatalogueCountry.ofKept("library-albums"))
-            assertEquals("", CatalogueCountry.ofKept(CatalogueCountry.KEPT_HOME))
         } finally {
             com.music.bitchord.data.settings.AppSettings.run { appleCatalogueHere.value = ""; appleAccountStorefront.value = "" }
         }

@@ -2128,7 +2128,7 @@
         <item quantity="other">Ваша самая длинная серия: музыка %1$d дня подряд.</item>
     </plurals>
     <string name="apple_catalogue_storefront">Страна каталога Apple Music</string>
-    <string name="apple_catalogue_storefront_subtitle">Просматривайте Главную, Новинки, Радио, Обзор и жанры этой страны. Композиции воспроизводятся с вашего аккаунта Apple Music.</string>
+    <string name="apple_catalogue_storefront_subtitle">Просматривайте Новинки, Радио, Обзор и жанры этой страны. Композиции воспроизводятся с вашего аккаунта Apple Music.</string>
     <string name="apple_catalogue_storefront_search">Поиск стран</string>
     <string name="apple_catalogue_storefront_failed">Не удалось загрузить список стран.</string>
     <string name="apple_catalogue_storefront_none">Страна не найдена</string>

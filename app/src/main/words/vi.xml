@@ -2078,7 +2078,7 @@
         <item quantity="other">Chuỗi dài nhất của bạn: nghe nhạc %1$d ngày liên tiếp.</item>
     </plurals>
     <string name="apple_catalogue_storefront">Quốc gia danh mục Apple Music</string>
-    <string name="apple_catalogue_storefront_subtitle">Duyệt Trang chủ, Mới, Radio, Khám phá và thể loại của quốc gia này. Bài hát phát bằng tài khoản Apple Music của bạn.</string>
+    <string name="apple_catalogue_storefront_subtitle">Duyệt Mới, Radio, Khám phá và thể loại của quốc gia này. Bài hát phát bằng tài khoản Apple Music của bạn.</string>
     <string name="apple_catalogue_storefront_search">Tìm quốc gia</string>
     <string name="apple_catalogue_storefront_failed">Không thể tải danh sách quốc gia.</string>
     <string name="apple_catalogue_storefront_none">Không tìm thấy quốc gia</string>

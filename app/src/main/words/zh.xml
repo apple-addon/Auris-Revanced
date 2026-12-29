@@ -2078,7 +2078,7 @@
         <item quantity="other">最长纪录：连续 %1$d 天听音乐。</item>
     </plurals>
     <string name="apple_catalogue_storefront">Apple Music 目录国家/地区</string>
-    <string name="apple_catalogue_storefront_subtitle">浏览该国家/地区的首页、最新、广播、探索和流派。歌曲通过你的 Apple Music 账户播放。</string>
+    <string name="apple_catalogue_storefront_subtitle">浏览该国家/地区的最新、广播、探索和流派。歌曲通过你的 Apple Music 账户播放。</string>
     <string name="apple_catalogue_storefront_search">搜索国家/地区</string>
     <string name="apple_catalogue_storefront_failed">无法加载国家/地区列表。</string>
     <string name="apple_catalogue_storefront_none">未找到国家/地区</string>

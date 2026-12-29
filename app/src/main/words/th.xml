@@ -2078,7 +2078,7 @@
         <item quantity="other">สถิติยาวที่สุดของคุณ: ฟังเพลง %1$d วันติดต่อกัน</item>
     </plurals>
     <string name="apple_catalogue_storefront">ประเทศของแคตตาล็อก Apple Music</string>
-    <string name="apple_catalogue_storefront_subtitle">เรียกดูหน้าแรก มาใหม่ เรดิโอ สำรวจ และแนวเพลงของประเทศนี้ เพลงจะเล่นจากบัญชี Apple Music ของคุณ</string>
+    <string name="apple_catalogue_storefront_subtitle">เรียกดูมาใหม่ เรดิโอ สำรวจ และแนวเพลงของประเทศนี้ เพลงจะเล่นจากบัญชี Apple Music ของคุณ</string>
     <string name="apple_catalogue_storefront_search">ค้นหาประเทศ</string>
     <string name="apple_catalogue_storefront_failed">ไม่สามารถโหลดรายการประเทศได้</string>
     <string name="apple_catalogue_storefront_none">ไม่พบประเทศ</string>

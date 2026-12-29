@@ -134,12 +134,7 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleHome.serializer(),
-            keepAs = CatalogueCountry.KEPT_HOME.takeIf { CatalogueCountry.home.isNotBlank() },
         )
-
-    /** A chosen country's Home as it was last read, for a first frame. */
-    suspend fun keptCountryHome(baseUrl: String): AppleHome? =
-        if (CatalogueCountry.home.isBlank()) null else kept(baseUrl, CatalogueCountry.KEPT_HOME, AppleHome.serializer())
 
     /**
      * Apple's recommendations for the listener — the rows Home and Autoplay
