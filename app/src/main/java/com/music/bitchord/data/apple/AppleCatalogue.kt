@@ -763,6 +763,7 @@ object AppleCatalogue {
         caps: String = "",
         format: String? = null,
         drm: String? = null,
+        wvHeight: Int? = null,
     ): Result<AppleTvPlayback> =
         get(
             baseUrl,
@@ -772,6 +773,7 @@ object AppleCatalogue {
                 put("caps", caps)
                 if (!format.isNullOrBlank()) put("format", format)
                 if (!drm.isNullOrBlank()) put("drm", drm)
+                if (wvHeight != null) put("wvHeight", wvHeight.toString())
             },
             AppleTvPlaybackResponse.serializer(),
         ).map { it.playback }

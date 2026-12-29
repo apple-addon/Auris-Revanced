@@ -1127,11 +1127,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val caps = com.music.bitchord.data.apple.VideoCapabilities
         // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
         val protected = !contentId.all(Char::isDigit)
+        // The addon gives raw keys first (drm=auto): the picture is limited only by the decoder, also on a
+        // phone without Widevine L1. Should it fall back to Widevine, wvHeight is what Apple licenses to this one.
         val (maxHeight, wanted) = when (step) {
-            0 -> caps.maxHeight(protected) to caps.caps
-            1 -> minOf(1080, caps.maxHeight(protected)) to ""
+            0 -> caps.maxHeight(false) to caps.caps
+            1 -> minOf(1080, caps.maxHeight(false)) to ""
             else -> 540 to ""
         }
+        val wvHeight = minOf(maxHeight, caps.maxHeight(protected))
         _appleMusicVideo.value = null
         _appleTvPlayback.value = UiState.Loading
         viewModelScope.launch {
@@ -1143,10 +1146,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
             com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
-                // Let the addon keep Widevine full quality while the account
-                // has room for another Widevine device, and fall back to its
-                // FairPlay raw-key path for a third device / full account.
-                .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto")
+                // Raw keys first, at full quality from the first start; Widevine
+                // only if the addon cannot give them (then within wvHeight).
+                .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto", wvHeight = wvHeight)
                 .map { it.copy(startPositionMs = startPositionMs) }
                 .fold(
                     onSuccess = { playback ->
