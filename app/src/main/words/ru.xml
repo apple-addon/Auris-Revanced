@@ -1630,6 +1630,7 @@
     <string name="ui_video_format">Формат видео</string>
     <string name="ui_audio_format">Формат звука</string>
     <string name="ui_audio_language">Язык звука</string>
+    <string name="ui_film_not_changed">Не изменено. Воспроизведение продолжается как раньше.</string>
     <string name="ui_pins">Закреплённые</string>
     <string name="ui_recently_added">Недавно добавленные</string>
     <string name="ui_genres">Жанры</string>

@@ -1630,6 +1630,7 @@
     <string name="ui_video_format">Formato video</string>
     <string name="ui_audio_format">Formato audio</string>
     <string name="ui_audio_language">Lingua audio</string>
+    <string name="ui_film_not_changed">Non modificato. Continua come prima.</string>
     <string name="ui_pins">Fissati</string>
     <string name="ui_recently_added">Aggiunti di recente</string>
     <string name="ui_genres">Generi</string>

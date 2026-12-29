@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
@@ -63,7 +64,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.HdrOn
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Lock
@@ -74,7 +74,6 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
@@ -101,6 +100,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -168,6 +169,12 @@ private const val KEY_PORTRAIT_BRIGHTNESS = "portrait_brightness"
 /** The skip step, from Settings > Playback > Skip buttons (10 s by default). */
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
+
+/** So long an open menu keeps the next size at the film's side; it is taken from where it is after that. */
+private const val MENU_FOLLOWED_MS = 20_000L
+
+/** From the middle of the Play button to the middle of a ten-second one: half of 72, the gap of 36, half of 54. */
+private const val TEN_FROM_MIDDLE = 99
 
 /** A title that fails is tried again by itself at most this often. */
 private const val TRY_AGAIN_MS = 60_000L
@@ -243,125 +250,28 @@ fun AppleHlsVideoPlayer(
     onLicenceRefused: (() -> Boolean)? = null,
     /** The line does not carry the lightest picture there is: the title is reopened lighter from this position. */
     onTooHeavy: ((Long) -> Unit)? = null,
-    /** Reopen the title in another picture format, from this position. */
-    onChangeFormat: ((String, Long) -> Unit)? = null,
-    /** A size chosen that this film's list does not have; with it the sizes the menu showed. */
-    onOtherSize: ((Long, List<String>) -> Unit)? = null,
+    /** The same title in another list: a picture format (null: as it is) and a size ("": Auto); null when it cannot be had. */
+    onOther: (suspend (format: String?, size: String) -> AppleTvPlayback?)? = null,
+    /** What [onOther] brought has taken over. */
+    onChanged: (AppleTvPlayback) -> Unit = {},
     /** Opens the videos that go with this one; a music video only. */
     onMore: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
-    val player = remember(playback.manifestURL, playback.licenseURL, playback.type, title, playback.drm) {
+    val key = filmKey(playback, title)
+    val opened = remember(key) {
         VideoSession.obtain(
-            key = listOf(playback.manifestURL, playback.licenseURL, playback.type, title, playback.drm).joinToString("|"),
+            key = key,
             title = title,
             artist = artist,
             artworkUrl = playback.artworkURL,
             durationMs = playback.durationMs,
-        ) {
-            val carries = com.music.bitchord.data.apple.VideoLine.startsAt(INITIAL_BITRATE_ESTIMATE)
-            val kept = KeptChoices(appContext.getSharedPreferences(KeptChoices.FILE, Context.MODE_PRIVATE))
-            val begins = com.music.bitchord.data.apple.HlsStart(
-                carries,
-                androidx.media3.common.util.Util.getCurrentDisplayModeSize(appContext).let { it.x to it.y },
-                // Asked for lighter than usual: the best the line carries, not the best the viewer likes.
-                wanted = if (playback.light > 0) null else rememberedQuality(kept, carries),
-                heard = if (kept.language.isEmpty() && kept.sound == null) null
-                else com.music.bitchord.data.apple.HlsStart.Heard(kept.language, kept.sound),
-            )
-            com.music.bitchord.perf.Marks.say("video: player")
-            ExoPlayer.Builder(appContext)
-            .setRenderersFactory(DefaultRenderersFactory(appContext).apply {
-                setEnableDecoderFallback(true)
-                // Windows' Android (WSA) advertises Media Foundation OMX codecs
-                // (OMX.android.latte.*) beside AOSP software codecs; its OMX
-                // decoders fail while feeding buffers. Prefer the software
-                // codec there; every other device keeps Media3's choice.
-                setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-                    val candidates = MediaCodecSelector.DEFAULT.getDecoderInfos(
-                        mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
-                    )
-                    if (mimeType.startsWith("video/") &&
-                        candidates.any { it.name.startsWith("OMX.android.latte.") } &&
-                        candidates.any { it.name.startsWith("c2.android.") }
-                    ) {
-                        candidates.filterNot { it.name.startsWith("OMX.android.latte.") }
-                    } else {
-                        candidates
-                    }
-                }
-            })
-            .setMediaSourceFactory(videoSources(appContext, playback, begins))
-            // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
-            // the 480x270 rung — a smeared picture for the first segments
-            // until the estimate caught up and it stepped to 1080. Start from
-            // a fast-link guess instead: the first segment is the real
-            // quality, and a slow link still steps down after it.
-            .setBandwidthMeter(
-                com.music.bitchord.playback.CountingBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(carries)
-                    .build()
-                    .apply {
-                        addEventListener(android.os.Handler(android.os.Looper.getMainLooper())) { ms, bytes, estimate ->
-                            // Small answers (lists, headers) say how long the way is, not how much it carries.
-                            if (ms > 0 && bytes > 256 * 1024) com.music.bitchord.data.apple.VideoLine.measured(estimate)
-                        }
-                    }).also { VideoSession.meter = it },
-            )
-            // Start once half a second is buffered rather than Media3's
-            // 2.5 s: the picture is the same rung either way, it only stops
-            // waiting on more of it. A stall still waits for 2 s before it
-            // carries on.
-            .setLoadControl(
-                androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(
-                        androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                        androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                        500,
-                        2_000,
-                    )
-                    .build(),
-            )
-            // Headphones pulled out: quiet, as with music, not on from the speaker.
-            .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(SEEK_STEP_MS)
-            .setSeekForwardIncrementMs(SEEK_STEP_MS)
-            .build()
-            .apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .setUsage(C.USAGE_MEDIA)
-                        .build(),
-                    true,
-                )
-                // Subtitles stay off until the viewer picks some, then the next films
-                // have them too (forced narrative ones always play: Media3 selects those itself).
-                trackSelectionParameters = trackSelectionParameters.buildUpon()
-                    .setPreferredTextLanguage(kept.subtitles.ifEmpty { null })
-                    .setPreferredTextRoleFlags(kept.subtitleRoles)
-                    .setSelectUndeterminedTextLanguage(false)
-                    .apply {
-                        if (kept.language.isNotEmpty()) {
-                            setPreferredAudioLanguage(kept.language)
-                            setPreferredAudioRoleFlags(kept.languageRoles)
-                        }
-                        kept.sound?.let { setPreferredAudioMimeTypes(*it.order.toTypedArray()) }
-                        // A quality chosen before is chosen from the first piece on, not after another one began.
-                        val chosen = playback.masterPlaylist.takeIf { it.isNotBlank() && begins.hasChoice }?.let(begins::pick)?.variant
-                        if (chosen != null && chosen.width > 0) {
-                            setMaxVideoSize(chosen.width, chosen.height)
-                            setMaxVideoBitrate(chosen.bandwidth.toInt())
-                        }
-                    }
-                    .build()
-                setMediaItem(buildVideoItem(playback, title), playback.startPositionMs.coerceAtLeast(0L))
-                prepare()
-                playWhenReady = true
-            }
-        }
+        ) { buildVideoPlayer(context, playback, title) }
     }
+    // Another one takes over when the viewer changes the picture, see [changeFilm].
+    val running by VideoSession.active.collectAsState()
+    val player = running?.takeIf { it.key == key }?.player ?: opened
 
     // Read from the player: back from the mini bar or the player screen, it
     // is already running and will not announce its size or tracks again.
@@ -386,9 +296,40 @@ fun AppleHlsVideoPlayer(
     var flash by remember { mutableStateOf<String?>(null) }
     var flashTick by remember { mutableIntStateOf(0) }
     fun showFlash(text: String) { flash = text; flashTick++ }
+    // What the picture is being changed to, until it is: the film plays on meanwhile.
+    val changes = rememberCoroutineScope()
+    var changing by remember { mutableStateOf<FilmWish?>(null) }
+    var changingFormat by remember { mutableStateOf<String?>(null) }
+    var changeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // The next size, ready behind the film while the menu is open.
+    var waiting by remember { mutableStateOf<FilmInWaiting?>(null) }
+    fun change(wish: FilmWish, said: String, format: String? = null, ask: (suspend () -> AppleTvPlayback?)? = null, undo: () -> Unit = {}) {
+        changeJob?.cancel()
+        changing = wish
+        changingFormat = format
+        changeJob = changes.launch {
+            val me = coroutineContext[kotlinx.coroutines.Job]
+            try {
+                val next = if (ask == null) playback else ask()
+                val one = waiting?.takeIf { it.playback.manifestURL == next?.manifestURL && it.failed == null }
+                if (one != null) waiting = null
+                if (next != null && changeFilm(context, next, title, wish, one)) {
+                    if (ask != null) onChanged(next)
+                    showFlash(said)
+                } else {
+                    undo()
+                    showFlash(uiText(context, "Not changed. It plays on as it was."))
+                }
+            } finally {
+                if (changeJob === me) {
+                    changing = null
+                    changingFormat = null
+                }
+            }
+        }
+    }
     // Double-tap seeking: which side, and how far so far.
     var seekSide by remember { mutableIntStateOf(0) }
-    var seekTotal by remember { mutableLongStateOf(0L) }
     var seekTick by remember { mutableIntStateOf(0) }
     // Swipe levels shown while a swipe is under way.
     var swipeLevel by remember { mutableStateOf<Pair<Boolean, Float>?>(null) }
@@ -401,7 +342,14 @@ fun AppleHlsVideoPlayer(
         }
     }
 
+    // When another sound was chosen: how long the picture stood for it.
+    var soundAskedAt by remember { mutableLongStateOf(0L) }
     DisposableEffect(player) {
+        // One that took over has announced all of this already.
+        tracks = player.currentTracks
+        videoSize = player.videoSize
+        playing = player.isPlaying
+        buffering = player.playbackState == Player.STATE_BUFFERING
         var triedAgainAt = -TRY_AGAIN_MS
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -432,6 +380,22 @@ fun AppleHlsVideoPlayer(
                 playbackError = error.plainWords(R.string.ui_this_title_could_not_be_played)
             }
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                com.music.bitchord.perf.Marks.say("video: ${if (playWhenReady) "goes on" else "paused"}, reason $reason")
+            }
+            private var stoodFrom = 0L
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (playbackState == Player.STATE_BUFFERING) stoodFrom = now
+                if (playbackState != Player.STATE_READY || stoodFrom == 0L) return
+                com.music.bitchord.perf.Marks.say("video: stood ${now - stoodFrom} ms, now ${player.bufferedPosition - player.currentPosition} ms ahead")
+                stoodFrom = 0L
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying || soundAskedAt == 0L) return
+                com.music.bitchord.perf.Marks.say("video: other sound after ${android.os.SystemClock.elapsedRealtime() - soundAskedAt} ms")
+                soundAskedAt = 0L
+            }
             override fun onTracksChanged(value: Tracks) { tracks = value }
             override fun onCues(cueGroup: CueGroup) { subtitleView.setCues(cueGroup.cues) }
             override fun onRenderedFirstFrame() {
@@ -457,7 +421,7 @@ fun AppleHlsVideoPlayer(
         }
     }
 
-    var qualityPicked by remember(player) { mutableStateOf(false) }
+    var qualityPicked by remember(title) { mutableStateOf(false) }
     if (onTooHeavy != null) {
         LaunchedEffect(player) {
             val watch = com.music.bitchord.data.apple.LineWatch(com.music.bitchord.perf.Marks.asked("AppixStands"))
@@ -614,17 +578,16 @@ fun AppleHlsVideoPlayer(
             controlsVisible = false
         }
     }
-    LaunchedEffect(flashTick) { if (flash != null) { delay(900); flash = null } }
-    LaunchedEffect(seekTick) { if (seekSide != 0) { delay(750); seekSide = 0; seekTotal = 0L } }
+    LaunchedEffect(flashTick) { if (flash != null) { delay(if (flash.orEmpty().length > 24) 2_800 else 900); flash = null } }
+    LaunchedEffect(seekTick) { if (seekSide != 0) { delay(750); seekSide = 0 } }
 
-    // overlay = the double-tap's side panel. The ±10 buttons skip it: Apple's
-    // only feedback for a press is the button's own arrow turning.
+    // overlay = the double tap's own feedback. The ±10 buttons skip it: Apple's
+    // only one for a press is the button's own arrow turning.
     fun seekBy(side: Int, overlay: Boolean = true) {
         val target = (player.currentPosition + side * SEEK_STEP_MS).coerceIn(0L, duration.takeIf { it > 0 } ?: Long.MAX_VALUE)
         player.jumpTo(target)
         position = target
         if (!overlay) return
-        seekTotal = if (seekSide == side) seekTotal + SEEK_STEP_MS else SEEK_STEP_MS
         seekSide = side
         seekTick++
     }
@@ -647,7 +610,7 @@ fun AppleHlsVideoPlayer(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(player) {
                     detectTapGestures(
                         onTap = { offset ->
                             val side = if (offset.x < size.width / 3f) -1 else if (offset.x > size.width * 2f / 3f) 1 else 0
@@ -667,7 +630,7 @@ fun AppleHlsVideoPlayer(
                         },
                     )
                 }
-                .pointerInput(Unit) {
+                .pointerInput(player) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         if (currentLocked.value) return@awaitEachGesture
@@ -713,32 +676,35 @@ fun AppleHlsVideoPlayer(
                 },
         )
 
-        if (buffering && playbackError == null) {
+        // The ring for a change of the picture only when it takes its time: most are there before one would see it.
+        var changeTakesLong by remember { mutableStateOf(false) }
+        LaunchedEffect(changing != null) {
+            changeTakesLong = false
+            if (changing != null) {
+                delay(1_000)
+                changeTakesLong = true
+            }
+        }
+        if ((buffering || changeTakesLong) && playbackError == null) {
             CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
 
-        // Double-tap seek feedback, on the side that was tapped.
-        if (seekSide != 0) {
-            Box(
-                Modifier
-                    .align(if (seekSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.36f)
-                    .clip(
-                        if (seekSide < 0) RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50)
-                        else RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
-                    )
-                    .background(Color.White.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        if (seekSide < 0) Icons.Rounded.Replay10 else Icons.Rounded.Forward10,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(36.dp),
-                    )
-                    Text(uiText("%1\$d seconds", (seekTotal / 1000).toInt()), color = Color.White, fontSize = 13.sp)
+        // Double-tap seek with the buttons away: the ten-second button of that side shows at its own place, turns its arrow
+        // once a tap and goes. Nothing else lights up (the user, 2026-12-30). With the buttons there, theirs turns.
+        if (seekSide != 0 && !controlsVisible) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                val turn = remember(seekSide) { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(seekTick) { turn.animateTo(turn.value + 360f * seekSide, androidx.compose.animation.core.tween(500)) }
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .absoluteOffset(x = (TEN_FROM_MIDDLE * seekSide).dp)
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SeekTenFace(forward = seekSide > 0, size = 54, iconFraction = 0.58f, turn = { turn.value })
                 }
             }
         }
@@ -828,7 +794,7 @@ fun AppleHlsVideoPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(36.dp),
                     ) {
-                        SeekTenButton(forward = false, size = 54) { seekBy(-1, overlay = false); interaction++ }
+                        SeekTenButton(forward = false, size = 54, taps = if (seekSide < 0) seekTick else 0) { seekBy(-1, overlay = false); interaction++ }
                         val ended = player.playbackState == Player.STATE_ENDED
                         RoundButton(
                             when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
@@ -842,7 +808,7 @@ fun AppleHlsVideoPlayer(
                             }
                             interaction++
                         }
-                        SeekTenButton(forward = true, size = 54) { seekBy(1, overlay = false); interaction++ }
+                        SeekTenButton(forward = true, size = 54, taps = if (seekSide > 0) seekTick else 0) { seekBy(1, overlay = false); interaction++ }
                     }
                 }
 
@@ -953,7 +919,7 @@ fun AppleHlsVideoPlayer(
                     look++
                 }
             }
-            val film = onOtherSize != null &&
+            val film = onOther != null &&
                 (playback.licenseURL.isNotBlank() || playback.keysURL.isNotBlank() || playback.keys.isNotEmpty())
             val pictures = remember(tracks) { tracks.pictures() }
             val sizes = remember(pictures, film) { PictureSizes.offered(pictures.map { it.size }, playback.sizes, film) }
@@ -965,8 +931,50 @@ fun AppleHlsVideoPlayer(
             val shown = remember(look, tracks) {
                 player.videoFormat?.let { f -> pictures.firstOrNull { it.bitrate == f.bitrate && it.size == PictureSizes.of(f.width, f.height) } }
             }
+            // What a tap may need is there before it: the next list of pictures, playing along unseen as long as the menu is
+            // open, and the other formats of this sound.
+            LaunchedEffect(sizes, playback, player) {
+                if (!film) return@LaunchedEffect
+                val here = pictures.map { it.size }
+                val size = (if (playback.most > 0) "" else sizes.firstOrNull { it !in here }) ?: return@LaunchedEffect
+                val next = onOther?.invoke(null, size) ?: return@LaunchedEffect
+                // The film itself comes first on the line.
+                while (player.isPlaying && player.bufferedPosition - player.currentPosition < 6_000L) delay(300)
+                if (changing != null) return@LaunchedEffect
+                // A few seconds of it: what the film itself takes in two or three.
+                val one = FilmInWaiting(context, next, title, FilmWish(size.ifEmpty { null }))
+                waiting = one
+                try {
+                    val from = android.os.SystemClock.elapsedRealtime()
+                    // The smallest pictures are in a list of their own: its address only, by the time one would tap it.
+                    val last = sizes.last().takeIf { it !in here && PictureSizes.most(it) != PictureSizes.most(size) }
+                    var asked = false
+                    while (waiting === one && one.failed == null) {
+                        val open = android.os.SystemClock.elapsedRealtime() - from
+                        if (open < MENU_FOLLOWED_MS) one.follow()
+                        if (!asked && last != null && open > 1_500L) {
+                            asked = true
+                            changes.launch { onOther(null, last) }
+                        }
+                        delay(100)
+                    }
+                } finally {
+                    // Not when it was taken for a change: that has let go of it here.
+                    if (waiting === one) {
+                        waiting = null
+                        one.release()
+                    }
+                }
+            }
             val fallback = uiText("Audio")
             val sounds = remember(tracks, fallback) { tracks.sounds(fallback) }
+            LaunchedEffect(sounds, player) {
+                val heard = sounds.firstOrNull { it.selected } ?: return@LaunchedEffect
+                val lists = (player.currentManifest as? androidx.media3.exoplayer.hls.HlsManifest)?.multivariantPlaylist?.audios.orEmpty()
+                sounds.filter { it.name == heard.name && !it.selected }
+                    .mapNotNull { s -> lists.firstOrNull { it.format.id == s.track.id || it.name == s.track.label }?.url?.toString() }
+                    .let { VideoSession.fairPlay?.warm(it) }
+            }
             fun choose(override: TrackSelectionOverride?) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
                     if (override == null) {
@@ -983,13 +991,14 @@ fun AppleHlsVideoPlayer(
                 page = page,
                 landscape = landscape,
                 formats = playback.videoFormats.filter { it != "avc" || "hevc" !in playback.videoFormats }
-                    .takeIf { onChangeFormat != null && it.size > 1 }.orEmpty(),
+                    .takeIf { onOther != null && it.size > 1 }.orEmpty(),
                 format = playback.videoFormat,
+                changing = changing,
+                changingFormat = changingFormat,
                 onFormat = { picked ->
-                    menu = null
+                    menu = menuRoot
                     if (formatLabel(picked) != formatLabel(playback.videoFormat)) {
-                        showFlash(formatLabel(picked))
-                        onChangeFormat?.invoke(picked, player.currentPosition)
+                        change(FilmWish(kept.size.ifEmpty { null }), formatLabel(picked), picked, ask = { onOther?.invoke(picked, kept.size)?.copy(sizes = sizes) })
                     }
                 },
                 pictures = pictures,
@@ -997,22 +1006,37 @@ fun AppleHlsVideoPlayer(
                 fixed = fixed,
                 shown = shown,
                 onSize = { size ->
+                    val before = kept.size
+                    val picked = qualityPicked
                     qualityPicked = size != null
                     kept.size = size.orEmpty()
                     val there = size?.let(pictures::only)
-                    // Not in this list, or Auto in a list that was asked for small: the list that has it.
-                    if (onOtherSize != null && film && (if (size == null) playback.most > 0 else there == null)) {
-                        menu = null
-                        onOtherSize(player.currentPosition.coerceAtLeast(0L), sizes)
-                    } else {
-                        choose(there)
+                    val wish = FilmWish(size)
+                    val said = size ?: uiText(context, "Auto")
+                    val undo = {
+                        kept.size = before
+                        qualityPicked = picked
+                    }
+                    when {
+                        // Not in this list, or Auto in a list that was asked for small: the list that has it.
+                        film && (if (size == null) playback.most > 0 else there == null) ->
+                            change(wish, said, ask = { onOther?.invoke(null, size.orEmpty())?.copy(sizes = sizes) }, undo = undo)
+                        // What plays already.
+                        (there != null && player.plays(there)) || (there == null && fixed.isEmpty()) -> {
+                            changeJob?.cancel()
+                            choose(there)
+                        }
+                        else -> change(wish, said, undo = undo)
                     }
                 },
                 onRate = { picture ->
+                    menu = menuRoot
                     qualityPicked = picture != null || fixed.isNotEmpty()
                     if (picture != null) kept.size = picture.size
-                    choose(picture?.override ?: fixed.firstOrNull()?.let { pictures.only(it.size) })
-                    menu = "main"
+                    val size = picture?.size ?: fixed.firstOrNull()?.size
+                    val there = picture?.override ?: size?.let(pictures::only)
+                    if (there != null && player.plays(there)) choose(there)
+                    else change(FilmWish(size, picture?.bitrate ?: 0), picture?.rate ?: uiText(context, "Auto"))
                 },
                 sounds = sounds,
                 soundRate = remember(look, tracks) { player.audioFormat?.bitrate ?: 0 },
@@ -1025,6 +1049,7 @@ fun AppleHlsVideoPlayer(
                     } else {
                         kept.sound = sound.format
                     }
+                    soundAskedAt = android.os.SystemClock.elapsedRealtime()
                     choose(sound.override)
                 },
                 yours = remember(tracks) {
@@ -1069,6 +1094,110 @@ fun AppleHlsVideoPlayer(
     }
 }
 
+/** The player of a film or a music video; [behind]: one that gets ready behind the one that plays, see [changeFilm]. */
+internal fun buildVideoPlayer(context: Context, playback: AppleTvPlayback, title: String, behind: FilmBehind? = null): ExoPlayer {
+    val appContext = context.applicationContext
+    val carries = com.music.bitchord.data.apple.VideoLine.startsAt(INITIAL_BITRATE_ESTIMATE)
+    val kept = KeptChoices(appContext.getSharedPreferences(KeptChoices.FILE, Context.MODE_PRIVATE))
+    // Behind a film that plays: in the language and the format that are heard now.
+    val language = behind?.sound?.track?.language ?: kept.language
+    val roles = behind?.sound?.track?.roleFlags ?: kept.languageRoles
+    val sound = behind?.sound?.format ?: kept.sound
+    val begins = com.music.bitchord.data.apple.HlsStart(
+        carries,
+        androidx.media3.common.util.Util.getCurrentDisplayModeSize(appContext).let { it.x to it.y },
+        // Asked for lighter than usual: the best the line carries, not the best the viewer likes.
+        wanted = when {
+            behind != null -> wantedPicture(behind.wish, carries)
+            playback.light > 0 -> null
+            else -> wantedPicture(FilmWish(kept.size.ifEmpty { null }), carries)
+        },
+        heard = com.music.bitchord.data.apple.HlsStart.Heard(language, sound).takeIf { language.isNotEmpty() || sound != null },
+    )
+    com.music.bitchord.perf.Marks.say("video: player")
+    return ExoPlayer.Builder(appContext)
+    .setRenderersFactory(DefaultRenderersFactory(appContext).apply {
+        setEnableDecoderFallback(true)
+        // Windows' Android (WSA) advertises Media Foundation OMX codecs
+        // (OMX.android.latte.*) beside AOSP software codecs; its OMX
+        // decoders fail while feeding buffers. Prefer the software
+        // codec there; every other device keeps Media3's choice.
+        setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            val candidates = MediaCodecSelector.DEFAULT.getDecoderInfos(
+                mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+            )
+            if (mimeType.startsWith("video/") &&
+                candidates.any { it.name.startsWith("OMX.android.latte.") } &&
+                candidates.any { it.name.startsWith("c2.android.") }
+            ) {
+                candidates.filterNot { it.name.startsWith("OMX.android.latte.") }
+            } else {
+                candidates
+            }
+        }
+    })
+    .setMediaSourceFactory(videoSources(appContext, playback, begins, behind))
+    // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
+    // the 480x270 rung — a smeared picture for the first segments
+    // until the estimate caught up and it stepped to 1080. Start from
+    // a fast-link guess instead: the first segment is the real
+    // quality, and a slow link still steps down after it.
+    .setBandwidthMeter(
+        com.music.bitchord.playback.CountingBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+            .setInitialBitrateEstimate(carries)
+            .build()
+            .apply {
+                addEventListener(android.os.Handler(android.os.Looper.getMainLooper())) { ms, bytes, estimate ->
+                    // Small answers (lists, headers) say how long the way is, not how much it carries.
+                    if (ms > 0 && bytes > 256 * 1024) com.music.bitchord.data.apple.VideoLine.measured(estimate)
+                }
+            }).also { if (behind == null) VideoSession.meter = it else behind.meter = it },
+    )
+    .setLoadControl(
+        FilmLoad().also {
+            it.aheadUs = if (behind != null) FilmLoad.WAITING_US else Long.MAX_VALUE
+            if (behind == null) VideoSession.load = it else behind.load = it
+        },
+    )
+    // Headphones pulled out: quiet, as with music, not on from the speaker.
+    .setHandleAudioBecomingNoisy(true)
+    .setSeekBackIncrementMs(SEEK_STEP_MS)
+    .setSeekForwardIncrementMs(SEEK_STEP_MS)
+    .build()
+    .apply {
+        setAudioAttributes(
+            AudioAttributes.Builder()
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .setUsage(C.USAGE_MEDIA)
+                .build(),
+            true,
+        )
+        // Subtitles stay off until the viewer picks some, then the next films
+        // have them too (forced narrative ones always play: Media3 selects those itself).
+        trackSelectionParameters = trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage(kept.subtitles.ifEmpty { null })
+            .setPreferredTextRoleFlags(kept.subtitleRoles)
+            .setSelectUndeterminedTextLanguage(false)
+            .apply {
+                if (language.isNotEmpty()) {
+                    setPreferredAudioLanguage(language)
+                    setPreferredAudioRoleFlags(roles)
+                }
+                sound?.let { setPreferredAudioMimeTypes(*it.order.toTypedArray()) }
+                // A quality chosen before is chosen from the first piece on, not after another one began.
+                val chosen = playback.masterPlaylist.takeIf { it.isNotBlank() && begins.hasChoice }?.let(begins::pick)?.variant
+                if (chosen != null && chosen.width > 0) {
+                    setMaxVideoSize(chosen.width, chosen.height)
+                    setMaxVideoBitrate(chosen.bandwidth.toInt())
+                }
+            }
+            .build()
+        setMediaItem(buildVideoItem(playback, title), playback.startPositionMs.coerceAtLeast(0L))
+        prepare()
+        playWhenReady = behind == null
+    }
+}
+
 /**
  * Pictures, sound and licence over the app's own client. Android's knows neither the
  * phone's number nor our rescue of a stuck line: the server took the licence for one
@@ -1079,6 +1208,7 @@ private fun videoSources(
     context: android.content.Context,
     playback: AppleTvPlayback,
     begins: com.music.bitchord.data.apple.HlsStart,
+    behind: FilmBehind?,
 ): androidx.media3.exoplayer.source.MediaSource.Factory {
     val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.music.bitchord.data.apple.VideoLine.shared.client)
     val base = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
@@ -1091,6 +1221,9 @@ private fun videoSources(
             }
         }
         val fairPlay = com.music.bitchord.data.apple.FairPlaySession(playback.keys, later, begins, playback.startPositionMs)
+        // The film's keys are the same in all its lists: one that is there is not asked for again.
+        VideoSession.fairPlay?.let(fairPlay::share)
+        if (behind == null) VideoSession.fairPlay = fairPlay else behind.fairPlay = fairPlay
         playback.masterPlaylist.takeIf { it.isNotBlank() }?.let { fairPlay.bring(playback.manifestURL, it.toByteArray(Charsets.UTF_8)) }
         com.music.bitchord.data.apple.FairPlayDataSource.Factory(base, fairPlay)
     } else {
@@ -1126,16 +1259,17 @@ private fun videoSources(
         .setDrmSessionManagerProvider(drmProvider)
 }
 
-/** The quality last chosen in the menu, looked for among a video's pictures; null while it is Auto. */
-private fun rememberedQuality(
-    kept: KeptChoices,
+/** Which picture of a list to begin with for [wish]; null: the player's own choice. */
+private fun wantedPicture(
+    wish: FilmWish,
     carries: Long,
 ): ((List<com.music.bitchord.data.apple.HlsStart.Variant>) -> com.music.bitchord.data.apple.HlsStart.Variant?)? {
-    val wanted = kept.size.ifEmpty { return null }
+    val wanted = wish.size ?: return null
     return { all ->
         val size = PictureSizes.nearest(all.map { PictureSizes.of(it.width, it.height) }, wanted)
         val named = all.filter { PictureSizes.of(it.width, it.height) == size }
-        named.filter { it.bandwidth <= carries * 7 / 10 }.maxByOrNull { it.bandwidth } ?: named.minByOrNull { it.bandwidth }
+        all.firstOrNull { wish.rate > 0 && it.bandwidth == wish.rate.toLong() }
+            ?: named.filter { it.bandwidth <= carries * 7 / 10 }.maxByOrNull { it.bandwidth } ?: named.minByOrNull { it.bandwidth }
     }
 }
 
@@ -1177,6 +1311,7 @@ internal fun VideoSurface(
                 val frame = AspectRatioFrameLayout(ctx).apply {
                     val surface = SurfaceView(ctx)
                     addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    surface.tag = player
                     player.setVideoSurfaceView(surface)
                 }
                 addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
@@ -1189,6 +1324,11 @@ internal fun VideoSurface(
         },
         update = { root ->
             val frame = root.tag as AspectRatioFrameLayout
+            val surface = frame.getChildAt(0) as SurfaceView
+            if (surface.tag !== player) {
+                surface.tag = player
+                player.setVideoSurfaceView(surface)
+            }
             if (videoSize.width > 0 && videoSize.height > 0) {
                 frame.setAspectRatio(videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height)
             }
@@ -1199,42 +1339,42 @@ internal fun VideoSurface(
 }
 
 /** One picture of a title's list. */
-private class Picture(val size: String, val group: Tracks.Group, val index: Int) {
+internal class FilmPicture(val size: String, val group: Tracks.Group, val index: Int) {
     val bitrate: Int get() = group.getTrackFormat(index).bitrate
     val rate: String get() = "%.1f Mbps".format(Locale.US, bitrate / 1_000_000f)
     val override get() = TrackSelectionOverride(group.mediaTrackGroup, index)
 }
 
-private fun Tracks.pictures(): List<Picture> = groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { g ->
+internal fun Tracks.pictures(): List<FilmPicture> = groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { g ->
     (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
         val f = g.getTrackFormat(i)
-        Picture(PictureSizes.of(f.width, f.height), g, i)
+        FilmPicture(PictureSizes.of(f.width, f.height), g, i)
     }
 }.filter { it.size.isNotEmpty() }
 
 /** Every picture of this size, so that the player still takes the best of them the line carries. */
-private fun List<Picture>.only(size: String): TrackSelectionOverride? = filter { it.size == size }
+internal fun List<FilmPicture>.only(size: String): TrackSelectionOverride? = filter { it.size == size }
     .groupBy { it.group.mediaTrackGroup }.maxByOrNull { (_, same) -> same.maxOf { it.bitrate } }
     ?.let { (group, same) -> TrackSelectionOverride(group, same.map { it.index }) }
 
 /** One sound: a language in one format. */
-private class Sound(val name: String, val format: SoundFormat, val track: Format, val selected: Boolean, val override: TrackSelectionOverride) {
+internal class FilmSound(val name: String, val format: SoundFormat, val track: Format, val selected: Boolean, val override: TrackSelectionOverride) {
     /** With a voice that tells the blind what is to be seen. */
     val described: Boolean get() = track.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO != 0 || name.contains("Audio Description", ignoreCase = true)
 }
 
-private fun Tracks.sounds(fallback: String): List<Sound> = groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { g ->
+internal fun Tracks.sounds(fallback: String): List<FilmSound> = groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { g ->
     (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
         val f = g.getTrackFormat(i)
-        Sound(
+        FilmSound(
             languageName(trackName(f, fallback)), SoundFormat.of(f.sampleMimeType, f.channelCount, f.label.orEmpty()), f,
             g.isTrackSelected(i), TrackSelectionOverride(g.mediaTrackGroup, i),
         )
     }
-}.sortedWith(compareByDescending<Sound> { it.selected }.thenByDescending { it.track.bitrate }).distinctBy { it.name to it.format }
+}.sortedWith(compareByDescending<FilmSound> { it.selected }.thenByDescending { it.track.bitrate }).distinctBy { it.name to it.format }
 
 /** The language [name] in [wanted], or in what comes closest to it. */
-private fun List<Sound>.take(name: String, wanted: SoundFormat): Sound? {
+internal fun List<FilmSound>.take(name: String, wanted: SoundFormat): FilmSound? {
     val there = filter { it.name == name }
     val format = SoundFormat.nearest(there.map { it.format }, wanted)
     return there.firstOrNull { it.format == format }
@@ -1250,18 +1390,21 @@ private fun SettingsPanel(
     landscape: Boolean,
     formats: List<String>,
     format: String,
+    /** What the picture is being changed to; null when it is what it is to be. */
+    changing: FilmWish?,
+    changingFormat: String?,
     onFormat: (String) -> Unit,
-    pictures: List<Picture>,
+    pictures: List<FilmPicture>,
     sizes: List<String>,
     /** The pictures the viewer keeps the player to; empty for Auto. */
-    fixed: List<Picture>,
+    fixed: List<FilmPicture>,
     /** The one on the screen. */
-    shown: Picture?,
+    shown: FilmPicture?,
     onSize: (String?) -> Unit,
-    onRate: (Picture?) -> Unit,
-    sounds: List<Sound>,
+    onRate: (FilmPicture?) -> Unit,
+    sounds: List<FilmSound>,
     soundRate: Int,
-    onSound: (Sound, language: Boolean) -> Unit,
+    onSound: (FilmSound, language: Boolean) -> Unit,
     /** The viewer's languages, the first one first. */
     yours: List<String>,
     tracks: Tracks,
@@ -1329,6 +1472,7 @@ private fun SettingsPanel(
                             ChipLine(
                                 Icons.Rounded.HighQuality, uiText("Quality"), shown?.size.takeIf { size == null },
                                 listOf(uiText("Auto") to (size == null)) + sizes.map { it to (it == size) },
+                                busy = changing?.takeIf { it.rate == 0 && changingFormat == null }?.let { sizes.indexOf(it.size) + 1 },
                             ) { onSize(sizes.getOrNull(it - 1)) }
                         }
                         if (formatsHere.size > 1) item {
@@ -1340,9 +1484,9 @@ private fun SettingsPanel(
                         if (languages.size > 1) item { MenuRow(Icons.Rounded.Language, uiText("Audio language"), sound?.name ?: uiText("Default")) { onPage("audio") } }
                         if (text.isNotEmpty()) item { MenuRow(Icons.Rounded.Subtitles, uiText("Subtitles"), text.firstOrNull { it.selected }?.label ?: uiText("Off")) { onPage("subs") } }
                         if (rates.size > 1) item {
-                            MenuRow(Icons.Rounded.DataUsage, uiText("Bitrate"), rate?.rate ?: listOfNotNull(uiText("Auto"), shown?.rate).joinToString(" · ")) { onPage("rate") }
+                            MenuRow(Icons.Rounded.DataUsage, uiText("Bitrate"), rate?.rate ?: listOfNotNull(uiText("Auto"), shown?.rate).joinToString(" · "), busy = changing?.let { it.rate > 0 } == true) { onPage("rate") }
                         }
-                        if (formats.isNotEmpty()) item { MenuRow(Icons.Rounded.HdrOn, uiText("Video format"), formatLabel(format)) { onPage("format") } }
+                        if (formats.isNotEmpty()) item { MenuRow(Icons.Rounded.HdrOn, uiText("Video format"), formatLabel(changingFormat ?: format), busy = changingFormat != null) { onPage("format") } }
                         item { MenuRow(Icons.Rounded.Speed, uiText("Playback speed"), speedLabel(speed)) { onPage("speed") } }
                         item { MenuRow(Icons.Rounded.AspectRatio, uiText("Aspect ratio"), uiText(fit.label)) { onPage("fit") } }
                     }
@@ -1356,7 +1500,7 @@ private fun SettingsPanel(
                         // Every language has a second one for the blind: those at the end, or the list is twice as long.
                         val (mine, others) = yoursFirst(languages.filter { !it.described }, first, { it.track.language.orEmpty() }, { it.name })
                         val described = yoursFirst(languages.filter { it.described && !it.selected }, first, { it.track.language.orEmpty() }, { it.name })
-                        val row: @Composable (Sound) -> Unit = { s ->
+                        val row: @Composable (FilmSound) -> Unit = { s ->
                             ChoiceRow(s.name, s.selected) { sounds.take(s.name, sound?.format ?: s.format)?.let { onSound(it, true) } }
                         }
                         items(languages.filter { it.described && it.selected } + mine) { row(it) }
@@ -1389,7 +1533,15 @@ private fun PartLine() = Box(Modifier.padding(horizontal = 20.dp, vertical = 6.d
 /** A few choices side by side, one tap each; [now] says what plays. The menu stays open: the next one is often wanted too. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ChipLine(icon: ImageVector, label: String, now: String?, choices: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
+private fun ChipLine(
+    icon: ImageVector,
+    label: String,
+    now: String?,
+    choices: List<Pair<String, Boolean>>,
+    /** The one that was tapped and is on its way. */
+    busy: Int? = null,
+    onPick: (Int) -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -1412,8 +1564,10 @@ private fun ChipLine(icon: ImageVector, label: String, now: String?, choices: Li
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    // Over the words, so that the row does not move.
+                    if (at == busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                     Text(
-                        name, color = if (selected) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1,
+                        name, modifier = Modifier.alpha(if (at == busy) 0.35f else 1f), color = if (selected) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     )
                 }
@@ -1452,7 +1606,7 @@ private fun trackName(format: Format, fallback: String): String {
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, label: String, value: String, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector, label: String, value: String, busy: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1461,7 +1615,8 @@ private fun MenuRow(icon: ImageVector, label: String, value: String, onClick: ()
         Spacer(Modifier.width(16.dp))
         Text(label, color = Color.White, modifier = Modifier.weight(1f))
         Text(value, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
-        Icon(com.music.bitchord.ui.icons.BitChordIcons.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
+        if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.padding(4.dp).size(16.dp))
+        else Icon(com.music.bitchord.ui.icons.BitChordIcons.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
     }
 }
 
@@ -1505,9 +1660,14 @@ internal fun SeekTenButton(
     size: Int,
     background: Color = Color.Black.copy(alpha = 0.35f),
     iconFraction: Float = 0.58f,
+    /** Grows with every double tap on its side of the picture: the arrow turns for those as well. */
+    taps: Int = 0,
     onClick: () -> Unit,
 ) {
     val turn = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(taps) {
+        if (taps > 0) turn.animateTo(turn.value + if (forward) 360f else -360f, androidx.compose.animation.core.tween(500))
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(
         Modifier
@@ -1525,6 +1685,14 @@ internal fun SeekTenButton(
             },
         contentAlignment = Alignment.Center,
     ) {
+        SeekTenFace(forward, size, iconFraction) { turn.value }
+    }
+}
+
+/** The arrow, turned by [turn], and the number that stands still in it. */
+@Composable
+private fun SeekTenFace(forward: Boolean, size: Int, iconFraction: Float, turn: () -> Float) {
+    Box(contentAlignment = Alignment.Center) {
         val icon = Modifier.size((size * iconFraction).dp)
         Icon(
             androidx.compose.ui.res.painterResource(
@@ -1533,7 +1701,7 @@ internal fun SeekTenButton(
             ),
             contentDescription = null,
             tint = Color.White,
-            modifier = icon.graphicsLayer { rotationZ = turn.value },
+            modifier = icon.graphicsLayer { rotationZ = turn() },
         )
         val seconds by com.music.bitchord.data.settings.AppSettings.seekStepSeconds.collectAsState()
         if (seconds == 10) {

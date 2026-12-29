@@ -252,6 +252,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Muted" to R.string.ui_muted,
     "Volume %1\$d%%" to R.string.ui_volume_x,
     "Aspect ratio" to R.string.ui_aspect_ratio,
+    "Not changed. It plays on as it was." to R.string.ui_film_not_changed,
     "Bitrate" to R.string.pipeline_bitrate,
     "Stereo" to R.string.stereo,
     "Audio format" to R.string.ui_audio_format,

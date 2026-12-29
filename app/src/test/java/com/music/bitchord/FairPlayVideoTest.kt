@@ -273,6 +273,38 @@ class FairPlayVideoTest {
     }
 
     /** Addresses served from memory, each open and close written down with the thread that made it. */
+    @Test
+    fun `a film's list is read once, also by the player that takes over`() {
+        val url = "https://cdn.example/words/audio.m3u8"
+        var opened = 0
+        val body = "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n#EXTINF:6.0,\nseg1.m4s\n".toByteArray()
+        fun line() = object : DataSource {
+            private var at = 0
+            override fun open(dataSpec: DataSpec): Long {
+                opened++
+                at = 0
+                return body.size.toLong()
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (at >= body.size) return -1
+                val count = minOf(length, body.size - at)
+                System.arraycopy(body, at, buffer, offset, count)
+                at += count
+                return count
+            }
+            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) = Unit
+            override fun getUri(): Uri? = null
+            override fun close() = Unit
+        }
+        val first = FairPlaySession(keys = emptyList())
+        val one = readAll(FairPlayDataSource.Factory({ line() }, first).createDataSource(), url)
+        val second = FairPlaySession(keys = emptyList()).apply { share(first) }
+        val other = readAll(FairPlayDataSource.Factory({ line() }, second).createDataSource(), url)
+        assertEquals(1, opened)
+        assertArrayEquals(one, other)
+        assertEquals("its pieces are known to both", keyUri, second.ref("https://cdn.example/words/seg1.m4s")?.keyUri)
+    }
+
     /** As Media3's own source is: it refuses to be opened while it is open, also when its opening failed. */
     @Test
     fun `a connection whose opening was called off is closed before the next one`() {

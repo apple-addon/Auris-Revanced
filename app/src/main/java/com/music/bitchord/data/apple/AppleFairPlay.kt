@@ -111,11 +111,18 @@ internal class FairPlaySession(
     /** Lists and inits asked for before the player asks: the lists as [transformPlaylist] makes them. */
     private val whole = ConcurrentHashMap<String, CompletableFuture<ByteArray>>()
 
-    private fun askWhole(url: String, make: () -> DataSource, list: Boolean = false, then: (ByteArray) -> ByteArray = { it }) {
-        if (whole.size >= WHOLE_MOST) return
+    private fun askWhole(
+        url: String,
+        make: () -> DataSource,
+        list: Boolean = false,
+        most: Int = WHOLE_MOST,
+        then: (ByteArray) -> ByteArray = { it },
+    ) {
+        if (whole.size >= most) return
         whole.computeIfAbsent(url) {
             CompletableFuture.supplyAsync({
                 val began = System.nanoTime()
+                lists[url]?.let { return@supplyAsync then(it) }
                 val source = make()
                 val raw = try {
                     // Without the flag it comes as it is: a film's lists are 2 MB so, and 65 KB packed.
@@ -175,6 +182,34 @@ internal class FairPlaySession(
         }
     }
 
+    /** The film's lists as they came, by address: each is read once, however often the viewer goes back to it. */
+    private val lists = ConcurrentHashMap<String, ByteArray>()
+
+    internal fun list(url: String): ByteArray? = lists[url]
+
+    /** The keys and lists [other] has: the same film's. */
+    fun share(other: FairPlaySession) {
+        keyMap.putAll(other.keyMap)
+        lists.putAll(other.lists)
+    }
+
+    /** Another connection like the player's; set by the data source's factory. */
+    @Volatile
+    internal var source: (() -> DataSource)? = null
+
+    /** The lists at [urls] and their inits, before the player asks: another sound is there at once then. */
+    fun warm(urls: List<String>) {
+        val make = source ?: return
+        urls.take(WARM_MOST).forEach { url ->
+            askWhole(url, make, list = true, most = WHOLE_MOST + 2 * WARM_MOST) { raw ->
+                transformPlaylist(url, raw).also {
+                    val init = runCatching { resolve(URI(url), INIT.find(String(raw, Charsets.UTF_8))!!.groupValues[1]) }.getOrNull()
+                    if (init != null) askWhole(init, make, most = WHOLE_MOST + 2 * WARM_MOST)
+                }
+            }
+        }
+    }
+
     fun ref(url: String): FairPlayTrackRef? = refs[url]
 
     /** The key for [keyUri]; waits for keys still on their way (`?keys=later`). */
@@ -227,6 +262,8 @@ internal class FairPlaySession(
         if (text.contains("#EXT-X-STREAM-INF")) {
             return if (make == null) raw else beginWith(playlistUrl, text, make).toByteArray(Charsets.UTF_8)
         }
+        if (lists.size >= LISTS_MOST) lists.clear()
+        lists[playlistUrl] = raw
         val base = runCatching { URI(playlistUrl) }.getOrNull()
         val out = StringBuilder(text.length)
         var currentKey: String? = null
@@ -313,6 +350,10 @@ internal class FairPlaySession(
         const val AHEAD_KEEP_MS = 1_200L
         const val AHEAD_WAIT_S = 15L
         const val WHOLE_MOST = 6
+        const val WARM_MOST = 3
+        /** About 1 MB each. */
+        const val LISTS_MOST = 10
+        private val INIT = Regex("""#EXT-X-MAP:[^\n]*URI="([^"]+)"""")
 
         /** From a list's first lines to the player's own question: it reads the whole list first, 1.2 MB of a film. */
         const val BEGIN_KEEP_MS = 5_000L
@@ -485,7 +526,7 @@ internal class FairPlayDataSource(
                 .setLength(C.LENGTH_UNSET.toLong())
                 .build()
             val ready = session.takeWhole(url)
-            val raw = (if (playlist) session.takeBrought(url) else null) ?: ready ?: run {
+            val raw = (if (playlist) session.takeBrought(url) else null) ?: ready ?: session.list(url) ?: run {
                 upstream.open(whole)
                 try {
                     FairPlaySession.readAll(upstream)
@@ -599,6 +640,10 @@ internal class FairPlayDataSource(
         private val upstream: DataSource.Factory,
         private val session: FairPlaySession,
     ) : DataSource.Factory {
+        init {
+            session.source = { upstream.createDataSource() }
+        }
+
         override fun createDataSource(): DataSource =
             FairPlayDataSource(upstream.createDataSource(), session) { upstream.createDataSource() }
     }

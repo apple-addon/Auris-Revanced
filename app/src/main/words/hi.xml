@@ -1974,6 +1974,7 @@
     <string name="ui_video_format">वीडियो फ़ॉर्मैट</string>
     <string name="ui_audio_format">ऑडियो फ़ॉर्मैट</string>
     <string name="ui_audio_language">ऑडियो की भाषा</string>
+    <string name="ui_film_not_changed">बदला नहीं जा सका। पहले की तरह चल रहा है।</string>
     <string name="ui_pins">पिन</string>
     <string name="ui_recently_added">हाल ही में जोड़े गए</string>
     <string name="ui_genres">शैलियाँ</string>
