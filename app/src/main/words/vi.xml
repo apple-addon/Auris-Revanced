@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">Cách thanh toán</string>
     <string name="plans_by_upi">Bằng bất kỳ ứng dụng UPI nào.</string>
     <string name="plans_by_paypal">Bằng PayPal, từ tài khoản hoặc thẻ.</string>
-    <string name="plans_upi_india">Gói trả bằng UPI phát ở Ấn Độ.</string>
     <string name="plans_nothing_renews">Không có gì tự gia hạn.</string>
     <string name="plans_change_to">Đổi sang %1$s</string>
     <string name="plans_move_same">Ngày mới được cộng vào cuối.</string>

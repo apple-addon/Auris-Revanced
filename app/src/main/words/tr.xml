@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">Nasıl ödersiniz</string>
     <string name="plans_by_upi">Herhangi bir UPI uygulamasıyla.</string>
     <string name="plans_by_paypal">PayPal ile, hesabınızdan veya kartla.</string>
-    <string name="plans_upi_india">UPI ile ödenen plan Hindistan\'da çalar.</string>
     <string name="plans_nothing_renews">Hiçbir şey kendiliğinden yenilenmez.</string>
     <string name="plans_change_to">%1$s planına geç</string>
     <string name="plans_move_same">Yeni günler sona eklenir.</string>

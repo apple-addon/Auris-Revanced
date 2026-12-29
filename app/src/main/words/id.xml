@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">Cara membayar</string>
     <string name="plans_by_upi">Dengan aplikasi UPI apa pun.</string>
     <string name="plans_by_paypal">Dengan PayPal, dari akun atau kartu.</string>
-    <string name="plans_upi_india">Paket yang dibayar lewat UPI diputar di India.</string>
     <string name="plans_nothing_renews">Tidak ada yang diperpanjang sendiri.</string>
     <string name="plans_change_to">Ganti ke %1$s</string>
     <string name="plans_move_same">Hari baru ditambahkan di akhir.</string>

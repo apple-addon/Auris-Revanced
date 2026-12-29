@@ -2270,7 +2270,6 @@
     <string name="plans_how_you_pay">भुगतान कैसे होता है</string>
     <string name="plans_by_upi">किसी भी UPI ऐप से।</string>
     <string name="plans_by_paypal">PayPal से, अपने अकाउंट या कार्ड से।</string>
-    <string name="plans_upi_india">UPI से लिया गया प्लान भारत में चलता है।</string>
     <string name="plans_nothing_renews">कुछ भी अपने आप रिन्यू नहीं होता।</string>
     <string name="plans_change_to">%1$s पर जाएँ</string>
     <string name="plans_move_same">नए दिन आख़िर में जुड़ते हैं।</string>

@@ -2123,7 +2123,6 @@
     <string name="plans_how_you_pay">How you pay</string>
     <string name="plans_by_upi">With any UPI app.</string>
     <string name="plans_by_paypal">With PayPal, from your account or by card.</string>
-    <string name="plans_upi_india">A plan paid by UPI plays in India.</string>
     <string name="plans_nothing_renews">Nothing renews by itself.</string>
     <string name="plans_change_to">Change to %1$s</string>
     <string name="plans_move_same">The new days are added at the end.</string>

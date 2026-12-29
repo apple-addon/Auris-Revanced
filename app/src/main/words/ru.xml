@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">Как платить</string>
     <string name="plans_by_upi">Любым приложением UPI.</string>
     <string name="plans_by_paypal">Через PayPal, со счёта или картой.</string>
-    <string name="plans_upi_india">План, оплаченный через UPI, играет в Индии.</string>
     <string name="plans_nothing_renews">Ничто не продлевается само.</string>
     <string name="plans_change_to">Перейти на %1$s</string>
     <string name="plans_move_same">Новые дни добавятся в конец.</string>

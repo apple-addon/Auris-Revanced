@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">付款方式</string>
     <string name="plans_by_upi">任何 UPI 应用。</string>
     <string name="plans_by_paypal">通过 PayPal，用账户或银行卡。</string>
-    <string name="plans_upi_india">通过 UPI 付款的套餐在印度播放。</string>
     <string name="plans_nothing_renews">不会自动续费。</string>
     <string name="plans_change_to">改为 %1$s</string>
     <string name="plans_move_same">新的天数会加在最后。</string>

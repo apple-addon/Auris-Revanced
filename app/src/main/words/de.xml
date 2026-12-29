@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">So bezahlst du</string>
     <string name="plans_by_upi">Mit jeder UPI-App.</string>
     <string name="plans_by_paypal">Mit PayPal, vom Konto oder per Karte.</string>
-    <string name="plans_upi_india">Ein per UPI bezahlter Plan spielt in Indien.</string>
     <string name="plans_nothing_renews">Nichts verlängert sich von selbst.</string>
     <string name="plans_change_to">Zu %1$s wechseln</string>
     <string name="plans_move_same">Die neuen Tage werden hinten angehängt.</string>

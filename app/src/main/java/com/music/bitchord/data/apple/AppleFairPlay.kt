@@ -122,7 +122,7 @@ internal class FairPlaySession(
         whole.computeIfAbsent(url) {
             CompletableFuture.supplyAsync({
                 val began = System.nanoTime()
-                lists[url]?.let { return@supplyAsync then(it) }
+                (lists[url] ?: inits[url])?.let { return@supplyAsync then(it) }
                 val source = make()
                 val raw = try {
                     // Without the flag it comes as it is: a film's lists are 2 MB so, and 65 KB packed.
@@ -187,10 +187,50 @@ internal class FairPlaySession(
 
     internal fun list(url: String): ByteArray? = lists[url]
 
+    /**
+     * The inits as they came: 1 KB each, a few to a film, asked for anew by the player after every jump and for every other
+     * sound. Behind the film's own pieces, 6 to 20 MB each, that kilobyte came after 2.6 to 2.9 s (2026-12-30).
+     */
+    private val inits = ConcurrentHashMap<String, ByteArray>()
+
+    internal fun init(url: String): ByteArray? = inits[url]
+
+    internal fun keepInit(url: String, raw: ByteArray) {
+        if (raw.size > INIT_MOST_BYTES) return
+        if (inits.size >= INITS_MOST) inits.clear()
+        inits[url] = raw
+    }
+
+    /** The inits the list [raw] at [url] names; none for a list of byte ranges: its init is a part of the whole film's file. */
+    internal fun initsOf(url: String, raw: ByteArray): List<String> {
+        val base = runCatching { URI(url) }.getOrNull() ?: return emptyList()
+        val text = String(raw, Charsets.UTF_8)
+        if (text.contains("BYTERANGE")) return emptyList()
+        return INIT.findAll(text).map { resolve(base, it.groupValues[1]) }.distinct().take(INITS_OF_A_LIST).toList()
+    }
+
+    /** All of [initsOf] that are not here yet, fetched to be kept. */
+    private fun fetchInits(url: String, raw: ByteArray, make: () -> DataSource) {
+        initsOf(url, raw).filter { !inits.containsKey(it) }.forEach { init ->
+                CompletableFuture.runAsync({
+                    runCatching {
+                        val source = make()
+                        try {
+                            source.open(DataSpec(Uri.parse(init)))
+                            keepInit(init, readAll(source))
+                        } finally {
+                            source.close()
+                        }
+                    }
+                }, FairPlayAhead.openers)
+            }
+    }
+
     /** The keys and lists [other] has: the same film's. */
     fun share(other: FairPlaySession) {
         keyMap.putAll(other.keyMap)
         lists.putAll(other.lists)
+        inits.putAll(other.inits)
     }
 
     /** Another connection like the player's; set by the data source's factory. */
@@ -202,10 +242,7 @@ internal class FairPlaySession(
         val make = source ?: return
         urls.take(WARM_MOST).forEach { url ->
             askWhole(url, make, list = true, most = WHOLE_MOST + 2 * WARM_MOST) { raw ->
-                transformPlaylist(url, raw).also {
-                    val init = runCatching { resolve(URI(url), INIT.find(String(raw, Charsets.UTF_8))!!.groupValues[1]) }.getOrNull()
-                    if (init != null) askWhole(init, make, most = WHOLE_MOST + 2 * WARM_MOST)
-                }
+                transformPlaylist(url, raw).also { fetchInits(url, raw, make) }
             }
         }
     }
@@ -263,7 +300,10 @@ internal class FairPlaySession(
             return if (make == null) raw else beginWith(playlistUrl, text, make).toByteArray(Charsets.UTF_8)
         }
         if (lists.size >= LISTS_MOST) lists.clear()
-        lists[playlistUrl] = raw
+        // The first time a list is read as a film starts: the inits of its later parts come once the start is over.
+        if (lists.put(playlistUrl, raw) == null && make != null) {
+            FairPlayAhead.later(INITS_AFTER_MS) { fetchInits(playlistUrl, raw, make) }
+        }
         val base = runCatching { URI(playlistUrl) }.getOrNull()
         val out = StringBuilder(text.length)
         var currentKey: String? = null
@@ -353,6 +393,10 @@ internal class FairPlaySession(
         const val WARM_MOST = 3
         /** About 1 MB each. */
         const val LISTS_MOST = 10
+        const val INITS_MOST = 60
+        const val INITS_OF_A_LIST = 6
+        const val INIT_MOST_BYTES = 64 * 1024
+        const val INITS_AFTER_MS = 2_500L
         private val INIT = Regex("""#EXT-X-MAP:[^\n]*URI="([^"]+)"""")
 
         /** From a list's first lines to the player's own question: it reads the whole list first, 1.2 MB of a film. */
@@ -526,7 +570,8 @@ internal class FairPlayDataSource(
                 .setLength(C.LENGTH_UNSET.toLong())
                 .build()
             val ready = session.takeWhole(url)
-            val raw = (if (playlist) session.takeBrought(url) else null) ?: ready ?: session.list(url) ?: run {
+            val before = if (playlist) session.list(url) else if (ref!!.init) session.init(url) else null
+            val raw = (if (playlist) session.takeBrought(url) else null) ?: ready ?: before ?: run {
                 upstream.open(whole)
                 try {
                     FairPlaySession.readAll(upstream)
@@ -538,7 +583,10 @@ internal class FairPlayDataSource(
             val output = when {
                 playlist && raw === ready -> raw
                 playlist -> session.transformPlaylist(url, raw, another)
-                ref!!.init -> session.sanitizeInit(ref.keyUri, raw)
+                ref!!.init -> {
+                    if (before == null) session.keepInit(url, raw)
+                    session.sanitizeInit(ref.keyUri, raw)
+                }
                 else -> session.decryptSegment(ref.keyUri, raw)
             }
             Marks.say(

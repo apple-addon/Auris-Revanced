@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">วิธีชำระเงิน</string>
     <string name="plans_by_upi">ด้วยแอป UPI ใดก็ได้</string>
     <string name="plans_by_paypal">ด้วย PayPal จากบัญชีหรือบัตร</string>
-    <string name="plans_upi_india">แพ็กเกจที่จ่ายด้วย UPI เล่นได้ในอินเดีย</string>
     <string name="plans_nothing_renews">ไม่มีอะไรต่ออายุเอง</string>
     <string name="plans_change_to">เปลี่ยนเป็น %1$s</string>
     <string name="plans_move_same">วันใหม่จะเพิ่มต่อท้าย</string>

@@ -1922,7 +1922,6 @@
     <string name="plans_how_you_pay">お支払い方法</string>
     <string name="plans_by_upi">どのUPIアプリでも。</string>
     <string name="plans_by_paypal">PayPalで、残高またはカードから。</string>
-    <string name="plans_upi_india">UPIで支払ったプランはインドで再生できます。</string>
     <string name="plans_nothing_renews">自動更新はありません。</string>
     <string name="plans_change_to">%1$sに変更</string>
     <string name="plans_move_same">新しい日数は最後に加わります。</string>

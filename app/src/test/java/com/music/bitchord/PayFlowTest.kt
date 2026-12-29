@@ -13,6 +13,7 @@ import org.robolectric.annotation.GraphicsMode
 import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -145,7 +146,7 @@ class PayFlowTest {
     @Test
     fun `in India the plan comes by UPI`() {
         open()
-        compose.onAllNodesWithText("A plan paid by UPI plays in India.").onFirst().assertExists()
+        compose.onAllNodesWithText("India", substring = true).assertCountEquals(0)
         tap("Choose this plan#0")
         waitFor("Pay ₹299 by UPI")
         compose.onNodeWithText("Nothing renews by itself.").assertIsDisplayed()

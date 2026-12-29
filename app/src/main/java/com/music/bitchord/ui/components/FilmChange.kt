@@ -187,6 +187,10 @@ internal class FilmInWaiting(
 
     /** While it is not wanted yet: its frame is always one the film comes to next, so that a tap finds it there. */
     fun follow() {
+        // The film comes first on the line: nothing more for this one while the film waits or has little left.
+        val short = old.playbackState == Player.STATE_BUFFERING ||
+            old.isPlaying && old.bufferedPosition - old.currentPosition < FILM_FIRST_MS
+        behind.load?.aheadUs = if (short) 0L else FilmLoad.WAITING_US
         if (!ready()) return
         val left = at - old.currentPosition
         if (if (old.isPlaying) left !in 0L..FAR_MS else left !in -45L..45L) go(moment(maxOf(lead(), 800L)))
@@ -197,6 +201,7 @@ internal class FilmInWaiting(
         // The whole line for the new picture: the old one has seconds left and goes anyway.
         val load = VideoSession.load
         load?.aheadUs = FilmLoad.LEAVING_US
+        behind.load?.aheadUs = FilmLoad.WAITING_US
         try {
             return takeOver(began)
         } finally {
@@ -251,6 +256,7 @@ internal class FilmInWaiting(
         const val PIECE_NEAR_MS = 700L
         const val FAR_MS = 3_000L
         const val ENOUGH_MS = 1_200L
+        const val FILM_FIRST_MS = 5_000L
     }
 }
 
