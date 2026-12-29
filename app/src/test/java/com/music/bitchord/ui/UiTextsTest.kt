@@ -19,9 +19,9 @@ class UiTextsTest {
             .findAll(File(main, "java/com/music/bitchord/ui/UiTexts.kt").readText())
             .associate { plain(it.groupValues[1]) to it.groupValues[2] }
 
-    private fun strings(folder: String): Map<String, String> {
+    private fun strings(file: String): Map<String, String> {
         val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(File(main, "res/$folder/strings.xml")).getElementsByTagName("string")
+            .parse(File(main, file)).getElementsByTagName("string")
         return (0 until nodes.length).map { nodes.item(it) as Element }
             .associate { it.getAttribute("name") to plain(it.textContent) }
     }
@@ -29,14 +29,14 @@ class UiTextsTest {
     @Test
     fun everyTextIsTheSameInTheCodeAndTheEnglishFile() {
         assertEquals(UI_TEXTS.keys, listed.keys)
-        val english = strings("values")
+        val english = strings("res/values/strings.xml")
         listed.forEach { (text, name) -> assertEquals(name, text, english[name]) }
     }
 
     @Test
     fun translationsKeepTheirValues() {
         val value = Regex("%\\d\\\$[sd]")
-        listOf("values-hi", "values-ur").map(::strings).forEach { shown ->
+        File(main, "words").list().orEmpty().filter { it.endsWith(".xml") }.map { strings("words/$it") }.forEach { shown ->
             listed.forEach { (text, name) ->
                 val there = shown.getValue(name)
                 assertEquals(name, value.findAll(text).map { it.value }.toSet(), value.findAll(there).map { it.value }.toSet())
@@ -51,6 +51,6 @@ class UiTextsTest {
         val missing = File(main, "java").walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
             call.findAll(file.readText()).map { plain(it.groupValues[1]) }.filter { it !in listed }.map { "${file.name}: $it" }
         }.toList()
-        assertTrue("Add to UiTexts.kt and the three strings.xml files: $missing", missing.isEmpty())
+        assertTrue("Add to UiTexts.kt values/strings.xml and every file of src/main/words: $missing", missing.isEmpty())
     }
 }

@@ -15,6 +15,8 @@ import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.data.stats.ReplayPeriod
 import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.R
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -128,30 +130,30 @@ internal fun headlineRuns(sentence: String): List<HeadlineRun> =
 /** The sentence at the top of [page]: one whole sentence a language, for each puts its words in an order of its own. */
 fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = headlineRuns(
     when (page) {
-        ReplayStoryPage.INTRO -> context.getString(R.string.replay_line_intro)
-        ReplayStoryPage.MINUTES -> context.getString(
+        ReplayStoryPage.INTRO -> context.word(R.string.replay_line_intro)
+        ReplayStoryPage.MINUTES -> context.word(
             R.string.replay_line_minutes,
-            context.resources.getQuantityString(
+            context.words(
                 R.plurals.replay_minutes_unit,
                 formatMinutes(totalMs).replace(",", "").toIntOrNull() ?: 0,
                 formatMinutes(totalMs),
             ),
         )
-        ReplayStoryPage.SONGS -> context.getString(R.string.replay_line_songs, context.replayCount(distinctSongs, R.plurals.replay_song_count))
-        ReplayStoryPage.ARTISTS -> context.getString(R.string.replay_line_artist)
-        ReplayStoryPage.ALBUMS -> context.getString(R.string.replay_line_album)
-        ReplayStoryPage.HABITS -> context.getString(
+        ReplayStoryPage.SONGS -> context.word(R.string.replay_line_songs, context.replayCount(distinctSongs, R.plurals.replay_song_count))
+        ReplayStoryPage.ARTISTS -> context.word(R.string.replay_line_artist)
+        ReplayStoryPage.ALBUMS -> context.word(R.string.replay_line_album)
+        ReplayStoryPage.HABITS -> context.word(
             R.string.replay_line_habits,
             context.replayCount(distinctSongs, R.plurals.replay_song_count),
             context.replayCount(distinctArtists, R.plurals.replay_artist_count),
         )
         ReplayStoryPage.SUMMARY -> when (period) {
-            ReplayPeriod.THIS_MONTH -> context.getString(
+            ReplayPeriod.THIS_MONTH -> context.word(
                 R.string.replay_line_summary,
                 LocalDate.now().format(DateTimeFormatter.ofPattern("LLLL", context.resources.configuration.locales[0])),
             )
-            ReplayPeriod.THIS_YEAR -> context.getString(R.string.replay_line_summary, LocalDate.now().year.toString())
-            ReplayPeriod.ALL_TIME -> context.getString(R.string.replay_line_summary_all)
+            ReplayPeriod.THIS_YEAR -> context.word(R.string.replay_line_summary, LocalDate.now().year.toString())
+            ReplayPeriod.ALL_TIME -> context.word(R.string.replay_line_summary_all)
         }
     },
 )
@@ -163,16 +165,16 @@ internal fun ReplaySummary.minutesLine(context: Context): String {
         plays
     } else {
         val whole = hours.toInt()
-        context.getString(R.string.replay_facts_two, context.resources.getQuantityString(R.plurals.hours_short, whole, whole), plays)
+        context.word(R.string.replay_facts_two, context.words(R.plurals.hours_short, whole, whole), plays)
     }
-    return peakHour?.let { context.getString(R.string.replay_facts_peak, facts, formatHour(context, it)) }
-        ?: context.getString(R.string.replay_facts_end, facts)
+    return peakHour?.let { context.word(R.string.replay_facts_peak, facts, formatHour(context, it)) }
+        ?: context.word(R.string.replay_facts_end, facts)
 }
 
 fun ReplayPeriod.localizedChip(context: Context): String = when (this) {
-    ReplayPeriod.THIS_MONTH -> context.getString(R.string.this_month)
-    ReplayPeriod.THIS_YEAR -> context.getString(R.string.this_year)
-    ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
+    ReplayPeriod.THIS_MONTH -> context.word(R.string.this_month)
+    ReplayPeriod.THIS_YEAR -> context.word(R.string.this_year)
+    ReplayPeriod.ALL_TIME -> context.word(R.string.all_time)
 }
 
 fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
@@ -180,7 +182,7 @@ fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
         .format(LocalDate.now())
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
     ReplayPeriod.THIS_YEAR -> LocalDate.now().year.toString()
-    ReplayPeriod.ALL_TIME -> context.getString(R.string.all_time)
+    ReplayPeriod.ALL_TIME -> context.word(R.string.all_time)
 }
 
 /**
@@ -253,7 +255,7 @@ fun formatListening(context: Context, ms: Long): String {
     val minutes = ms / 60_000
     return when {
         minutes < 1_440 -> durationText(context, minutes.toInt())
-        else -> context.getString(R.string.minutes_grouped_short, grouped(minutes))
+        else -> context.word(R.string.minutes_grouped_short, grouped(minutes))
     }
 }
 
@@ -266,15 +268,15 @@ fun grouped(value: Long): String = String.format(Locale.US, "%,d", value)
 fun formatHour(context: Context, hour: Int): String {
     val locale = context.resources.configuration.locales[0]
     return when {
-        hour == 0 -> context.getString(R.string.midnight)
-        hour == 12 -> context.getString(R.string.midday)
+        hour == 0 -> context.word(R.string.midnight)
+        hour == 12 -> context.word(R.string.midday)
         // "evening, 6 o'clock": Android knows which part of the day an hour is in.
         locale.language != "en" -> {
             val at = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, hour) }.time
-            context.getString(R.string.hour_of_day, android.icu.text.SimpleDateFormat("BBBB", locale).format(at), (hour + 11) % 12 + 1)
+            context.word(R.string.hour_of_day, android.icu.text.SimpleDateFormat("BBBB", locale).format(at), (hour + 11) % 12 + 1)
         }
-        hour < 12 -> context.getString(R.string.hour_am, hour)
-        else -> context.getString(R.string.hour_pm, hour - 12)
+        hour < 12 -> context.word(R.string.hour_am, hour)
+        else -> context.word(R.string.hour_pm, hour - 12)
     }
 }
 
@@ -286,7 +288,7 @@ fun formatDay(context: Context, iso: String): String = runCatching {
 }.getOrDefault(iso)
 
 fun Context.replayCount(count: Int, plural: Int): String =
-    resources.getQuantityString(plural, count, grouped(count.toLong()))
+    words(plural, count, grouped(count.toLong()))
 
 // ── Rows and cards ──────────────────────────────────────────────────────────
 
@@ -371,7 +373,7 @@ data class ReplayHeroCard(
 fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
     add(
         ReplayHeroCard(
-            label = context.getString(R.string.minutes_listened),
+            label = context.word(R.string.minutes_listened),
             value = formatMinutes(totalMs),
             detail = "${context.replayCount(totalPlays, R.plurals.replay_play_count)} · " +
                 localizedLabel(context),
@@ -382,7 +384,7 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
     songs.firstOrNull()?.let {
         add(
             ReplayHeroCard(
-                label = context.getString(R.string.top_song),
+                label = context.word(R.string.top_song),
                 value = it.song.title,
                 detail = "${it.song.artist} · ${context.replayCount(it.plays, R.plurals.replay_play_count)}",
                 artworkUrl = it.song.thumbnailUrl,
@@ -393,7 +395,7 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
     artists.firstOrNull()?.let {
         add(
             ReplayHeroCard(
-                label = context.getString(R.string.top_artist),
+                label = context.word(R.string.top_artist),
                 value = it.title,
                 detail = "${formatListening(context, it.ms)} · " +
                     context.replayCount(it.plays, R.plurals.replay_play_count),
@@ -405,7 +407,7 @@ fun ReplaySummary.cards(context: Context): List<ReplayHeroCard> = buildList {
     albums.firstOrNull()?.let {
         add(
             ReplayHeroCard(
-                label = context.getString(R.string.top_album),
+                label = context.word(R.string.top_album),
                 value = it.title,
                 detail = listOfNotNull(it.subtitle, formatListening(context, it.ms)).joinToString(" · "),
                 artworkUrl = it.artworkUrl,

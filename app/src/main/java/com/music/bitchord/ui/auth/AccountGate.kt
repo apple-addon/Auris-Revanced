@@ -66,7 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +84,7 @@ import com.music.bitchord.R
 import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.auth.LoginProvider
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.theme.SFProDisplay
+import com.music.bitchord.ui.theme.SFProAndroidUi
 import com.music.bitchord.ui.theme.SystemBarIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -295,7 +295,7 @@ private fun LoginGateScreen(
                 Text(
                     text = stringResource(R.string.welcome_to_appix),
                     color = Color(0xFFF5F5F7).copy(alpha = 0.92f),
-                    fontFamily = SFProDisplay,
+                    fontFamily = SFProAndroidUi,
                     fontWeight = FontWeight.Medium,
                     fontSize = 21.sp,
                     lineHeight = 26.sp,
@@ -312,7 +312,7 @@ private fun LoginGateScreen(
                 Text(
                     text = stringResource(R.string.login_to_continue),
                     color = Color.White.copy(alpha = 0.62f),
-                    fontFamily = SFProDisplay,
+                    fontFamily = SFProAndroidUi,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -387,7 +387,7 @@ private fun LoginGateScreen(
                     Text(
                         text = error,
                         color = Color(0xFFF5F5F7).copy(alpha = 0.92f),
-                        fontFamily = SFProDisplay,
+                        fontFamily = SFProAndroidUi,
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,

@@ -67,7 +67,7 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.utils.containSheetGestures
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /**
  * The queue's search bar: the row at the head of the queue that opens the

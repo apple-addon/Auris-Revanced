@@ -90,8 +90,6 @@
     <string name="settings_category_now_playing">Now Playing</string>
     <string name="settings_category_appearance">Appearance</string>
     <string name="settings_category_performance">Performance</string>
-    <string name="settings_category_storage">Storage</string>
-    <string name="settings_category_data">Your data</string>
     <string name="settings_category_language">Language</string>
     <string name="settings_category_advanced">Advanced</string>
     <string name="storage_required_save">Storage access is needed to save songs</string>
@@ -216,8 +214,6 @@
     <string name="cancel_all">Cancel all</string>
     <string name="app_language">App language</string>
     <string name="app_language_description">Choose the language used by Appix.</string>
-    <string name="english">English</string>
-    <string name="hindi">हिन्दी</string>
     <string name="show_all">Show all</string>
     <string name="switch_to_grid_view">Switch to grid view</string>
     <string name="switch_to_list_view">Switch to list view</string>
@@ -288,8 +284,6 @@
     <string name="dark">Dark</string>
     <string name="dont_repeat_songs_subtitle">AutoPlay won’t suggest a song already played or suggested this session</string>
     <string name="download_quality_subtitle">%1$s per track, whatever the connection</string>
-    <string name="filter_non_music_audio">Filter non-music audio</string>
-    <string name="filter_non_music_audio_subtitle">Hides clips under 30 seconds, WAV files, voice notes, recordings and system sounds</string>
     <string name="high_performance_mode">High performance mode</string>
     <string name="high_performance_subtitle">Uses full animations and blur, and requests a higher display refresh rate</string>
     <string name="high_performance_active">%1$d Hz while you use the screen, less at rest. Android may lower it when needed.</string>
@@ -624,8 +618,6 @@
         <item quantity="one">%1$s song</item>
         <item quantity="other">%1$s songs</item>
     </plurals>
-    <string name="all_audio_folders">All audio folders</string>
-    <string name="local_music_folder">Local music folder</string>
     <string name="sort_music">Sort music</string>
     <string name="sort_title_ascending">Alphabetical (A to Z)</string>
     <string name="sort_title_descending">Alphabetical (Z to A)</string>
@@ -637,8 +629,6 @@
     <string name="sort_default">Default order</string>
     <string name="sort_library">Sort</string>
     <string name="sort_songs">Sort songs</string>
-    <string name="use_all_audio_folders">Use all audio folders</string>
-    <string name="use_all_audio_folders_subtitle">Remove the folder limit and scan music across the device</string>
     <string name="album">album</string>
     <string name="artist">artist</string>
     <string name="webdav">WebDAV</string>
@@ -686,7 +676,6 @@
     <string name="swipe_plays_next">Swiping a song plays it next</string>
     <string name="swipe_adds_to_queue">When disabled, swiping adds the song to the end of the queue</string>
     <string name="import_backup_warning">This replaces this device’s settings and listening history with the contents of the file. Export the current data first if you want to keep it.</string>
-    <string name="youtube_music_account">YouTube Music account</string>
     <string name="export_succeeded">Exported settings and %1$s</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="import_succeeded">Imported %1$s from v%2$s</string>
@@ -705,7 +694,6 @@
     <string name="all_time">All time</string>
     <string name="accounts">Accounts</string>
     <string name="personal">Personal</string>
-    <string name="add_account">Add account</string>
     <string name="add_youtube_account">Add YouTube Music account</string>
     <string name="provider_youtube_name">YouTube Music</string>
     <string name="selected_account">Selected account</string>
@@ -794,7 +782,6 @@
     <string name="listen_together_top_bar_fallback">Fallback · %1$s</string>
 
 
-    <string name="urdu">اردو</string>
 
 
     <string name="export_compatible_downloads">Export compatible downloads</string>
@@ -977,7 +964,6 @@
     <string name="custom_upgrade_badge_help">Shows a badge while a better copy of the track is still being looked for.</string>
     <string name="custom_use_artwork">Use artwork</string>
     <string name="change">Change</string>
-    <string name="sort_title_desc">Title Z–A</string>
     <string name="spotify_monthly_listeners">Spotify · %1$s monthly listeners</string>
     <string name="spotify_followers">Spotify · %1$s followers</string>
     <!-- Community links -->
@@ -1726,7 +1712,6 @@
     <string name="sound_motion_and_display">Motion &amp; display</string>
     <string name="sound_graphics_preset">Graphics preset</string>
     <string name="sound_backup_and_restore">Backup &amp; restore</string>
-    <string name="sound_music_on_this_phone">Music on this phone</string>
     <string name="sound_header_cache">Cache</string>
     <string name="sound_header_library">Library</string>
     <string name="sound_hide_music">Hide music</string>

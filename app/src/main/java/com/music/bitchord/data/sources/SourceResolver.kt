@@ -1443,22 +1443,22 @@ object SourceResolver {
         // — picking the row *is* the only way to hear it. Ordering is enough;
         // [streamBest] stops at the first row that answers, and an Atmos
         // answer on a device that cannot play it was already refused upstream
-        // by [ModuleSource.unplayable].
+        // by [StreamRules.unplayable].
         if (wantsAtmos) {
-            val immersiveFirst = eligible.sortedByDescending { it.sourceQuality == ModuleSource.DOLBY }
-            if (immersiveFirst.firstOrNull()?.sourceQuality == ModuleSource.DOLBY) return immersiveFirst
+            val immersiveFirst = eligible.sortedByDescending { it.sourceQuality == StreamRules.DOLBY }
+            if (immersiveFirst.firstOrNull()?.sourceQuality == StreamRules.DOLBY) return immersiveFirst
         }
         if (!wantsLossless) return eligible
         // Stable, so the confidence order [TrackMatcher.ranked] produced
         // survives inside each tier.
-        return eligible.sortedByDescending { it.sourceQuality == ModuleSource.LOSSLESS }
+        return eligible.sortedByDescending { it.sourceQuality == StreamRules.LOSSLESS }
     }
 
     /**
      * Whether an immersive mix is worth preferring right now — device
      * capability plus the listener's answer, which is the Dolby Atmos rung on
      * this connection. The same two gates the playback side enforces in
-     * [ModuleSource.unplayable] and the addon path sends its `?atmos=` hint on,
+     * [StreamRules.unplayable] and the addon path sends its `?atmos=` hint on,
      * asked in the one place that chooses between rows.
      *
      * The default for [preferred], and the *streaming* answer: a request that
@@ -1548,7 +1548,7 @@ object SourceResolver {
         // as the FLAC no matter what the Atmos setting said — and worse, a
         // mid-playback upgrade would cut the FLAC in over an Atmos stream
         // already playing. Anything immersive that reaches here has already
-        // cleared [ModuleSource.unplayable], so it is a mix this device and
+        // cleared [StreamRules.unplayable], so it is a mix this device and
         // this listener both want.
         if (candidate.isDolbyAtmos != current.isDolbyAtmos) return candidate.isDolbyAtmos
         if (candidate.isLossless != current.isLossless) return candidate.isLossless == true

@@ -6,6 +6,7 @@ import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.sources.SourceTrackKeys
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.words.word
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import java.util.Locale
@@ -154,7 +155,7 @@ class DiscordRPC(
      * else on Discord.
      */
     private fun appName(): String =
-        context.getString(R.string.app_name).removeSuffix(" Dev")
+        context.word(R.string.app_name).removeSuffix(" Dev")
 
     companion object {
         /**

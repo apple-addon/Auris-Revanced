@@ -1,41 +1,58 @@
 package com.music.bitchord.playback.preset
 
-import org.junit.After
+import android.database.sqlite.SQLiteDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 import java.security.MessageDigest
 
+/** `assets/auto_eq.bin` against the database it was packed from, `src/test/resources/auto_eq.db`. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
 class AutoEqDatabaseTest {
-    private lateinit var database: AutoEqDatabase
+    private val database = AutoEqDatabase.open(RuntimeEnvironment.getApplication())
+    private val original = File("src/test/resources/auto_eq.db")
 
-    @Before
-    fun open() {
-        database = AutoEqDatabase.open(RuntimeEnvironment.getApplication())
-    }
-
-    @After
-    fun close() {
-        if (::database.isInitialized) database.close()
+    @Test
+    fun `every row is the original's, to the last bit`() {
+        SQLiteDatabase.openDatabase(original.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            var rows = 0
+            db.rawQuery("SELECT _id, name, meta, parametric, data_blob FROM eq_presets", null).use {
+                while (it.moveToNext()) {
+                    val own = database.get(it.getLong(0))!!
+                    val expected = PawsAutoEqBlob.decode(it.getBlob(4))
+                    assertEquals(it.getString(1), own.name)
+                    assertEquals(it.getString(2), own.source)
+                    assertEquals(it.getInt(3) == 1, own.parametric)
+                    // Data classes compare numbers by their bits, minus nought included.
+                    assertEquals(own.name, expected, own.parameters)
+                    rows++
+                }
+            }
+            assertEquals(17_703, rows)
+            val order = db.rawQuery(
+                "SELECT _id, name, meta, parametric FROM eq_presets ORDER BY name COLLATE NOCASE, meta COLLATE NOCASE, parametric, _id", null,
+            ).use { c -> generateSequence { if (c.moveToNext()) AutoEqEntry(c.getLong(0), c.getString(1), c.getString(2), c.getInt(3) == 1) else null }.toList() }
+            assertEquals(order, database.list())
+        }
     }
 
     @Test
-    fun `packaged schema counts and PAWS golden rows match sqlite3 inspection`() {
-        assertEquals(17_703, database.count())
-        assertEquals(8_853, database.count(parametric = false))
-        assertEquals(8_850, database.count(parametric = true))
+    fun `the original is the locked one`() {
+        val digest = MessageDigest.getInstance("SHA-256").digest(original.readBytes()).joinToString("") { "%02x".format(it) }
+        assertEquals("34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19", digest)
+    }
 
+    @Test
+    fun `known rows`() {
         val graphic = database.get(1)
         assertNotNull(graphic)
         graphic!!
@@ -76,80 +93,9 @@ class AutoEqDatabaseTest {
     }
 
     @Test
-    fun `queries bind values filter type and escape LIKE metacharacters`() {
-        val both = database.search("7Hz Salnotes Zero", limit = 50)
-        assertEquals(24, both.size)
-        assertEquals(listOf(1L, 2L), both.take(2).map { it.id })
-        val parametric = database.search("7Hz Salnotes Zero", parametric = true, limit = 50)
-        assertEquals(12, parametric.size)
-        assertTrue(parametric.all { it.parametric && it.name.contains("7Hz Salnotes Zero") })
-        val graphic = database.search("7Hz Salnotes Zero", parametric = false, limit = 50)
-        assertEquals(12, graphic.size)
-        assertTrue(graphic.all { !it.parametric })
-        assertEquals(1L, database.search("7Hz Salnotes Zero", limit = 1).single().id)
-        assertTrue(database.search("%").isEmpty())
-        assertTrue(database.search("_").isEmpty())
-        assertTrue(database.search("' OR 1=1 --").isEmpty())
+    fun `rows that are not there`() {
+        assertNull(database.get(0))
+        assertNull(database.get(17_704))
         assertNull(database.get(Long.MAX_VALUE))
-        try {
-            database.list(limit = 0)
-            fail("Expected limit validation")
-        } catch (_: IllegalArgumentException) {
-        }
-    }
-
-    @Test
-    fun `metadata listing reaches every packaged row`() {
-        val all = database.list(limit = 20_000)
-        assertEquals(17_703, all.size)
-        assertEquals(17_703, all.map { it.id }.toSet().size)
-        assertEquals(11_722L, all.first().id)
-        assertEquals(8_850, database.list(parametric = true, limit = 9_000).size)
-    }
-
-    @Test
-    fun `packaged asset stays the locked 17703-row user_version-1001 database`() {
-        assertEquals(AutoEqDatabase.PACKAGED_USER_VERSION, database.userVersion())
-        assertEquals(1001, database.userVersion())
-        assertEquals(AutoEqDatabase.PACKAGED_ROWS, database.count())
-        // The asset bytes themselves hash to the locked SHA-256: no replacement DB.
-        val digest = MessageDigest.getInstance("SHA-256")
-        RuntimeEnvironment.getApplication().assets.open(AutoEqDatabase.ASSET_NAME).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        val hex = digest.digest().joinToString("") { "%02x".format(it) }
-        assertEquals(AutoEqDatabase.PACKAGED_SHA256, hex)
-        assertEquals(
-            "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19",
-            hex,
-        )
-    }
-
-    @Test
-    fun `search matches name OR meta with bound arguments`() {
-        val byMeta = database.search("Auriculares Argentina", limit = 50)
-        assertTrue(byMeta.isNotEmpty())
-        assertTrue(byMeta.all { it.source.contains("Auriculares Argentina") || it.name.contains("Auriculares Argentina") })
-        val byName = database.search("DUNU Titan S", limit = 50)
-        assertTrue(byName.isNotEmpty())
-        assertTrue(byName.all { it.name.contains("DUNU Titan S") || it.source.contains("DUNU Titan S") })
-        // Both types are reachable through one query.
-        assertTrue(byName.any { it.parametric } && byName.any { !it.parametric })
-    }
-
-    @Test
-    fun `close is idempotent and later reads fail`() {
-        database.close()
-        database.close()
-        try {
-            database.count()
-            fail("Expected closed database failure")
-        } catch (_: AutoEqDatabaseException) {
-        }
     }
 }

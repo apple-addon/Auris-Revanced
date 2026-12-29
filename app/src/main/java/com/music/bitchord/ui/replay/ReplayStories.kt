@@ -49,7 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
@@ -83,6 +83,7 @@ import com.music.bitchord.ui.player.MeshPalette
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.AccentRed
 import com.music.bitchord.ui.rememberIsForeground
+import com.music.bitchord.words.words
 import kotlinx.coroutines.launch
 
 /**
@@ -618,7 +619,7 @@ private fun ColumnScope.Leaderboard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${formatListening(context, lead.ms)} · " + context.resources.getQuantityString(
+                text = "${formatListening(context, lead.ms)} · " + context.words(
                     R.plurals.replay_play_count,
                     lead.plays,
                     grouped(lead.plays.toLong()),

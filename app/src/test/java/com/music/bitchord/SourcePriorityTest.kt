@@ -72,7 +72,6 @@ class SourcePriorityTest {
     @Test
     fun `the sources a user added come first, with YouTube last`() {
         assertEquals(SourceKind.USER_ADDED, SourceKind.ADDON.rank)
-        assertEquals(SourceKind.USER_ADDED, SourceKind.CUSTOM_MODULE.rank)
         assertTrue(SourceKind.ADDON.rank < SourceKind.YOUTUBE.rank)
     }
 

@@ -44,12 +44,4 @@ internal object AurisModuleIdentity {
             }
         }
     }
-
-    /**
-     * JSON object literal handed to every module as its `context.app`. The website in it is
-     * a mark that existing modules may compare, never an address anything is loaded from.
-     */
-    val json: String by lazy {
-        """{"id":"$ID","key":"$KEY","name":"$NAME","website":"https://addon-utility.csproject.org"}"""
-    }
 }

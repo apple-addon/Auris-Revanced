@@ -32,7 +32,7 @@ import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.ui.components.appleTitle
 import com.music.bitchord.sharedui.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically

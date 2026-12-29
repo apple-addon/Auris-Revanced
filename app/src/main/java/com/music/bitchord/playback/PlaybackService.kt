@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.words.word
 import kotlinx.coroutines.coroutineScope
 import com.music.bitchord.playback.smart.VersionShift
 import com.music.bitchord.data.account.Refusal
@@ -386,7 +387,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Instead of an empty page behind a folder. */
     private fun unavailableItem(parentId: String): MediaItem =
-        createInfoItem("msg:unavailable:$parentId", getString(R.string.auto_unavailable_title), getString(R.string.auto_unavailable_subtitle))
+        createInfoItem("msg:unavailable:$parentId", word(R.string.auto_unavailable_title), word(R.string.auto_unavailable_subtitle))
 
     /** Apple's Home as the car's first folder; null where the listener has no Apple Music here. */
     private suspend fun applePicks(): List<MediaItem>? {
@@ -2411,7 +2412,7 @@ class PlaybackService : MediaLibraryService() {
             },
         )
             .setSessionCommand(favoriteCommand)
-            .setDisplayName(getString(R.string.like))
+            .setDisplayName(word(R.string.like))
             .build()
         val shuffleEnabled = QueueShuffle.enabled.value
         val shuffle = CommandButton.Builder(
@@ -2439,7 +2440,7 @@ class PlaybackService : MediaLibraryService() {
             ?.let {
                 CommandButton.Builder(CommandButton.ICON_SYNC)
                     .setSessionCommand(revertToOriginalCommand)
-                    .setDisplayName(getString(R.string.revert_to_original))
+                    .setDisplayName(word(R.string.revert_to_original))
                     .build()
             }
         return notificationButtons() + listOfNotNull(revert)
@@ -5686,7 +5687,7 @@ class PlaybackService : MediaLibraryService() {
         var cause = error
         var depth = 0
         while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
-            if (cause is NoSourceEnabledException) return getString(R.string.no_source_enabled)
+            if (cause is NoSourceEnabledException) return word(R.string.no_source_enabled)
             cause = cause.cause?.takeIf { it !== cause }
         }
         return null
@@ -5945,7 +5946,7 @@ class PlaybackService : MediaLibraryService() {
             if (!QualityUpgrade.isPending(mediaId) &&
                 (uri == null || !adoptUnresolvedTrack(mediaId, uri, playingSeconds, byHand))
             ) {
-                if (byHand) announce(getString(R.string.upgrade_quality_none_found))
+                if (byHand) announce(word(R.string.upgrade_quality_none_found))
                 return@launch
             }
             val better = withContext(Dispatchers.IO) {
@@ -5954,7 +5955,7 @@ class PlaybackService : MediaLibraryService() {
                 // The search finished and nothing in it was worth the seam.
                 // Said out loud, because "Upgrade quality" that finds nothing
                 // and says nothing is the same as a button that is broken.
-                if (byHand) announce(getString(R.string.upgrade_quality_none_found))
+                if (byHand) announce(word(R.string.upgrade_quality_none_found))
                 return@launch
             }
             try {
@@ -6889,7 +6890,7 @@ class PlaybackService : MediaLibraryService() {
             QualityUpgrade.unshelve(mediaId)
             TrackLog.d("BitChord", "upgraded to ${stream.format.summary} at ${upgradedAt}ms ($upgradedSourceName)")
             if (QualityUpgrade.isHandAsked(mediaId)) {
-                announce(getString(R.string.upgrade_quality_found, stream.format.summary))
+                announce(word(R.string.upgrade_quality_found, stream.format.summary))
             }
             // The position the swap actually landed at, not the one it started
             // from: a crossfade spends seconds preparing, and a revert (or the
@@ -11659,7 +11660,7 @@ class PlaybackService : MediaLibraryService() {
                 .setMediaId(rootId)
                 .setMediaMetadata(
                     MediaMetadata.Builder()
-                        .setTitle(getString(R.string.app_name))
+                        .setTitle(word(R.string.app_name))
                         .setIsBrowsable(true)
                         .setIsPlayable(false)
                         .setFolderType(MediaMetadata.FOLDER_TYPE_MIXED)
@@ -11692,14 +11693,14 @@ class PlaybackService : MediaLibraryService() {
             val items: List<MediaItem> = when (parentId) {
                 MEDIA_ROOT_ID -> listOf(
                     createFolderItem(MEDIA_QUICK_PICKS_ID, picksTitle(), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
-                    createFolderItem(MEDIA_RECENTS_ID, getString(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
-                    createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true),
-                    createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
-                    createFolderItem(MEDIA_MORE_ID, getString(R.string.more), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
+                    createFolderItem(MEDIA_RECENTS_ID, word(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
+                    createFolderItem(MEDIA_PLAYLISTS_ID, word(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true),
+                    createFolderItem(MEDIA_LIKED_ID, word(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
+                    createFolderItem(MEDIA_MORE_ID, word(R.string.more), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
                 )
                 MEDIA_MORE_ID -> listOf(
-                    createFolderItem(MEDIA_DOWNLOADS_ID, getString(R.string.downloads), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
-                    createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
+                    createFolderItem(MEDIA_DOWNLOADS_ID, word(R.string.downloads), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
+                    createFolderItem(MEDIA_LOCAL_MUSIC_ID, word(R.string.local_music), folderType = MediaMetadata.FOLDER_TYPE_MIXED),
                 )
                 MEDIA_RECENTS_ID -> {
                     val snapshot = snapshotRecents()
@@ -11717,8 +11718,8 @@ class PlaybackService : MediaLibraryService() {
                     if (songs.isNotEmpty()) songs.map { it.toMediaItem() } else listOf(
                         createInfoItem(
                             "msg:empty_recents",
-                            getString(R.string.auto_empty_recents_title),
-                            getString(R.string.auto_empty_recents_subtitle),
+                            word(R.string.auto_empty_recents_title),
+                            word(R.string.auto_empty_recents_subtitle),
                         ),
                     )
                 }
@@ -11726,8 +11727,8 @@ class PlaybackService : MediaLibraryService() {
                     listOf(
                         createInfoItem(
                             "msg:empty_quick_picks",
-                            getString(R.string.auto_empty_quick_picks_title),
-                            getString(R.string.auto_empty_quick_picks_subtitle),
+                            word(R.string.auto_empty_quick_picks_title),
+                            word(R.string.auto_empty_quick_picks_subtitle),
                         ),
                     )
                 } ?: run {
@@ -11751,8 +11752,8 @@ class PlaybackService : MediaLibraryService() {
                     if (songs.isNotEmpty()) songs.map { it.toMediaItem() } else listOf(
                         createInfoItem(
                             "msg:empty_quick_picks",
-                            getString(R.string.auto_empty_quick_picks_title),
-                            getString(R.string.auto_empty_quick_picks_subtitle),
+                            word(R.string.auto_empty_quick_picks_title),
+                            word(R.string.auto_empty_quick_picks_subtitle),
                         ),
                     )
                 }
@@ -11778,8 +11779,8 @@ class PlaybackService : MediaLibraryService() {
                             listOf(
                                 createInfoItem(
                                     "msg:empty_liked",
-                                    getString(R.string.auto_empty_liked_title),
-                                    getString(R.string.auto_empty_liked_subtitle),
+                                    word(R.string.auto_empty_liked_title),
+                                    word(R.string.auto_empty_liked_subtitle),
                                 ),
                             )
                         }
@@ -11791,8 +11792,8 @@ class PlaybackService : MediaLibraryService() {
                     if (downloaded.isNotEmpty()) downloaded.map { it.toMediaItem() } else listOf(
                         createInfoItem(
                             "msg:empty_downloads",
-                            getString(R.string.auto_empty_offline_title),
-                            getString(R.string.auto_empty_offline_subtitle),
+                            word(R.string.auto_empty_offline_title),
+                            word(R.string.auto_empty_offline_subtitle),
                         ),
                     )
                 }
@@ -11825,8 +11826,8 @@ class PlaybackService : MediaLibraryService() {
                         if (playlists.isNotEmpty()) playlists.map(::shelfToGridPlaylistItem) else listOf(
                             createInfoItem(
                                 "msg:empty_playlists",
-                                getString(R.string.auto_empty_playlists_title),
-                                getString(R.string.auto_empty_playlists_subtitle),
+                                word(R.string.auto_empty_playlists_title),
+                                word(R.string.auto_empty_playlists_subtitle),
                             ),
                         )
                     }
@@ -11837,8 +11838,8 @@ class PlaybackService : MediaLibraryService() {
                     if (local.isNotEmpty()) local.map { it.toMediaItem() } else listOf(
                         createInfoItem(
                             "msg:empty_local",
-                            getString(R.string.auto_empty_offline_title),
-                            getString(R.string.auto_empty_offline_subtitle),
+                            word(R.string.auto_empty_offline_title),
+                            word(R.string.auto_empty_offline_subtitle),
                         ),
                     )
                 }
@@ -11895,26 +11896,26 @@ class PlaybackService : MediaLibraryService() {
                     .setMediaId(MEDIA_ROOT_ID)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
-                            .setTitle(getString(R.string.app_name))
+                            .setTitle(word(R.string.app_name))
                             .setIsBrowsable(true)
                             .setIsPlayable(false)
                             .setFolderType(MediaMetadata.FOLDER_TYPE_MIXED)
                             .build(),
                     ).build()
-                MEDIA_RECENTS_ID -> createFolderItem(MEDIA_RECENTS_ID, getString(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
+                MEDIA_RECENTS_ID -> createFolderItem(MEDIA_RECENTS_ID, word(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
                 MEDIA_QUICK_PICKS_ID -> createFolderItem(MEDIA_QUICK_PICKS_ID, picksTitle(), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
-                MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true)
-                MEDIA_MORE_ID -> createFolderItem(MEDIA_MORE_ID, getString(R.string.more), folderType = MediaMetadata.FOLDER_TYPE_MIXED)
-                MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
-                MEDIA_DOWNLOADS_ID -> createFolderItem(MEDIA_DOWNLOADS_ID, getString(R.string.downloads))
-                MEDIA_LOCAL_MUSIC_ID -> createFolderItem(MEDIA_LOCAL_MUSIC_ID, getString(R.string.local_music))
+                MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, word(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true)
+                MEDIA_MORE_ID -> createFolderItem(MEDIA_MORE_ID, word(R.string.more), folderType = MediaMetadata.FOLDER_TYPE_MIXED)
+                MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, word(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
+                MEDIA_DOWNLOADS_ID -> createFolderItem(MEDIA_DOWNLOADS_ID, word(R.string.downloads))
+                MEDIA_LOCAL_MUSIC_ID -> createFolderItem(MEDIA_LOCAL_MUSIC_ID, word(R.string.local_music))
                 "msg:login_required" -> createLoginPromptItem()
                 else -> {
                     if (mediaId.startsWith("msg:")) {
                         createInfoItem(
                             mediaId,
-                            getString(R.string.auto_unavailable_title),
-                            getString(R.string.auto_unavailable_subtitle),
+                            word(R.string.auto_unavailable_title),
+                            word(R.string.auto_unavailable_subtitle),
                         )
                     } else {
                         val cached = songCache[mediaId]
@@ -11923,14 +11924,14 @@ class PlaybackService : MediaLibraryService() {
                         } else if (mediaId.startsWith("playlist:") || mediaId.startsWith("browse:")) {
                             createGridPlaylistItem(
                                 mediaId = mediaId,
-                                title = getString(if (mediaId.contains("MPREb_") || mediaId.contains("album:")) R.string.album else R.string.playlists),
+                                title = word(if (mediaId.contains("MPREb_") || mediaId.contains("album:")) R.string.album else R.string.playlists),
                                 folderType = if (mediaId.contains("MPREb_")) MediaMetadata.FOLDER_TYPE_ALBUMS else MediaMetadata.FOLDER_TYPE_PLAYLISTS,
                             )
                         } else {
                             createInfoItem(
                                 "msg:unavailable|$mediaId",
-                                getString(R.string.auto_unavailable_title),
-                                getString(R.string.auto_unavailable_subtitle),
+                                word(R.string.auto_unavailable_title),
+                                word(R.string.auto_unavailable_subtitle),
                             )
                         }
                     }
@@ -12301,7 +12302,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Apple's Home is a page of cards, not a list of quick picks. */
     private suspend fun picksTitle(): String =
-        getString(if (AppleBrowse.handle() != null) R.string.home else R.string.auto_quick_picks)
+        word(if (AppleBrowse.handle() != null) R.string.home else R.string.auto_quick_picks)
 
     private suspend fun searchAll(query: String): Pair<List<Song>, List<BrowseItem>> {
         val safeQuery = query.trim().take(MAX_AUTO_SEARCH_QUERY_CHARS)
@@ -12445,8 +12446,8 @@ class PlaybackService : MediaLibraryService() {
             .setMediaId("msg:login_required")
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle(getString(R.string.auto_login_title))
-                    .setSubtitle(getString(R.string.auto_login_subtitle))
+                    .setTitle(word(R.string.auto_login_title))
+                    .setSubtitle(word(R.string.auto_login_subtitle))
                     .setIsBrowsable(false)
                     .setIsPlayable(false)
                     .build(),

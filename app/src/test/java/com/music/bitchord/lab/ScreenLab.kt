@@ -1,6 +1,6 @@
 package com.music.bitchord.lab
 
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.ui.screens.AccountsPage
 import com.music.bitchord.ui.screens.PayActions
 import com.music.bitchord.ui.screens.PaymentPage
@@ -184,6 +184,8 @@ class ScreenLab {
         Look("desk", "en-rUS-w1280dp-%s-land-night-160dpi"),
         Look("tabhi", "hi-rIN-w753dp-%s-night-213dpi"),
         Look("tabur", "ur-rPK-ldrtl-w753dp-%s-notnight-213dpi", font = 1.15f),
+        *listOf("de-rDE", "es-rES", "fr-rFR", "it-rIT", "pl-rPL", "pt-rBR", "ru-rRU", "tr-rTR", "in-rID", "vi-rVN", "ja-rJP", "zh-rCN", "th-rTH", "iw-rIL-ldrtl")
+            .map { Look(it.take(2), "$it-w360dp-%s-night-320dpi") }.toTypedArray(),
         Look("tablarge", "en-rUS-w1204dp-%s-land-night-213dpi", font = 1.5f),
     )
 
@@ -247,7 +249,7 @@ class ScreenLab {
         val icons = listOf(R.drawable.apple_tab_home, R.drawable.apple_tab_new, R.drawable.apple_tab_radio, R.drawable.apple_tab_library, R.drawable.apple_tab_search)
             .map { androidx.compose.ui.graphics.vector.ImageVector.Companion.vectorResource(it) }
         val names = listOf(R.string.home, R.string.apple_new_tab, R.string.radio, R.string.library, R.string.search)
-        val tabs = names.mapIndexed { index, name -> com.music.bitchord.ui.components.BottomTab(androidx.compose.ui.res.stringResource(name), icons[index]) }
+        val tabs = names.mapIndexed { index, name -> com.music.bitchord.ui.components.BottomTab(com.music.bitchord.words.stringResource(name), icons[index]) }
         val plate = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(percent = 50))
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).width(big.pageWidth(wide))) {
@@ -277,7 +279,7 @@ class ScreenLab {
         com.music.bitchord.ui.components.LocalBigScreen provides true,
     ) {
         SettingsScreen(
-            windowWidth = 1200.dp, onAudioEditor = {}, onOpenReplay = {}, onLyricsSources = {}, onTranslationLanguage = {}, onSources = {},
+            windowWidth = 1200.dp, onAudioEditor = {}, onLyricsSources = {}, onTranslationLanguage = {}, onSources = {},
             onAppLanguage = {}, onSupport = {}, contentPadding = PaddingValues(top = 76.dp, bottom = 90.dp), category = category, beside = beside,
         )
     }
@@ -387,6 +389,9 @@ class ScreenLab {
         "local_album" to { Album(DetailPage("local:1", "Starboy", "The Weeknd", null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.")) },
         "playlist_empty" to { Album(DetailPage(AppleSources.PAGE_PREFIX + "p.1", "Road trip", "You", null, UiState.Success(emptyList()), BrowseType.PLAYLIST)) },
         "settings" to { Settings(null) },
+        "settings_full" to { SignedIn("me_full"); Settings(null) },
+        "settings_own" to { SignedIn("me_again"); Settings(null) },
+        "settings_ended" to { SignedIn("me_ended"); Settings(null) },
         "signin" to {
             remember { AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }.let { @Suppress("UNCHECKED_CAST") (it.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = null } }
             AccountGate { }
@@ -485,7 +490,7 @@ class ScreenLab {
             )
         },
         "film" to { AppleMovieSheet(ShelfItem("Severance", "Thriller", null, null, "apple:tvshow:1", description = "Mark leads a team of office workers whose memories have been divided."), {}, {}, onToggleSaved = {}) },
-        "update" to { UpdateAvailableDialog("1.1", "Faster start.\nNew: Share.", HazeState(), {}, {}, {}, {}, {}) },
+        "update" to { UpdateAvailableDialog("1.1", "## New\n- **Faster** start, and songs that go on without a gap when the line is weak\n- 17 languages, see [alac.in](https://alac.in)\n  - Hebrew too\n\n1. First\n2. Second\n\nThank you.", HazeState(), {}, {}, {}, {}, {}) },
         "language" to { AppLanguageDialog(HazeState(), {}) },
         "lyrics_sources" to { LyricsSourcesDialog(HazeState(), {}) },
         "translation" to { TranslationLanguageDialog(HazeState(), {}) },
@@ -519,7 +524,6 @@ class ScreenLab {
         "set_general" to { Settings(com.music.bitchord.ui.screens.SettingsPage.GENERAL.id) },
         "set_appearance" to { Settings(com.music.bitchord.ui.screens.SettingsPage.APPEARANCE.id) },
         "set_playback" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PLAYBACK.id) },
-        "set_storage" to { Settings(com.music.bitchord.ui.screens.SettingsPage.STORAGE.id) },
         "set_advanced" to { Settings(com.music.bitchord.ui.screens.SettingsPage.ADVANCED.id) },
         "sheet_quality" to { Sheet { com.music.bitchord.ui.screens.QualitySheet(com.music.bitchord.ui.screens.QualityTarget.entries.first(), com.music.bitchord.data.settings.AudioQuality.entries.last()) {} } },
         "sheet_download_quality" to { Sheet { com.music.bitchord.ui.screens.DownloadQualitySheet(com.music.bitchord.data.settings.DownloadQuality.entries.last()) {} } },
@@ -721,13 +725,19 @@ class ScreenLab {
     /** The account page as somebody signed in finds it. */
     @Composable
     private fun Dashboard(answer: String) {
-        remember {
-            val session = AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }
-            @Suppress("UNCHECKED_CAST")
-            (session.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = AppLoginSession("google", "1", "A Listener", "listener@example.org", sessionToken = "lab")
-            AppAuth.keepDashboard("lab", answer)
-        }
+        remember { signIn(answer) }
         AppleAddonDashboardScreen(PaddingValues(top = 60.dp), {}, {}, {})
+    }
+
+    /** Whoever looks at the page has the plan of the answer [name]. */
+    @Composable
+    private fun SignedIn(name: String) = remember(name) { signIn(answer(name)) }
+
+    private fun signIn(answer: String) {
+        val session = AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (session.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = AppLoginSession("google", "1", "A Listener", "listener@example.org", sessionToken = "lab")
+        AppAuth.keepDashboard("lab", answer)
     }
 
     @Composable
@@ -762,7 +772,7 @@ class ScreenLab {
 
     @Composable
     private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
-            noResultsText = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.no_results),
+            noResultsText = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.no_results),
         query = query, onQueryChange = {}, filter = SearchFilter.ALL, currentSong = songs[0], isPlaying = true, onFilterChange = {}, results = results,
         loadingMore = false, onLoadMore = {}, listState = rememberLazyListState(), scrollResetTrigger = 0, focusRequested = false, onFocusHandled = {},
         onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onTopResultPlay = {}, onTopResultPlaylist = {}, onBrowseClick = {}, history = emptyList(),
@@ -789,7 +799,7 @@ class ScreenLab {
 
     @Composable
     private fun Downloaded(here: List<Song>) = com.music.bitchord.ui.screens.LocalMusicScreen(
-        title = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.downloaded), songs = here, isDownloads = true,
+        title = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.downloaded), songs = here, isDownloads = true,
         emptyMessage = "No downloaded songs".takeIf { here.isEmpty() }, currentSong = here.firstOrNull(), isPlaying = true,
         onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onShuffle = {}, contentPadding = PaddingValues(top = 90.dp, bottom = 100.dp),
     )
@@ -814,7 +824,7 @@ class ScreenLab {
 
     @Composable
     private fun Settings(category: String?) = SettingsScreen(
-        windowWidth = 411.dp, onAudioEditor = {}, onOpenReplay = {}, onLyricsSources = {}, onTranslationLanguage = {}, onSources = {},
+        windowWidth = 411.dp, onAudioEditor = {}, onLyricsSources = {}, onTranslationLanguage = {}, onSources = {},
         onAppLanguage = {}, onSupport = {}, contentPadding = PaddingValues(top = 60.dp), category = category,
     )
 
@@ -843,6 +853,7 @@ class ScreenLab {
         val failed = mutableListOf<String>()
         val rest = mutableListOf<String>()
         val english = sortedSetOf<String>()
+        val cut = sortedSetOf<String>()
         val hard = sortedSetOf<String>()
         val hidden = sortedSetOf<String>()
         // The clock moves only when told to; otherwise an endless animation never lets a page finish.
@@ -890,8 +901,11 @@ class ScreenLab {
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(480))
                 rest += "%5d ms  %s %s".format((System.nanoTime() - from) / 1_000_000, name, look.name)
                 val view = activity.window.decorView
-                if (look.name == "hi" || look.name == "ur") texts(view).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
+                if (look.name in OWN_LETTERS) texts(view).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
                 if (look.name == "en" || look.name == "large") buttons(view, view.resources.displayMetrics.density).forEach { hard += "$name | ${look.name} | $it" }
+                cutOff(view).forEach { cut += "$name | ${look.name} | $it" }
+                // Only the words are wanted: SCREEN_LAB_WORDS=1.
+                if (System.getenv("SCREEN_LAB_WORDS") != null) return@runCatching controller.pause().stop().destroy()
                 val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(picture))
                 // A window of its own (a dialog, a sheet) lies over the page.
@@ -902,7 +916,7 @@ class ScreenLab {
                             over.layout(0, 0, picture.width, picture.height)
                         }
                         over.draw(Canvas(picture))
-                        if (look.name == "hi" || look.name == "ur") texts(over).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
+                        if (look.name in OWN_LETTERS) texts(over).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
                     }
                 }
                 org.robolectric.shadows.ShadowDialog.reset()
@@ -912,6 +926,7 @@ class ScreenLab {
             }.onFailure { failed += "$name ${look.name}: $it" }
         }
         File(out, "english.txt").writeText(english.joinToString("\n"))
+        File(out, "cut.txt").writeText(cut.distinct().joinToString("\n"))
         File(out, "buttons.txt").writeText(hard.joinToString("\n"))
         File(out, "hidden.txt").writeText(hidden.joinToString("\n"))
         File(out, "rest.txt").writeText(rest.sortedDescending().joinToString("\n"))
@@ -927,6 +942,26 @@ class ScreenLab {
             }.toList()
         }.orEmpty()
         return own + ((view as? ViewGroup)?.children?.flatMap { texts(it).asSequence() }?.toList().orEmpty())
+    }
+
+    /** Texts that do not fit: the end is missing, or a word is broken in two without a hyphen. */
+    private fun cutOff(view: View): List<String> {
+        val own = (view as? RootForTest)?.semanticsOwner?.unmergedRootSemanticsNode?.let { root ->
+            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.takeIf { it.isNotEmpty() } }.flatten().mapNotNull { node ->
+                val found = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                if (SemanticsActions.GetTextLayoutResult !in node.config || node.size.width == 0) return@mapNotNull null
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(found)
+                val layout = found.firstOrNull() ?: return@mapNotNull null
+                val text = layout.layoutInput.text.text
+                val broken = (0 until layout.lineCount - 1).map { layout.getLineEnd(it) }.any { it in 1 until text.length && text[it - 1].isLetter() && text[it].isLetter() && text[it].code < 0x590 }
+                when {
+                    layout.didOverflowHeight || (0 until layout.lineCount).any { layout.isLineEllipsized(it) || layout.getLineRight(it) - layout.getLineLeft(it) > layout.size.width + 1 } -> "end missing: $text"
+                    broken -> "word broken: $text"
+                    else -> null
+                }
+            }.toList()
+        }.orEmpty()
+        return own + ((view as? ViewGroup)?.children?.flatMap { cutOff(it).asSequence() }?.toList().orEmpty())
     }
 
     /** Texts that stand on the page and cannot be seen in the picture: the ground's own colour, or nearly. */
@@ -985,13 +1020,21 @@ class ScreenLab {
     }
 
     private companion object {
-        /** What is pressed on a page before it is drawn, in the app's three languages. */
+        /** One of the player's texts in every language. */
+        private fun everywhere(name: String) = (File("src/main/words/shared").listFiles().orEmpty().toList() + File("../sharedUi/src/commonMain/composeResources/values/strings.xml")).mapNotNull { file ->
+            Regex("<string name=\"$name\">(.*?)</string>").find(file.readText())?.groupValues?.get(1)
+        }
+
+        /** What is pressed on a page before it is drawn. */
         val TAPS = mapOf(
-            "player_lyrics" to listOf("Lyrics", "बोल", "بول"),
-            "player_lyrics_land" to listOf("Lyrics", "बोल", "بول"),
-            "player_queue" to listOf("Up next", "आगे बजेगा", "آگے آنے والے"),
-            "player_queue_land" to listOf("Up next", "आगे बजेगा", "آگے آنے والے"),
+            "player_lyrics" to everywhere("open_lyrics"),
+            "player_lyrics_land" to everywhere("open_lyrics"),
+            "player_queue" to everywhere("up_next"),
+            "player_queue_land" to everywhere("up_next"),
         )
+
+        /** Languages with letters of their own: a Latin word there is a name, or a text left in English. */
+        val OWN_LETTERS = setOf("hi", "ur", "ru", "iw", "ja", "zh", "th")
 
         /** Two Latin words in a row, or one long one: a name such as "Apple Music" still has to be told apart by eye. */
         val ENGLISH = Regex("[A-Za-z]{3,}")
@@ -999,7 +1042,7 @@ class ScreenLab {
         /** Pages that come up with a movement of their own. */
         val SLOW = setOf("signin", "pay_upi", "pay_paid", "pay_connect")
         val LONG = setOf("help", "sound", "sources", "plans", "replay", "dash_full", "dash_renew", "dash_next", "dash_trial", "dash_unlinked", "dash_again", "dash_apple", "dash_stopped", "dash_new", "dash_ended", "plans_in", "plans_us", "plans_pk", "plans_closed", "plans_own", "plans_renew", "plans_next", "pay_review_in", "pay_review_us", "pay_upi", "pay_paypal", "accounts_full", "accounts_own", "accounts_new", "artist", "genre", "discord",
-            "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_storage", "set_advanced")
+            "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_advanced")
     }
 }
 

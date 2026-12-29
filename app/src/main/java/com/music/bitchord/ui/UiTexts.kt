@@ -1,11 +1,9 @@
 package com.music.bitchord.ui
 
-import androidx.appcompat.app.AppCompatDelegate
-import android.os.Build
-import android.content.res.Configuration
+import com.music.bitchord.words.word
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 
 /**
@@ -13,7 +11,7 @@ import com.music.bitchord.R
  * and the video player, in the app's language. Written in English where it is
  * used and looked up here, like the sound settings' own `audioText`. A text
  * that is not listed (a film's name) is shown as it is. New texts go into
- * [UI_TEXTS] and all three strings.xml files; `UiTextsTest` fails until they do.
+ * [UI_TEXTS], `values/strings.xml` and every file of `src/main/words`; `UiTextsTest` fails until they do.
  */
 @Composable
 internal fun uiText(english: String, vararg values: Any): String {
@@ -30,28 +28,21 @@ internal fun uiText(context: Context, english: String, vararg values: Any): Stri
     val id = UI_TEXTS[english]
     return when {
         id == null -> if (values.isEmpty()) english else english.format(*values)
-        values.isEmpty() -> context.getString(id)
-        else -> context.getString(id, *values)
+        values.isEmpty() -> context.word(id)
+        else -> context.word(id, *values)
     }
 }
 
 /** [uiText] where neither a page nor a context is at hand: what goes wrong in the data layer and the player. */
 internal fun appText(english: String, vararg values: Any): String {
     val app = AppTexts.app ?: return if (values.isEmpty()) english else english.format(*values)
-    return uiText(app.inAppLanguage(), english, *values)
+    return uiText(app, english, *values)
 }
 
 /** The app itself, given once at its start. */
 internal object AppTexts {
     @Volatile
     var app: Context? = null
-}
-
-/** Up to Android 12 only the app's pages know the language chosen in it, not the app itself. */
-internal fun Context.inAppLanguage(): Context {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return this
-    val chosen = AppCompatDelegate.getApplicationLocales()[0] ?: return this
-    return createConfigurationContext(Configuration(resources.configuration).apply { setLocale(chosen) })
 }
 
 internal val UI_TEXTS: Map<String, Int> = hashMapOf(

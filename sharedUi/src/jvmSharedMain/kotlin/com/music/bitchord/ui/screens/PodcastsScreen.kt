@@ -35,7 +35,7 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.ShimmerBox
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /**
  * The podcast shows the account follows.

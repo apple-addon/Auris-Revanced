@@ -14,13 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Speed
+import com.music.bitchord.words.word
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
@@ -96,9 +97,9 @@ internal fun AdvancedSettings(
                                     com.music.bitchord.perf.PerfMonitor.save(context)
                                 }.absolutePath
                             } catch (e: IOException) {
-                                context.getString(
+                                context.word(
                                     R.string.perf_save_log_failed,
-                                    e.message ?: context.getString(R.string.unknown_error),
+                                    e.message ?: context.word(R.string.unknown_error),
                                 )
                             }
                             android.widget.Toast.makeText(

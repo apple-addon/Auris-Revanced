@@ -8,7 +8,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.music.bitchord.ui.components.AppSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.AppleManifestLocator
@@ -25,6 +25,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.withinPlan
 import com.music.bitchord.data.settings.ProviderAxis
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.words.word
 
 /**
  * Which of the settings screen's sheets and dialogs is open.
@@ -90,9 +91,8 @@ internal fun SettingsDialogs(
     sheets.pickingQuality?.let { target ->
         val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
         val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
-        ModalBottomSheet(
+        AppSheet(
             onDismissRequest = { sheets.pickingQuality = null },
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             QualitySheet(
                 target = target,
@@ -121,9 +121,8 @@ internal fun SettingsDialogs(
 
     if (sheets.pickingDownloadQuality) {
         val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
-        ModalBottomSheet(
+        AppSheet(
             onDismissRequest = { sheets.pickingDownloadQuality = false },
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             DownloadQualitySheet(
                 selected = downloadQuality,
@@ -137,9 +136,8 @@ internal fun SettingsDialogs(
 
     if (sheets.pickingCrossfade) {
         val crossfadeMode by AppSettings.crossfadeMode.collectAsStateWithLifecycle()
-        ModalBottomSheet(
+        AppSheet(
             onDismissRequest = { sheets.pickingCrossfade = false },
-            containerColor = MaterialTheme.colorScheme.background,
         ) {
             CrossfadeModeSheet(
                 selected = crossfadeMode,
@@ -161,7 +159,7 @@ internal fun SettingsDialogs(
                 TextButton(onClick = {
                     sheets.confirmClearSongCache = false
                     AudioCache.clear {
-                        Toast.makeText(context, context.getString(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.word(R.string.song_cache_cleared), Toast.LENGTH_SHORT).show()
                     }
                 }) {
                     Text(stringResource(R.string.clear))

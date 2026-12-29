@@ -47,7 +47,7 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.verticalShelfPassThrough
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 import com.music.bitchord.sharedui.resources.*
 
 /**

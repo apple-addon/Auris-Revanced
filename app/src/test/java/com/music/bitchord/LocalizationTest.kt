@@ -1,62 +1,62 @@
 package com.music.bitchord
 
-import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
-import com.music.bitchord.ui.components.languageDisplayNameRes
+import com.music.bitchord.words.LANGUAGES
+import com.music.bitchord.words.tagOf
+import java.io.File
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 
+/** The languages the app offers, its texts and Android's own list are one and the same. */
 class LocalizationTest {
+    private val root = File(".").canonicalFile.let { if (File(it, "sharedUi").exists()) it else it.parentFile }
+    private val tags = LANGUAGES.map { it.tag }
 
     @Test
-    fun supportedLanguages_areEnglishHindiAndUrdu() {
-        assertEquals(listOf("en", "hi", "ur"), SUPPORTED_LANGUAGES.map { it.tag })
-        assertEquals(R.string.urdu, languageDisplayNameRes("ur"))
-        assertEquals("a language the app dropped", R.string.english, languageDisplayNameRes("vi"))
+    fun everyLanguageOfferedHasItsTexts() {
+        assertEquals(tags.toSet() - "en", File(root, "app/src/main/words").list().orEmpty().filter { it.endsWith(".xml") }.map { it.removeSuffix(".xml") }.toSet())
+        assertEquals("a language twice", tags.size, tags.toSet().size)
     }
 
     /** The shared screens have their own texts, with the same languages. */
     @Test
     fun sharedTexts_areWholeInEveryLanguage() {
-        val root = File(".").canonicalFile.let { if (File(it, "sharedUi").exists()) it else it.parentFile }
-        val dir = File(root, "sharedUi/src/commonMain/composeResources")
-        fun keys(folder: String) = Regex("""<(?:string|plurals|string-array) name="([^"]+)"""")
-            .findAll(File(dir, "$folder/strings.xml").readText()).map { it.groupValues[1] }.toSet()
-        for (tag in listOf("hi", "ur")) assertEquals(tag, emptySet<String>(), keys("values") - keys("values-$tag"))
+        fun texts(file: File) = Regex("""<(string|string-array) name="([^"]+)"[^>]*>(.*?)</\1>""", RegexOption.DOT_MATCHES_ALL).findAll(file.readText())
+            .associate { it.groupValues[2] to it.groupValues[3] }
+        fun values(text: String) = Regex("""%\d\$[sd]""").findAll(text).map { it.value }.toSet()
+        val english = texts(File(root, "sharedUi/src/commonMain/composeResources/values/strings.xml"))
+        assertEquals(listOf("values"), File(root, "sharedUi/src/commonMain/composeResources").list().orEmpty().filter { it.startsWith("values") })
+        for (tag in tags - "en") {
+            val own = texts(File(root, "app/src/main/words/shared/$tag.xml"))
+            assertEquals(tag, english.keys, own.keys)
+            own.forEach { (name, text) ->
+                assertEquals("$tag $name", values(english.getValue(name)), values(text))
+                assertEquals("$tag $name", english.getValue(name).split("<item>").size, text.split("<item>").size)
+            }
+        }
     }
 
     @Test
-    fun localesConfig_matchesSupportedLanguages() {
-        val projectRoot = File(".").canonicalFile
-        val resDir = if (File(projectRoot, "app/src/main/res").exists()) {
-            File(projectRoot, "app/src/main/res")
-        } else {
-            File(projectRoot, "src/main/res")
-        }
-        val localesConfigFile = File(resDir, "xml/locales_config.xml")
-        assertTrue("locales_config.xml must exist", localesConfigFile.exists())
+    fun localesConfig_matchesTheLanguages() {
+        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File(root, "app/src/main/res/xml/locales_config.xml")).getElementsByTagName("locale")
+        assertEquals(tags, (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("android:name").nodeValue })
+    }
 
-        val factory = DocumentBuilderFactory.newInstance()
-        val builder = factory.newDocumentBuilder()
-        val doc = builder.parse(localesConfigFile)
-        val localeNodes = doc.getElementsByTagName("locale")
-
-        val configuredLocales = mutableListOf<String>()
-        for (i in 0 until localeNodes.length) {
-            val node = localeNodes.item(i)
-            val name = node.attributes.getNamedItem("android:name")?.nodeValue
-            if (name != null) configuredLocales.add(name)
-        }
-
-        assertEquals(SUPPORTED_LANGUAGES.size, configuredLocales.size)
-
-        for (lang in SUPPORTED_LANGUAGES) {
-            assertTrue(
-                "locales_config.xml must include '${lang.tag}'",
-                configuredLocales.contains(lang.tag),
-            )
-        }
+    /**
+     * Android's own function would show the English text to everybody: every text of the app is read through `words/Words.kt`.
+     */
+    @Test
+    fun noTextIsAskedOfAndroid() {
+        val android = Regex(
+            """androidx\.compose\.ui\.res\.(?:string|pluralString)Resource|getQuantityString\(|\bget(?:String|Text)\(\s*(?:com\.music\.bitchord\.)?R\.string|""" +
+                """makeText\([^,()]*,\s*(?:com\.music\.bitchord\.)?R\.string""",
+        )
+        val found = File(root, "app/src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "Words.kt" }
+            .filter { android.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertTrue("Use stringResource, word or words of com.music.bitchord.words: $found", found.isEmpty())
     }
 }

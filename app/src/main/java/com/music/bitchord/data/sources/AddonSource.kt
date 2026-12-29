@@ -24,10 +24,7 @@ import java.util.Locale
  * what the rest of the app understands, and it is deliberately the only place
  * that knows both vocabularies.
  *
- * Where [ModuleSource] has to fan out across every plugin in an index and
- * reconcile their answers, one addon is one catalogue and one search. There is
- * no interleaving, no per-module budget and no engine pool, which is most of
- * why this file is a third the length of that one. A user wanting two
+ * One addon is one catalogue and one search. A user wanting two
  * catalogues adds two addons, and [SourceRegistry] walks them in order.
  */
 class AddonSource(
@@ -282,9 +279,9 @@ class AddonSource(
                         // for *below* every stereo row — see
                         // [AddonTrack.isDolbyAtmos].
                         sourceQuality = if (track.isDolbyAtmos) {
-                            ModuleSource.DOLBY
+                            StreamRules.DOLBY
                         } else {
-                            ModuleSource.qualityTier("${track.audioQuality} ${track.format}")
+                            StreamRules.qualityTier("${track.audioQuality} ${track.format}")
                         },
                         // The recording's identity across catalogues.
                         isrc = track.isrc?.trim()?.takeIf { it.isNotEmpty() },
@@ -479,7 +476,7 @@ class AddonSource(
      *
      * The immersive rung is walked only when the request asks for it *and* the
      * device can decode the answer. A phone with no spatial decoder is never
-     * offered one — [ModuleSource.unplayable] would refuse it on the way back
+     * offered one — [StreamRules.unplayable] would refuse it on the way back
      * — so asking would spend a request to be told no.
      */
     private fun tiersFor(request: StreamRequest): List<String> = when {
@@ -531,12 +528,12 @@ class AddonSource(
      *
      * Three refusals, each of which is the only place it can be caught:
      *
-     *  - **Unopenable.** [ModuleSource.malformed] is OkHttp's own parser plus
+     *  - **Unopenable.** [StreamRules.malformed] is OkHttp's own parser plus
      *    the doubled-origin test, asked here where refusing costs nothing.
      *  - **Encrypted.** The spec forbids an addon sending a protected rendition
      *    unless the request asked for one, and this app never does. Handing the
      *    player bytes it has no key for fails later and less clearly.
-     *  - **Immersive, on a device that can't.** [ModuleSource.unplayable] again,
+     *  - **Immersive, on a device that can't.** [StreamRules.unplayable] again,
      *    for exactly the reason set out there: an Atmos rendition is routinely
      *    the *only* one offered for a track, so there is no lower sibling to
      *    fall back to and refusing is what lets another source be heard.
@@ -563,7 +560,7 @@ class AddonSource(
         atmosAllowed: Boolean,
     ): SourceStream? {
         if (answer.atmosAvailable == true) com.music.bitchord.data.KnownAtmos.learn(trackId)
-        if (ModuleSource.malformed(url)) {
+        if (StreamRules.malformed(url)) {
             TrackLog.w(
                 TAG,
                 "${config.displayName}: malformed URL for $trackId; skipping it — ${url.take(120)}",
@@ -580,7 +577,7 @@ class AddonSource(
 
         val format = formatOf(answer, url, tier)
         val playsAtmos = DeviceCodecs.playsDolbyAtmos
-        if (ModuleSource.unplayable(format, atmosAllowed = atmosAllowed)) {
+        if (StreamRules.unplayable(format, atmosAllowed = atmosAllowed)) {
             val why = if (playsAtmos) {
                 "which this request did not ask for"
             } else {
@@ -656,7 +653,7 @@ class AddonSource(
             stated != null -> stated
             container != null -> container
             mime != null -> mime
-            else -> if (ModuleSource.qualityTier(answer.qualityText) == ModuleSource.LOSSLESS) {
+            else -> if (StreamRules.qualityTier(answer.qualityText) == StreamRules.LOSSLESS) {
                 "flac"
             } else {
                 extension

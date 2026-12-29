@@ -8,6 +8,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+/** The app's languages besides English: one file each in `src/main/words`, see [PackWords]. */
+val wordTags: List<String> = file("src/main/words").listFiles().orEmpty().filter { it.extension == "xml" }.map { it.nameWithoutExtension }.sorted()
+
+fun androidTag(tag: String) = when (tag) {
+    "he" -> "iw"
+    "id" -> "in"
+    else -> tag
+}
+
 /**
  * Signing details, kept out of the repository in `keystore.properties`
  * (see keystore.properties.example). Absent on a fresh checkout, in which case
@@ -217,7 +226,7 @@ android {
              *
              * Nothing is renamed (-dontobfuscate), and every library that reaches
              * for classes by name — Rhino running YouTube's player JavaScript,
-             * NewPipe, InnerTubeX, QuickJS, SMBJ and BouncyCastle, ONNX's JNI,
+             * NewPipe, InnerTubeX, SMBJ and BouncyCastle, ONNX's JNI,
              * protobuf-lite, Ktor — is kept whole: see proguard-rules.pro. What R8
              * is left to optimise is Compose, Media3, coroutines and our own
              * code, which is where the time goes. Checked on a device through the
@@ -289,6 +298,17 @@ android {
             // definitions: nothing in the app reads either.
             excludes += "org/mozilla/javascript/resources/Messages_*.properties"
             excludes += "google/protobuf/**"
+            excludes += "core/java_features_proto-descriptor-set.proto.bin"
+            // Kotlin's tables for full reflection and the debugger's probes, and notes of the libraries' own builds.
+            excludes += "kotlin/*.kotlin_builtins"
+            excludes += "kotlin/**/*.kotlin_builtins"
+            excludes += "DebugProbesKt.bin"
+            excludes += "kotlin-tooling-metadata.json"
+            excludes += "play-services-*.properties"
+            excludes += "firebase-encoders*.properties"
+            excludes += "transport-*.properties"
+            excludes += "META-INF/*.version"
+            excludes += "META-INF/*.kotlin_module"
         }
         jniLibs {
             // Compress .so inside the APK (extractNativeLibs=true) so the
@@ -297,8 +317,11 @@ android {
         }
     }
     androidResources {
-        // The app speaks three languages; the libraries brought eighty more.
-        localeFilters += listOf("en", "hi", "ur")
+        // Of the libraries' eighty languages only the app's own. Android asks for Hebrew and Indonesian by their old codes.
+        localeFilters += "en"
+        localeFilters += wordTags.map(::androidTag)
+        // The libraries have Chinese by country only.
+        localeFilters += "zh-rCN"
         // Compress everything aapt would otherwise store raw (fonts,
         // ONNX models). resources.arsc stays aligned/uncompressed
         // automatically; jniLibs are governed by packaging.jniLibs above.
@@ -440,11 +463,15 @@ val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>
 ) {
     archiveFileName.set("NewPipeExtractor-v0.26.3-noutils.jar")
     destinationDirectory.set(layout.buildDirectory.dir("stripped-libs"))
+    // Gradle does not see a change of the lists below by itself.
+    inputs.property("left out", "Utils, ServiceList")
     from(provider { newPipeExtractorRaw.map { zipTree(it) } }) {
         // The class itself, plus any nested or synthetic siblings the upstream
         // compiler emitted alongside it, so nothing from the jar's Utils survives.
         exclude("org/schabi/newpipe/extractor/utils/Utils.class")
         exclude("org/schabi/newpipe/extractor/utils/Utils\$*.class")
+        // Its list of services: ours has YouTube alone (ServiceList.java).
+        exclude("org/schabi/newpipe/extractor/ServiceList.class")
     }
 }
 
@@ -469,7 +496,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // ProcessLifecycleOwner: whether the app is on screen, for the open-app count.
@@ -528,12 +554,6 @@ dependencies {
     // the rest of the app rather than a stock black-and-white bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
-    // ---- Markdown rendering (release notes in the update dialog) ----
-    // Pure Compose, not an AndroidView wrapper — needed so the text composes
-    // correctly under the dialog's Haze blur.
-    implementation("com.halilibo.compose-richtext:richtext-ui-material3:0.20.0")
-    implementation("com.halilibo.compose-richtext:richtext-commonmark:0.20.0")
-
     // ---- Innertube (YouTube Music) client: Ktor + kotlinx.serialization ----
     // Ktor and serialization are held at InnerTubeX's versions (below) so the
     // upgrade it forces is explicit rather than resolved behind our backs.
@@ -568,14 +588,9 @@ dependencies {
     implementation("com.google.code.findbugs:jsr305:3.0.2")
     implementation("com.google.protobuf:protobuf-javalite:4.35.0")
     implementation("org.mozilla:rhino:1.8.1")
-    implementation("org.mozilla:rhino-engine:1.8.1")
 
     // ---- Auth/session storage ----
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
-
-    // ---- JS module execution: QuickJS VM for style source plugins ----
-    // Held at InnerTubeX's version; the same VM runs QuickJsExecutor's module sources.
-    implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
 
     // ---- SMB file shares: pure-Java SMB2/3 client (listing + streaming) ----
     implementation("com.hierynomus:smbj:0.15.0")
@@ -708,5 +723,128 @@ tasks.register("verifyDevDebugNativePackaging") {
         if (process.waitFor() != 0) {
             throw GradleException("APK native packaging audit failed; see $report")
         }
+    }
+}
+
+/**
+ * The app's texts in every language but English, packed. Android's own table of texts lies unpacked in the APK, so sixteen
+ * languages there would cost more than two megabytes; here each is one asset of about 25 KB, which `words/Words.kt` reads.
+ * It holds the texts in the order of their names, one NUL after each, empty where the English one serves; a text that changes
+ * with a number holds its forms, each behind the letter `Words.plural` asks for. The names' ids go into a generated class.
+ * Texts that XML asks for (`@string/…`, the widgets) are written as Android resources too: nobody but Android can read those.
+ */
+abstract class PackWords : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val english: RegularFileProperty
+
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val languages: ConfigurableFileCollection
+
+    /** The shared screens' texts: English and the rest, by name only. */
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sharedEnglish: RegularFileProperty
+
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val sharedLanguages: ConfigurableFileCollection
+
+    /** Where XML asks for texts. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val askers: ConfigurableFileCollection
+
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+    @get:OutputDirectory abstract val res: DirectoryProperty
+    @get:OutputDirectory abstract val java: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val (texts, counted) = read(english.get().asFile)
+        val names = texts.keys.sorted()
+        val plurals = counted.keys.sorted()
+        val asked = askers.flatMap { Regex("@string/(\\w+)").findAll(it.readText()).map { m -> m.groupValues[1] }.toList() }.toSortedSet()
+        listOf(assets, res, java).forEach { it.get().asFile.deleteRecursively() }
+        val packs = assets.get().dir("words").asFile.apply { mkdirs() }
+        val sharedTexts = lists(sharedEnglish.get().asFile)
+        val sharedNames = sharedTexts.keys.sorted()
+        fun shared(own: Map<String, String>) = sharedNames.joinToString("") { own[it].orEmpty() + '\u0000' }
+        packs.resolve("en").writeText("\u0000".repeat(names.size + plurals.size) + shared(sharedTexts))
+        for (file in languages.files.sortedBy { it.name }) {
+            val tag = file.nameWithoutExtension
+            val (own, ownCounted) = read(file)
+            val strange = own.keys - texts.keys + (ownCounted.keys - counted.keys)
+            check(strange.isEmpty()) { "${file.name} has texts the English file does not: $strange" }
+            val out = StringBuilder()
+            for (name in names) out.append(own[name].takeIf { it != texts[name] }.orEmpty()).append('\u0000')
+            for (name in plurals) out.append(ownCounted[name].orEmpty().map { (form, text) -> LETTERS.getValue(form) + text }.joinToString("\u0001")).append('\u0000')
+            out.append(shared(lists(sharedLanguages.files.first { it.name == file.name })))
+            packs.resolve(tag).writeText(out.toString())
+            val folder = when (tag) { "he" -> "iw"; "id" -> "in"; else -> tag }
+            res.get().dir("values-$folder").asFile.apply { mkdirs() }.resolve("words.xml").writeText(
+                asked.filter { it in own }.joinToString("\n", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n", "\n</resources>\n") { "    <string name=\"$it\">${escaped(own.getValue(it))}</string>" },
+            )
+        }
+        java.get().dir("com/music/bitchord/words").asFile.apply { mkdirs() }.resolve("WordIds.java").writeText(
+            "package com.music.bitchord.words;\n\nimport com.music.bitchord.R;\n\n/** Written by PackWords in app/build.gradle.kts. */\nfinal class WordIds {\n" +
+                "    static final int[] STRINGS = {\n" + names.joinToString("") { "        R.string.$it,\n" } + "    };\n" +
+                "    static final int[] PLURALS = {\n" + plurals.joinToString("") { "        R.plurals.$it,\n" } + "    };\n" +
+                "    static final String[] SHARED = {\n" + sharedNames.joinToString("") { "        \"$it\",\n" } + "    };\n\n    private WordIds() {}\n}\n",
+        )
+    }
+
+    /** The shared screens' texts by name; a list of them is one text with a mark between its lines. */
+    private fun lists(file: File): Map<String, String> {
+        val root = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+        return (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>().associate { element ->
+            val items = element.getElementsByTagName("item")
+            val name = element.getAttribute("name")
+            name to if (element.tagName == "string") plain(element.textContent, file, name)
+            else (0 until items.length).joinToString("\u0001") { plain(items.item(it).textContent, file, name) }
+        }
+    }
+
+    private fun read(file: File): Pair<Map<String, String>, Map<String, Map<String, String>>> {
+        val root = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+        val all = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>()
+        val texts = all.filter { it.tagName == "string" && it.getAttribute("translatable") != "false" }
+            .associate { it.getAttribute("name") to plain(it.textContent, file, it.getAttribute("name")) }
+        val counted = all.filter { it.tagName == "plurals" }.associate { group ->
+            val items = group.getElementsByTagName("item")
+            group.getAttribute("name") to (0 until items.length).map { items.item(it) as org.w3c.dom.Element }
+                .associate { it.getAttribute("quantity") to plain(it.textContent, file, group.getAttribute("name")) }
+        }
+        return texts to counted
+    }
+
+    /** What Android makes of a text in a resource file. */
+    private fun plain(text: String, file: File, name: String): String {
+        val given = text.trim(' ', '\t', '\n', '\r').replace(Regex("[ \t\n\r]+"), " ")
+        check(!Regex("(?<!\\\\)\"").containsMatchIn(given)) { "${file.name}: a bare quotation mark in $name" }
+        return Regex("\\\\(u[0-9a-fA-F]{4}|.)").replace(given) { found ->
+            when (val what = found.groupValues[1]) {
+                "n" -> "\n"
+                "t" -> "\t"
+                else -> if (what.length == 5) what.drop(1).toInt(16).toChar().toString() else what
+            }
+        }
+    }
+
+    private fun escaped(text: String) = text.replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n")
+
+    private companion object {
+        val LETTERS = mapOf("one" to "o", "two" to "t", "few" to "f", "many" to "m", "zero" to "z", "other" to "x")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val words = tasks.register<PackWords>("pack${variant.name.replaceFirstChar(Char::uppercase)}Words") {
+            english = file("src/main/res/values/strings.xml")
+            languages.from(wordTags.map { "src/main/words/$it.xml" })
+            sharedEnglish = rootProject.file("sharedUi/src/commonMain/composeResources/values/strings.xml")
+            sharedLanguages.from(wordTags.map { "src/main/words/shared/$it.xml" })
+            askers.from(fileTree("src/main/res") { include("layout*/*.xml", "xml*/*.xml") }, "src/main/AndroidManifest.xml")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(words, PackWords::assets)
+        variant.sources.res?.addGeneratedSourceDirectory(words, PackWords::res)
+        variant.sources.java?.addGeneratedSourceDirectory(words, PackWords::java)
     }
 }

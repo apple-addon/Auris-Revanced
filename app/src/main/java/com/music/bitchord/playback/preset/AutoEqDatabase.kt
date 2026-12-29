@@ -1,12 +1,6 @@
 package com.music.bitchord.playback.preset
 
 import android.content.Context
-import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
-import java.io.Closeable
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 
 data class AutoEqEntry(
     val id: Long,
@@ -15,7 +9,7 @@ data class AutoEqEntry(
     val parametric: Boolean,
 )
 
-/** A fully decoded row. No claim is made that this class performs native or software filtering. */
+/** One headphone's correction. Configuration only: nothing is filtered here. */
 data class AutoEqPreset(
     val id: Long,
     val name: String,
@@ -28,258 +22,154 @@ data class AutoEqPreset(
     val regularBands: List<PawsBand> get() = parameters.regularBands
 }
 
-class AutoEqDatabaseException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
 /**
- * Read-only Android SQLite access to the packaged `assets/auto_eq.db`.
+ * The 17,703 headphone corrections in `assets/auto_eq.bin`, written by `tools/pack_auto_eq.py`.
  *
- * Android cannot query a compressed asset directly, so [open] copies it to a unique private cache
- * file, validates the schema with SQLite itself, and opens with [SQLiteDatabase.OPEN_READONLY].
- * [close] closes the handle and removes that private copy. Instances serialize their own methods;
- * do not share one instance across threads without external lifecycle coordination.
+ * They came as an SQLite file of 7.3 MB, copied to the cache each time the page opened. Every number is still the same
+ * (`AutoEqDatabaseTest` compares all rows with that file, now in the test resources); only the order on disk is another:
+ * each column lies together, and a gain is a place in its band's table. A row is put together when it is asked for.
  */
-class AutoEqDatabase private constructor(
-    private val database: SQLiteDatabase,
-    private val copy: File,
-    private val copyDirectory: File,
-) : Closeable {
-    private var closed = false
+class AutoEqDatabase internal constructor(private val bytes: ByteArray) {
+    private var at = MAGIC.length
 
-    @Synchronized
-    fun count(parametric: Boolean? = null): Int {
-        checkOpen()
-        val filter = Filter(parametric, "")
-        val sql = "SELECT COUNT(*) FROM eq_presets" + filter.where
-        return database.rawQuery(sql, filter.args.toTypedArray()).use { cursor ->
-            if (!cursor.moveToFirst()) throw AutoEqDatabaseException("AutoEq count returned no row")
-            cursor.getInt(0)
-        }
+    private val count: Int
+    private val graphicCount: Int
+    private val frequencies: IntArray
+    private val names: List<String>
+    private val sources: List<String>
+    private val sourceOf: Int
+    private val kindOf: Int
+
+    /** A row's place among the rows of its own kind. */
+    private val placeOf: IntArray
+    private val bandGains: List<FloatArray>
+    private val gainPlaces: Int
+    private val kinds: Int
+    private val bandFrequencies: Int
+    private val gains: FloatArray
+    private val gainAt: Int
+    private val qs: FloatArray
+    private val qAt: Int
+    private val colours: IntArray
+    private val colourAt: Int
+
+    init {
+        require(bytes.size > MAGIC.length && String(bytes, 0, MAGIC.length, Charsets.US_ASCII) == MAGIC) { "not a file of headphone corrections" }
+        count = u16()
+        graphicCount = u16()
+        val sourceCount = u16()
+        frequencies = IntArray(GRAPHIC_BANDS) { u16() }
+        val length = byte(at) or (byte(at + 1) shl 8) or (byte(at + 2) shl 16) or (byte(at + 3) shl 24)
+        at += 4
+        val texts = String(bytes, take(length), length, Charsets.UTF_8).split('\u0000')
+        sources = texts.subList(0, sourceCount)
+        names = texts.subList(sourceCount, texts.size)
+        check(names.size == count) { "${names.size} names for $count rows" }
+        sourceOf = take(count)
+        kindOf = take(count)
+        var graphic = 0
+        placeOf = IntArray(count) { if (byte(kindOf + it) == 0) graphic++ else it - graphic }
+        check(graphic == graphicCount) { "$graphic graphic rows, not $graphicCount" }
+        val sizes = IntArray(GRAPHIC_BANDS) { u16() }
+        val steps = planes(sizes.sum())
+        var from = 0
+        bandGains = sizes.map { size -> numbers(steps, from, size).also { from += size } }
+        gainPlaces = take(graphicCount * GRAPHIC_BANDS * 2)
+        val bands = (count - graphicCount) * PARAMETRIC_BANDS
+        kinds = take(bands)
+        bandFrequencies = take(bands * 2)
+        gains = u16().let { numbers(planes(it), 0, it) }
+        gainAt = take(bands * 2)
+        qs = u16().let { numbers(planes(it), 0, it) }
+        qAt = take(bands * 2)
+        colours = planes(u16())
+        colourAt = take(bands)
+        check(at == bytes.size) { "${bytes.size - at} bytes too many" }
     }
 
-    /**
-     * Lists lightweight rows, optionally matching both name and source. LIKE metacharacters in
-     * [query] are escaped and all values are bound arguments, never concatenated SQL.
-     */
-    @Synchronized
-    fun list(parametric: Boolean? = null, query: String = "", limit: Int = 500): List<AutoEqEntry> {
-        checkOpen()
-        if (limit !in 1..MAX_LIMIT) {
-            throw IllegalArgumentException("AutoEq list limit must be in 1..$MAX_LIMIT")
-        }
-        val filter = Filter(parametric, query)
-        val sql = "SELECT _id, name, meta, parametric FROM eq_presets" + filter.where +
-            " ORDER BY name COLLATE NOCASE, meta COLLATE NOCASE, parametric, _id LIMIT ?"
-        return database.rawQuery(sql, (filter.args + limit.toString()).toTypedArray()).use { cursor ->
-            val result = ArrayList<AutoEqEntry>(minOf(limit, cursor.count.coerceAtLeast(0)))
-            while (cursor.moveToNext()) {
-                result += AutoEqEntry(
-                    id = cursor.getLong(0),
-                    name = cursor.requiredString(1, "name"),
-                    source = cursor.requiredString(2, "meta"),
-                    parametric = cursor.requiredParametric(3),
+    /** Every headphone, by name, then by who measured it. */
+    fun list(): List<AutoEqEntry> {
+        // SQLite's NOCASE, the order this list always had: only A to Z count as one with a to z.
+        val name = names.map(::folded)
+        val source = sources.map(::folded)
+        return (0 until count).sortedWith { a, b ->
+            var order = name[a].compareTo(name[b])
+            if (order == 0) order = source[byte(sourceOf + a)].compareTo(source[byte(sourceOf + b)])
+            if (order == 0) order = byte(kindOf + a) - byte(kindOf + b)
+            if (order == 0) a - b else order
+        }.map { AutoEqEntry(it + 1L, names[it], sources[byte(sourceOf + it)], byte(kindOf + it) == 1) }
+    }
+
+    fun get(id: Long): AutoEqPreset? {
+        if (id !in 1..count) return null
+        val row = (id - 1).toInt()
+        val parametric = byte(kindOf + row) == 1
+        val place = placeOf[row]
+        val bands = ArrayList<PawsBand>(TONES.size + if (parametric) PARAMETRIC_BANDS else GRAPHIC_BANDS)
+        bands += TONES
+        if (parametric) {
+            val rows = count - graphicCount
+            repeat(PARAMETRIC_BANDS) {
+                val n = it * rows + place
+                bands += PawsBand(
+                    type = PawsBandType.entries[byte(kinds + n)],
+                    channels = 0,
+                    frequencyHz = pair(bandFrequencies, rows * PARAMETRIC_BANDS, n),
+                    gain = gains[pair(gainAt, rows * PARAMETRIC_BANDS, n)],
+                    enabled = true,
+                    q = qs[pair(qAt, rows * PARAMETRIC_BANDS, n)],
+                    color = colours[byte(colourAt + n)],
                 )
             }
-            result
-        }
-    }
-
-    fun search(query: String, parametric: Boolean? = null, limit: Int = 200): List<AutoEqEntry> =
-        list(parametric, query, limit)
-
-    /** `PRAGMA user_version` of the opened database (1001 for the kept packaged asset). */
-    @Synchronized
-    fun userVersion(): Int {
-        checkOpen()
-        return database.rawQuery("PRAGMA user_version", null).use { cursor ->
-            if (!cursor.moveToFirst()) throw AutoEqDatabaseException("user_version returned no row")
-            cursor.getInt(0)
-        }
-    }
-
-    @Synchronized
-    fun get(id: Long): AutoEqPreset? {
-        checkOpen()
-        return database.rawQuery(
-            "SELECT _id, name, meta, parametric, data_blob FROM eq_presets WHERE _id = ?",
-            arrayOf(id.toString()),
-        ).use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val sqlParametric = cursor.requiredParametric(3)
-            val parameters = try {
-                PawsAutoEqBlob.decode(cursor.requiredBlob(4))
-            } catch (error: PresetCodecException) {
-                throw AutoEqDatabaseException("AutoEq row $id has an invalid PAWS blob", error)
-            }
-            if (parameters.parametric != sqlParametric) {
-                throw AutoEqDatabaseException("AutoEq row $id disagrees with its PAWS blob type")
-            }
-            AutoEqPreset(
-                id = cursor.getLong(0),
-                name = cursor.requiredString(1, "name"),
-                source = cursor.requiredString(2, "meta"),
-                parameters = parameters,
-            )
-        }
-    }
-
-    @Synchronized
-    override fun close() {
-        if (closed) return
-        closed = true
-        try {
-            database.close()
-        } finally {
-            copy.delete()
-            // Remove only an empty private reader directory; never delete arbitrary cache content.
-            copyDirectory.delete()
-        }
-    }
-
-    private fun checkOpen() {
-        if (closed) throw AutoEqDatabaseException("AutoEq database is closed")
-    }
-
-    private class Filter(parametric: Boolean?, query: String) {
-        val where: String
-        val args: List<String>
-
-        init {
-            val clauses = mutableListOf<String>()
-            val args = mutableListOf<String>()
-            when (parametric) {
-                null -> Unit
-                else -> {
-                    clauses += "parametric = ?"
-                    args += if (parametric) "1" else "0"
-                }
-            }
-            if (query.isNotEmpty()) {
-                clauses += "(name LIKE ? ESCAPE '\\' OR meta LIKE ? ESCAPE '\\')"
-                val pattern = "%" + query.likeEscaped() + "%"
-                args += pattern
-                args += pattern
-            }
-            where = if (clauses.isEmpty()) "" else clauses.joinToString(" AND ", prefix = " WHERE ")
-            this.args = args
-        }
-
-        private fun String.likeEscaped(): String = buildString(length) {
-            this@likeEscaped.forEach { ch ->
-                if (ch == '\\' || ch == '%' || ch == '_') append('\\')
-                append(ch)
+        } else {
+            repeat(GRAPHIC_BANDS) {
+                val gain = bandGains[it][pair(gainPlaces, graphicCount * GRAPHIC_BANDS, place * GRAPHIC_BANDS + it)]
+                bands += PawsBand(PawsBandType.GRAPHIC, channels = 0, frequencyHz = frequencies[it], gain = gain, enabled = true)
             }
         }
+        return AutoEqPreset(id, names[row], sources[byte(sourceOf + row)], PawsEqParameters(parametric, preamp = 0f, bands = bands))
     }
+
+    private fun byte(index: Int): Int = bytes[index].toInt() and 0xFF
+
+    private fun take(length: Int): Int = at.also {
+        at += length
+        check(length >= 0 && at <= bytes.size) { "the file ends too early" }
+    }
+
+    private fun u16(): Int = take(2).let { byte(it) or (byte(it + 1) shl 8) }
+
+    /** The [n]th number of two planes with [size] numbers each. */
+    private fun pair(from: Int, size: Int, n: Int): Int = byte(from + n) or (byte(from + size + n) shl 8)
+
+    private fun planes(size: Int): IntArray {
+        val from = take(size * 4)
+        return IntArray(size) { byte(from + it) or (byte(from + size + it) shl 8) or (byte(from + 2 * size + it) shl 16) or (byte(from + 3 * size + it) shl 24) }
+    }
+
+    /** Numbers from small to large, each as the step from the one before it. */
+    private fun numbers(steps: IntArray, from: Int, size: Int): FloatArray {
+        var key = 0
+        return FloatArray(size) {
+            key += steps[from + it]
+            Float.fromBits(if (key >= 0) key else (-key - 1) or Int.MIN_VALUE)
+        }
+    }
+
+    private fun folded(text: String): String = String(CharArray(text.length) { text[it].let { c -> if (c in 'A'..'Z') c + 32 else c } })
 
     companion object {
-        const val ASSET_NAME = "auto_eq.db"
-        /**
-         * Locked identity of the packaged asset that must stay in place: no replacement
-         * DB (the reference user_version 1032 DB is explicitly not used).
-         */
-        const val PACKAGED_SHA256 = "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19"
-        const val PACKAGED_USER_VERSION = 1001
-        const val PACKAGED_ROWS = 17_703
-        private const val MAX_LIMIT = 20_000
-        private const val MAX_ASSET_BYTES = 32 * 1024 * 1024
-        /** List limit that reaches every packaged row (17,703 < 20,000). */
-        const val LIST_ALL_LIMIT = MAX_LIMIT
-        private val REQUIRED_COLUMNS = mapOf(
-            "_id" to "INTEGER",
-            "name" to "TEXT",
-            "meta" to "TEXT",
-            "parametric" to "INTEGER",
-            "data_blob" to "BLOB",
+        const val ASSET_NAME = "auto_eq.bin"
+        private const val MAGIC = "AEQ1"
+        private const val GRAPHIC_BANDS = 32
+        private const val PARAMETRIC_BANDS = 10
+
+        /** Bass and treble, flat, in front of every correction. */
+        private val TONES = listOf(
+            PawsBand(PawsBandType.BASS, channels = 0, frequencyHz = 90, gain = 0f, enabled = false),
+            PawsBand(PawsBandType.TREBLE, channels = 0, frequencyHz = 10_000, gain = 0f, enabled = false),
         )
 
-        @Throws(AutoEqDatabaseException::class)
-        fun open(context: Context): AutoEqDatabase {
-            val appContext = context.applicationContext
-            val directory = File(appContext.cacheDir, "auto_eq_reader")
-            if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
-                throw AutoEqDatabaseException("Cannot create AutoEq cache directory")
-            }
-            val copy = try {
-                File.createTempFile("asset-", ".db", directory)
-            } catch (error: IOException) {
-                throw AutoEqDatabaseException("Cannot create AutoEq database copy", error)
-            }
-            var database: SQLiteDatabase? = null
-            try {
-                appContext.assets.open(ASSET_NAME).use { input ->
-                    FileOutputStream(copy, false).use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var total = 0
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            if (read == 0) continue
-                            total += read
-                            if (total > MAX_ASSET_BYTES) throw IOException("AutoEq asset is too large")
-                            output.write(buffer, 0, read)
-                        }
-                    }
-                }
-                database = SQLiteDatabase.openDatabase(copy.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
-                validate(database)
-                return AutoEqDatabase(database, copy, directory)
-            } catch (error: Exception) {
-                try {
-                    database?.close()
-                } catch (closeError: Exception) {
-                    error.addSuppressed(closeError)
-                }
-                copy.delete()
-                directory.delete()
-                if (error is AutoEqDatabaseException) throw error
-                throw AutoEqDatabaseException("Cannot open packaged AutoEq database", error)
-            }
-        }
-
-        private fun validate(database: SQLiteDatabase) {
-            database.rawQuery("PRAGMA quick_check", null).use { cursor ->
-                if (!cursor.moveToFirst() || cursor.getString(0) != "ok" || cursor.moveToNext()) {
-                    throw AutoEqDatabaseException("AutoEq database failed SQLite quick_check")
-                }
-            }
-            val actual = mutableMapOf<String, String>()
-            database.rawQuery("PRAGMA table_info(eq_presets)", null).use { cursor ->
-                val name = cursor.columnIndexOrThrow("name")
-                val type = cursor.columnIndexOrThrow("type")
-                while (cursor.moveToNext()) {
-                    actual[cursor.getString(name)] = cursor.getString(type).uppercase()
-                }
-            }
-            REQUIRED_COLUMNS.forEach { (name, type) ->
-                if (actual[name] != type) {
-                    throw AutoEqDatabaseException("AutoEq schema is missing or changes $name $type")
-                }
-            }
-        }
-
-        private fun Cursor.requiredString(index: Int, field: String): String {
-            if (isNull(index)) throw AutoEqDatabaseException("AutoEq row has null $field")
-            return getString(index)
-        }
-
-        private fun Cursor.requiredBlob(index: Int): ByteArray {
-            if (isNull(index)) throw AutoEqDatabaseException("AutoEq row has null data_blob")
-            return getBlob(index)
-        }
-
-        private fun Cursor.requiredParametric(index: Int): Boolean {
-            if (isNull(index)) throw AutoEqDatabaseException("AutoEq row has null parametric value")
-            return when (getInt(index)) {
-                0 -> false
-                1 -> true
-                else -> throw AutoEqDatabaseException("AutoEq row has invalid parametric value")
-            }
-        }
-
-        private fun Cursor.columnIndexOrThrow(name: String): Int {
-            val index = getColumnIndex(name)
-            if (index < 0) throw AutoEqDatabaseException("AutoEq schema has no $name column metadata")
-            return index
-        }
+        fun open(context: Context): AutoEqDatabase = AutoEqDatabase(context.assets.open(ASSET_NAME).use { it.readBytes() })
     }
 }

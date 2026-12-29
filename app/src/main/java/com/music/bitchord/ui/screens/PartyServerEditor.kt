@@ -8,13 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlValidationResult
 import com.music.bitchord.ui.components.AddonEditorAlert
+import com.music.bitchord.words.word
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
@@ -55,7 +56,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
             // In the card, where the address being complained about still is. A
             // toast over a dialog is a sentence about a field it is covering.
             is ServerUrlValidationResult.Invalid ->
-                status = context.getString(validation.error.toMessageRes()) to false
+                status = context.word(validation.error.toMessageRes()) to false
 
             is ServerUrlValidationResult.Valid -> {
                 busy = true
@@ -79,7 +80,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                         ServerConnectionState.Checking -> null
                     }
                     if (messageRes != null) {
-                        Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.word(messageRes), Toast.LENGTH_SHORT).show()
                     }
                     onDismiss()
                 }
@@ -95,7 +96,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
             busy = false
             Toast.makeText(
                 context,
-                context.getString(R.string.listen_together_switched_to_default),
+                context.word(R.string.listen_together_switched_to_default),
                 Toast.LENGTH_SHORT,
             ).show()
             onDismiss()
@@ -125,7 +126,7 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
         onTest = {
             when (val validation = ListenTogether.parseAndNormalizeServerUrl(input)) {
                 is ServerUrlValidationResult.Invalid ->
-                    status = context.getString(validation.error.toMessageRes()) to false
+                    status = context.word(validation.error.toMessageRes()) to false
 
                 is ServerUrlValidationResult.Valid -> {
                     busy = true
@@ -136,9 +137,9 @@ fun PartyServerEditor(hazeState: HazeState, onDismiss: () -> Unit) {
                             SERVER_PROBE_TIMEOUT_MS,
                         )
                         status = if (probe.isOnline) {
-                            context.getString(R.string.listen_together_server_online, probe.latencyMs) to true
+                            context.word(R.string.listen_together_server_online, probe.latencyMs) to true
                         } else {
-                            context.getString(R.string.listen_together_server_offline) to false
+                            context.word(R.string.listen_together_server_offline) to false
                         }
                         busy = false
                     }

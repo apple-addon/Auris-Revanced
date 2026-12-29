@@ -3,7 +3,7 @@ package com.music.bitchord
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import com.music.bitchord.ui.screens.AudiophileAudioScreen

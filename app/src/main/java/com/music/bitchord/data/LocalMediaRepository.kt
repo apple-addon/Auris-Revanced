@@ -66,7 +66,7 @@ object LocalMediaRepository {
     // and Apple music downloads come as (AC-4, E-AC-3, ALAC). `dsf`/`dff` are
     // DSD, which DsdExtractor plays.
     private val localMusicExtensions = setOf(
-        "mp3", "m4a", "mp4", "flac", "ogg", "opus", "aac", "webm", "dsf", "dff",
+        "mp3", "m4a", "mp4", "flac", "ogg", "opus", "aac", "webm", "wav", "dsf", "dff",
     )
 
     private val nonMusicPathSegments = listOf(
@@ -77,6 +77,11 @@ object LocalMediaRepository {
         "/audiobooks/",
         "/recordings/",
         "/voice recorder/",
+        "/easy voice recorder/",
+        "/voicerecorder/",
+        "/recorder/",
+        "/callrecordings/",
+        "/call recordings/",
         "/sound_recorder/",
         "/call_rec/",
         "/whatsapp voice notes/",
@@ -270,9 +275,7 @@ object LocalMediaRepository {
     }
 
     private fun scanKey(): String =
-        "${AppSettings.filterNonMusicAudio.value}|" +
-            "${AppSettings.localMusicFolderUri.value}|" +
-            Downloads.saved.value.hashCode()
+        Downloads.saved.value.hashCode().toString()
 
     /**
      * Watches the directories a music scan can see, so a file copied in or
@@ -299,7 +302,6 @@ object LocalMediaRepository {
                 DownloadStore.FOLDERS.forEach { dirs += File(musicRoot, it) }
             }
             context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let(dirs::add)
-            selectedFolder(AppSettings.localMusicFolderUri.value)?.absolutePath?.let { dirs += File(it) }
             dirs.filter { it.isDirectory }.forEach { dir ->
                 runCatching {
                     val observer = object : FileObserver(dir.absolutePath, FileObserver.ALL_EVENTS) {
@@ -363,35 +365,26 @@ object LocalMediaRepository {
             MediaStore.Audio.Media.DATE_MODIFIED,
         )
 
-        val filterNonMusic = AppSettings.filterNonMusicAudio.value
-        val selection = if (filterNonMusic) {
-            buildString {
-                append("${MediaStore.Audio.Media.IS_MUSIC} != 0")
-                // A duration of 0 or NULL is the scanner failing to read one,
-                // not a short clip — fragmented MP4 (how ALAC downloads often
-                // come) reads as 0, high-rate DSD as NULL — so it is let
-                // through to the extension and path checks rather than
-                // dropped as too short.
-                append(
-                    " AND (${MediaStore.Audio.Media.DURATION} >= ?" +
-                        " OR ${MediaStore.Audio.Media.DURATION} <= 0" +
-                        " OR ${MediaStore.Audio.Media.DURATION} IS NULL)",
-                )
-                append(" AND ${MediaStore.Audio.Media.IS_ALARM} = 0")
-                append(" AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0")
-                append(" AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    append(" AND ${MediaStore.Audio.Media.IS_PODCAST} = 0")
-                }
+        val selection = buildString {
+            append("${MediaStore.Audio.Media.IS_MUSIC} != 0")
+            // A duration of 0 or NULL is the scanner failing to read one,
+            // not a short clip — fragmented MP4 (how ALAC downloads often
+            // come) reads as 0, high-rate DSD as NULL — so it is let
+            // through to the extension and path checks rather than
+            // dropped as too short.
+            append(
+                " AND (${MediaStore.Audio.Media.DURATION} >= ?" +
+                    " OR ${MediaStore.Audio.Media.DURATION} <= 0" +
+                    " OR ${MediaStore.Audio.Media.DURATION} IS NULL)",
+            )
+            append(" AND ${MediaStore.Audio.Media.IS_ALARM} = 0")
+            append(" AND ${MediaStore.Audio.Media.IS_NOTIFICATION} = 0")
+            append(" AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                append(" AND ${MediaStore.Audio.Media.IS_PODCAST} = 0")
             }
-        } else {
-            "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         }
-        val selectionArgs = if (filterNonMusic) {
-            arrayOf(MIN_LOCAL_MUSIC_DURATION_MS.toString())
-        } else {
-            null
-        }
+        val selectionArgs = arrayOf(MIN_LOCAL_MUSIC_DURATION_MS.toString())
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         runCatching {
@@ -424,8 +417,7 @@ object LocalMediaRepository {
                     val durationMs = cursor.getLong(durationCol)
                     val path = cursor.getString(dataCol)
 
-                    if (filterNonMusic && !isEligibleLocalMusic(durationMs, displayName, path)) continue
-                    if (!isInSelectedFolder(path, AppSettings.localMusicFolderUri.value)) continue
+                    if (!isEligibleLocalMusic(durationMs, displayName, path)) continue
 
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
                     val title = rawTitle.cleanTag()?.removeAudioExtension()
@@ -484,40 +476,6 @@ object LocalMediaRepository {
             }
             .sortedWith(compareByDescending<MusicFolder> { it.songCount }.thenBy { it.name.lowercase() })
 
-    /** Human-readable path for the folder setting without exposing provider internals. */
-    fun selectedFolderLabel(treeUri: String): String? = selectedFolder(treeUri)?.label
-
-    internal fun isInSelectedFolder(path: String?, treeUri: String): Boolean {
-        if (treeUri.isBlank()) return true
-        val folder = selectedFolder(treeUri) ?: return false
-        val candidate = path?.normalizedPath() ?: return false
-        return candidate == folder.absolutePath || candidate.startsWith("${folder.absolutePath}/")
-    }
-
-    private data class SelectedFolder(val absolutePath: String, val label: String)
-
-    private fun selectedFolder(treeUri: String): SelectedFolder? = runCatching {
-        val documentId = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
-        if (documentId.startsWith("raw:")) {
-            val path = documentId.removePrefix("raw:").normalizedPath()
-            return@runCatching SelectedFolder(path, path.substringAfterLast('/'))
-        }
-        val volume = documentId.substringBefore(':')
-        val relative = documentId.substringAfter(':', "").trim('/')
-        val volumeRoot = if (volume.equals("primary", ignoreCase = true)) {
-            "/storage/emulated/0"
-        } else {
-            "/storage/$volume"
-        }
-        SelectedFolder(
-            absolutePath = listOf(volumeRoot, relative).filter { it.isNotBlank() }.joinToString("/").normalizedPath(),
-            label = relative.ifBlank { volume },
-        )
-    }.getOrNull()
-
-    private fun String.normalizedPath(): String =
-        replace('\\', '/').trimEnd('/').lowercase(Locale.ROOT)
-
     /**
      * MediaStore's `IS_MUSIC` flag is advisory and often includes notification
      * sounds, voice notes and recorder output. Keep this second gate independent
@@ -540,7 +498,7 @@ object LocalMediaRepository {
 
     private fun String.removeAudioExtension(): String {
         val extension = substringAfterLast('.', "").lowercase(Locale.ROOT)
-        return if (extension in localMusicExtensions || extension == "wav") {
+        return if (extension in localMusicExtensions) {
             substringBeforeLast('.').ifBlank { this }
         } else {
             this

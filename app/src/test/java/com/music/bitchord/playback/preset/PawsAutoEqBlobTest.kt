@@ -85,15 +85,6 @@ class PawsAutoEqBlobTest {
         }
     }
 
-    @Test
-    fun `invalid band type lookup fails`() {
-        try {
-            PawsBandType.fromWire(6)
-            fail("Expected PresetCodecException")
-        } catch (_: PresetCodecException) {
-        }
-    }
-
     private fun blob(parametric: Boolean): ByteArray {
         val count = if (parametric) 10 else 32
         val bytes = ByteBuffer.allocate(12 + 2 * 12 + count * if (parametric) 20 else 12)

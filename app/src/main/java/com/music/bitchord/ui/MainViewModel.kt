@@ -3,6 +3,8 @@ package com.music.bitchord.ui
 import android.os.SystemClock
 import com.music.bitchord.data.apple.artistPage
 import com.music.bitchord.data.apple.albumPage
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Application
@@ -4121,7 +4123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = getApplication<Application>().resources.getQuantityString(R.plurals.song_count_plural, videoIds.size, videoIds.size),
+                            subtitle = getApplication<Application>().words(R.plurals.song_count_plural, videoIds.size, videoIds.size),
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -4523,13 +4525,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loadLibrary()
                 loadAccount()
                 loadPlaylists()
-            }
-        }
-        viewModelScope.launch {
-            AppSettings.filterNonMusicAudio.drop(1).collect {
-                if (_detailStack.value.any { page -> page.browseId == "local:all" }) {
-                    reloadLocalDetail("local:all")
-                }
             }
         }
         viewModelScope.launch {
@@ -6504,7 +6499,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val state = when {
                 localPlaylist != null -> {
                     name = localPlaylist.title
-                    credit = getApplication<Application>().getString(R.string.local_playlist_subtitle)
+                    credit = getApplication<Application>().word(R.string.local_playlist_subtitle)
                     artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
                     // An empty folder is not an import that failed — it is a
                     // folder nobody has put anything in yet.
@@ -6963,7 +6958,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 emptyList()
             }
-            fun count(n: Int) = context.resources.getQuantityString(R.plurals.track_count_plural, n, n)
+            fun count(n: Int) = context.words(R.plurals.track_count_plural, n, n)
             // A file without a picture still has an address for one, which
             // left the card empty: only covers that open are used.
             val opens = HashMap<String, Boolean>()
@@ -7006,7 +7001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     add(
                         ShelfItem(
                             title = p.title,
-                            subtitle = context.getString(R.string.local_playlist_kind, count(p.songs.size)),
+                            subtitle = context.word(R.string.local_playlist_kind, count(p.songs.size)),
                             thumbnailUrl = covers(p.songs).firstOrNull(),
                             mosaicArtworkUrls = covers(p.songs).four(),
                             videoId = null,
@@ -7021,7 +7016,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     add(
                         ShelfItem(
                             title = f.name,
-                            subtitle = context.getString(R.string.local_folder_kind, count(inIt.size)),
+                            subtitle = context.word(R.string.local_folder_kind, count(inIt.size)),
                             thumbnailUrl = covers(inIt).firstOrNull(),
                             mosaicArtworkUrls = covers(inIt).four(),
                             videoId = null,
@@ -9576,7 +9571,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun Throwable.friendly(): String = plainWords()
 
-    private fun text(id: Int): String = getApplication<Application>().inAppLanguage().getString(id)
+    private fun text(id: Int): String = getApplication<Application>().word(id)
 }
 
 /** The page id of Library › Local. */

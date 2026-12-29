@@ -11,6 +11,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.drawable.toBitmap
 import com.music.bitchord.R
+import com.music.bitchord.words.word
 
 /** The pictures the app can wear on the home screen. Each is an `activity-alias` in the manifest. */
 enum class AppIcon(
@@ -77,7 +78,7 @@ enum class AppIcon(
         fun wear(activity: Activity, icon: AppIcon = current(activity)) {
             val drawn = activity.getDrawable(icon.launcher)?.toBitmap(RECENTS_PX, RECENTS_PX) ?: return
             @Suppress("DEPRECATION")
-            activity.setTaskDescription(ActivityManager.TaskDescription(activity.getString(R.string.app_name), drawn, 0))
+            activity.setTaskDescription(ActivityManager.TaskDescription(activity.word(R.string.app_name), drawn, 0))
         }
 
         private const val RECENTS_PX = 192

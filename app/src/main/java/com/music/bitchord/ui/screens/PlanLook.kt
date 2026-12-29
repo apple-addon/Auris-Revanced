@@ -188,7 +188,9 @@ internal fun PlanButton(
             Icon(icon, contentDescription = null, tint = words, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, color = words, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        // One long word beside a picture would be broken in two on a narrow phone (Russian's "copy").
+        val size = if (icon != null && text.length > 9 && ' ' !in text) 14.sp else 16.sp
+        Text(text, color = words, fontSize = size, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 

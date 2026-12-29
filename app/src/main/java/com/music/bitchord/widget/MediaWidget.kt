@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.words.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -239,7 +240,7 @@ abstract class MediaWidget : AppWidgetProvider() {
                 if (snapshot.hasTrack) {
                     snapshot.title
                 } else {
-                    context.getString(R.string.widget_nothing_played)
+                    context.word(R.string.widget_nothing_played)
                 },
             )
             if (size.wide) {
@@ -256,7 +257,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             )
             views.setContentDescription(
                 R.id.widget_toggle,
-                context.getString(
+                context.word(
                     if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play,
                 ),
             )

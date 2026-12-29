@@ -89,7 +89,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +104,8 @@ import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.R
 import com.music.bitchord.data.stats.Backup
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -127,7 +129,6 @@ fun SettingsScreen(
     onAudioHubOpenChange: (Boolean) -> Unit = {},
     /** Full-screen audio editor rendered over Settings without unmounting it. */
     editorOverlay: @Composable () -> Unit = {},
-    onOpenReplay: () -> Unit,
     onLyricsSources: () -> Unit,
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
@@ -153,7 +154,7 @@ fun SettingsScreen(
     /** Whether Settings are open still, asked as this page goes: then another page has come over them. */
     stillOpen: () -> Boolean = { false },
 ) {
-    // Back from a page that was opened over Settings and is not one of its own: Replay, the accounts, sources.
+    // Back from a page that was opened over Settings and is not one of its own: the accounts, sources.
     val returns = remember { SettingsPlace.waits }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SettingsPlace.waits = stillOpen() } }
     if (!LocalBigScreen.current) {
@@ -165,7 +166,6 @@ fun SettingsScreen(
             onAudioHubOpenChange = onAudioHubOpenChange,
             // Over the pane and not in it: the pane's shade, down for its scrolled list, lay over the page opened from it.
             editorOverlay = {},
-            onOpenReplay = onOpenReplay,
             onLyricsSources = onLyricsSources,
             onTranslationLanguage = onTranslationLanguage,
             onSources = onSources,
@@ -201,7 +201,6 @@ fun SettingsScreen(
                 windowWidth = windowWidth,
                 onAudioEditor = onAudioEditor,
                 audioHubOpen = audioHubOpen,
-                onOpenReplay = onOpenReplay,
                 onLyricsSources = onLyricsSources,
                 onTranslationLanguage = onTranslationLanguage,
                 onSources = onSources,
@@ -232,7 +231,6 @@ fun SettingsScreen(
                     windowWidth = windowWidth,
                     onAudioEditor = onAudioEditor,
                     audioHubOpen = audioHubOpen,
-                    onOpenReplay = onOpenReplay,
                     onLyricsSources = onLyricsSources,
                     onTranslationLanguage = onTranslationLanguage,
                     onSources = onSources,
@@ -384,7 +382,6 @@ private fun SettingsPane(
     onAudioHubOpenChange: (Boolean) -> Unit = {},
     /** Full-screen audio editor rendered over Settings without unmounting it. */
     editorOverlay: @Composable () -> Unit = {},
-    onOpenReplay: () -> Unit,
     onLyricsSources: () -> Unit,
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
@@ -460,19 +457,6 @@ private fun SettingsPane(
     ) {
         sheets.showPerformanceConfirmation = true
     }
-    val localMusicFolderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { folder ->
-        if (folder == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                folder,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
-        AppSettings.setLocalMusicFolderUri(folder.toString())
-    }
-
     /**
      * Both halves go through the system document picker rather than a path of
      * this app's own choosing. That is what puts the file somewhere the user can
@@ -487,10 +471,10 @@ private fun SettingsPane(
         backupScope.launch {
             exportStatus = Backup.exportTo(context, target).fold(
                 onSuccess = { months ->
-                    context.getString(R.string.export_succeeded, context.countOfMonths(months))
+                    context.word(R.string.export_succeeded, context.countOfMonths(months))
                 },
                 onFailure = {
-                    context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error))
+                    context.word(R.string.export_failed, it.message ?: context.word(R.string.unknown_error))
                 },
             )
         }
@@ -502,10 +486,10 @@ private fun SettingsPane(
         backupScope.launch {
             importStatus = Backup.importFrom(context, source).fold(
                 onSuccess = {
-                    context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
+                    context.word(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
                 },
                 onFailure = {
-                    context.getString(R.string.import_failed, it.message ?: context.getString(R.string.unknown_error))
+                    context.word(R.string.import_failed, it.message ?: context.word(R.string.unknown_error))
                 },
             )
         }
@@ -595,6 +579,10 @@ private fun SettingsPane(
     TellPane { scrollState.value }
     // Whole at once where nothing slides, and where the page opens scrolled
     // down: its place can only be found again with every row above it there.
+    if (indexShown && !beside) androidx.compose.runtime.DisposableEffect(scrollState) {
+        SettingsHeadScroll.state = scrollState
+        onDispose { if (SettingsHeadScroll.state === scrollState) SettingsHeadScroll.state = null }
+    }
     val rowTurns = rememberRowTurns(
         scrollPage,
         whole = searchActive || scrollState.value > 0 ||
@@ -631,15 +619,15 @@ private fun SettingsPane(
                 end = side,
             ),
     ) {
-        // The first page needs no large name: its search field stands beside the back button.
+        // The first page has its name beside the back button, with the pass under it.
         if (!indexShown) com.music.bitchord.ui.components.PageTitle(openPage?.let { stringResource(it.titleRes) } ?: stringResource(R.string.settings))
-        // Under who is signed in and their three doors (2026-12-28, user). A search has the page to itself: they fold
+        // Under the listener's pass (2026-12-28, user). A search has the page to itself: they fold
         // away as the first letter comes, and the field stands where they began, beside the back button.
         if (indexShown) androidx.compose.animation.AnimatedVisibility(
             visible = !searchActive,
             enter = androidx.compose.animation.expandVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeOut(),
-        ) { SettingsHead(onOpenAccounts, onOpenPlan, onOpenMessages, chosen, side) }
+        ) { SettingsHead(onOpenAccounts, onOpenPlan, chosen, side) }
         if (!beside) {
             val aside by androidx.compose.animation.core.animateDpAsState(
                 // In a wide window the button is far from it.
@@ -666,7 +654,7 @@ private fun SettingsPane(
             SettingsCategoryIndex(
                 chosen = chosen,
                 onOpen = onOpenCategory,
-                onOpenReplay = onOpenReplay,
+                onOpenMessages = onOpenMessages,
                 onOpenAudiophiles = {
                     onAudioEditor(
                         com.music.bitchord.ui.audio.AudioEditorTarget.Page(
@@ -740,14 +728,7 @@ private fun SettingsPane(
                 onTranslationLanguage = onTranslationLanguage,
             )
         }
-        if (shows(SettingsCategory.STORAGE)) SettingsPlace(SettingsCategory.STORAGE) {
-            StorageSettings(
-                search = search,
-                sheets = sheets,
-                localMusicFolderPicker = localMusicFolderPicker,
-            )
-        }
-        if (shows(SettingsCategory.DATA)) SettingsPlace(SettingsCategory.DATA) {
+        if (shows(SettingsCategory.ADVANCED)) SettingsPlace(SettingsCategory.ADVANCED) {
             DataSettings(
                 search = search,
                 sheets = sheets,
@@ -755,8 +736,7 @@ private fun SettingsPane(
                 exportStatus = exportStatus,
                 importStatus = importStatus,
             )
-        }
-        if (shows(SettingsCategory.ADVANCED)) SettingsPlace(SettingsCategory.ADVANCED) {
+            CacheSettings(search = search, sheets = sheets)
             AdvancedSettings(
                 search = search,
             )
@@ -792,6 +772,11 @@ private fun SettingsPane(
     editorOverlay()
 }
 
+
+/** Where the first page of Settings stands while it is shown on a phone; the shade under its back button follows it. */
+internal object SettingsHeadScroll {
+    var state: ScrollState? by mutableStateOf(null)
+}
 
 /**
  * The scroll state of one settings page, kept per page and restored where
@@ -899,9 +884,9 @@ internal fun rememberAppLocale(): Locale? {
 }
 /** "3 months of listening" — the unit a backup is actually measured in. */
 private fun Context.countOfMonths(months: Int): String = if (months == 0) {
-    getString(R.string.no_listening_history)
+    word(R.string.no_listening_history)
 } else {
-    resources.getQuantityString(R.plurals.listening_month_count, months, months)
+    words(R.plurals.listening_month_count, months, months)
 }
 
 /**
@@ -1150,8 +1135,6 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.NOW_PLAYING -> Icons.Rounded.MusicNote
         SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
         SettingsCategory.PERFORMANCE -> Icons.Rounded.Speed
-        SettingsCategory.STORAGE -> Icons.Rounded.Storage
-        SettingsCategory.DATA -> Icons.Rounded.BarChart
         SettingsCategory.LANGUAGE -> Icons.Rounded.Language
         SettingsCategory.ADVANCED -> Icons.Rounded.Tune
     }
@@ -1169,7 +1152,7 @@ internal fun SettingsGroup(    header: String? = null,
 ) {
     if (header != null) {
         Text(
-            text = if (header.contains('\u203A')) header else header.uppercase(Locale.ROOT),
+            text = if (header.contains('\u203A')) header else header.uppercase(Locale.getDefault()),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
@@ -1245,7 +1228,9 @@ internal fun SettingsRow(
     // With large text both do not fit beside each other: the value goes under its title.
     val textScale = LocalDensity.current.fontScale
     val valueBelow = trailing == null &&
-        (textScale >= LARGE_TEXT || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / textScale < NARROW_PAGE)
+        (textScale >= LARGE_TEXT || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / textScale < NARROW_PAGE ||
+            // Nor do a long title and a long value, in whatever language.
+            (value != null && value.length > 8 && title.length + value.length > LONG_ROW && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600))
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1396,10 +1381,13 @@ private const val LARGE_TEXT = 1.3f
 /** Width of a page, in dp of normal text, under which a title and its value need a line each. */
 private const val NARROW_PAGE = 300f
 
+/** Letters of a title and its value that still stand beside each other on a phone. */
+private const val LONG_ROW = 36
+
 @Composable
 internal fun Badge(text: String) {
     Text(
-        text = text.uppercase(Locale.ROOT),
+        text = text.uppercase(Locale.getDefault()),
         maxLines = 1,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,

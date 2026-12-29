@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import com.music.bitchord.R
+import com.music.bitchord.words.word
 
 /**
  * Opens a web address that came with a catalogue, an addon or the server. Nothing but a
@@ -13,7 +14,7 @@ import com.music.bitchord.R
 internal fun Context.openOutside(url: String?) {
     val address = webAddress(url)
     val opened = address != null && runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }.isSuccess
-    if (!opened) Toast.makeText(this, R.string.addon_link_failed, Toast.LENGTH_SHORT).show()
+    if (!opened) Toast.makeText(this, this.word(R.string.addon_link_failed), Toast.LENGTH_SHORT).show()
 }
 
 /** [url] when it leads to the web, else null. */

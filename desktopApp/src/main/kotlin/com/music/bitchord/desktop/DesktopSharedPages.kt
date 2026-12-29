@@ -56,6 +56,22 @@ import kotlin.math.roundToInt
 
 /** The shared pages' settings and downloads, from the desktop's preferences. */
 internal object DesktopAppUiHost : AppUiHost {
+    /** The phone's own files, which the build puts beside the classes; read once, in the computer's language. */
+    private val words: Map<String, String> by lazy {
+        val tag = when (val language = java.util.Locale.getDefault().language) { "iw" -> "he"; "in" -> "id"; else -> language }
+        val file = DesktopAppUiHost::class.java.getResourceAsStream("/words/$tag.xml") ?: return@lazy emptyMap()
+        val root = file.use { javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(it).documentElement }
+        fun plain(text: String) = text.replace("\\n", "\n").replace("\\", "")
+        (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<org.w3c.dom.Element>().associate { element ->
+            val items = element.getElementsByTagName("item")
+            element.getAttribute("name") to if (element.tagName == "string") plain(element.textContent)
+            else (0 until items.length).joinToString(com.music.bitchord.ui.words.WORDS_APART.toString()) { plain(items.item(it).textContent) }
+        }
+    }
+
+    @Composable
+    override fun word(name: String): String? = words[name]
+
 
     private val persistence = DesktopPersistence()
 

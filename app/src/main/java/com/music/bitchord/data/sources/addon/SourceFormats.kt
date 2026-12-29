@@ -38,12 +38,6 @@ sealed interface DetectedFormat {
      */
     data class Addon(val manifest: AddonManifest, val baseUrl: String) : DetectedFormat
 
-    /**
-     * A module index: JS plugins listed under `category:*` keys, run in the
-     * QuickJS sandbox. See [ModuleIndex][com.music.bitchord.data.sources.module.ModuleIndex].
-     */
-    data class ModuleIndex(val moduleCount: Int, val url: String) : DetectedFormat
-
     /** Recognised, and not something this app can play. [reason] is shown to the user. */
     data class Unsupported(val reason: String) : DetectedFormat
 }
@@ -142,20 +136,7 @@ object SourceFormats {
                 "That JSON is a list, and every format Appix reads is an object",
             )
 
-        // 1. A module index: JS plugins filed under "category:*" keys. First
-        //    because its marker is unmistakable and belongs to no other format.
-        if (obj.keys.any { it.startsWith("category:") }) {
-            val modules = runCatching {
-                com.music.bitchord.data.sources.module.ModuleIndex.parseModules(json, body)
-            }.getOrDefault(emptyList())
-            return if (modules.isEmpty()) {
-                DetectedFormat.Unsupported("That module index listed no modules")
-            } else {
-                DetectedFormat.ModuleIndex(modules.size, url)
-            }
-        }
-
-        // 2. An addon manifest. Recognised by `resources`, or failing that by
+        // 1. An addon manifest. Recognised by `resources`, or failing that by
         //    the id/name/version trio every manifest carries — a manifest that
         //    omits `resources` is under-described, not disqualified, and what
         //    it can actually do is settled by asking rather than by reading.
@@ -216,9 +197,7 @@ object SourceFormats {
             .header("Accept", "application/json")
             .header("User-Agent", "Auris/v${com.music.bitchord.BuildConfig.VERSION_NAME}")
             .apply {
-                // The gated index refuses any host that cannot prove it is
-                // Auris; this runs before the source is saved, so the proof
-                // has to be here as well as in ModuleManager.
+                // Our own server asks who is there; this runs before the source is saved.
                 if (AurisModuleIdentity.isHome(url)) {
                     header("X-Auris-Host", AurisModuleIdentity.KEY)
                 }

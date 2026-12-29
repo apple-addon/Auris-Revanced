@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pictures of Google's own sign-in button and Cast pages. The app has pages of its own for both; the libraries name these, but nothing draws them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:discard="@drawable/quantum_ic_*,@drawable/common_google_signin_btn_*,@drawable/googleg_*" />

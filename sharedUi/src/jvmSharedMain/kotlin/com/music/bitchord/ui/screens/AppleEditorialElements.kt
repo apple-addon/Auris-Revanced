@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.model.artworkCutTo
 import com.music.bitchord.ui.theme.AppleCollectionScheme

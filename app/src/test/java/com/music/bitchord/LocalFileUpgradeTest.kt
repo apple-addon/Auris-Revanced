@@ -33,8 +33,8 @@ class LocalFileUpgradeTest {
     fun `a source above YouTube that can serve lossless is enough`() {
         assertTrue(
             SourceResolver.losslessAvailable(
-                candidates = listOf(FakeSource("ext-apple", SourceKind.MODULE)),
-                active = listOf(FakeSource("ext-apple", SourceKind.MODULE)),
+                candidates = listOf(FakeSource("ext-apple", SourceKind.ADDON)),
+                active = listOf(FakeSource("ext-apple", SourceKind.ADDON)),
                 alsoConfigId = null,
             ),
         )
@@ -43,7 +43,7 @@ class LocalFileUpgradeTest {
     @Test
     fun `the source the file came from counts whatever rank it has`() {
         // Ranked below YouTube, and the only lossless source there is.
-        val extension = FakeSource("ext-apple", SourceKind.MODULE)
+        val extension = FakeSource("ext-apple", SourceKind.ADDON)
         assertTrue(
             "the source that made the file is the one that may hold a better tier",
             SourceResolver.losslessAvailable(
@@ -70,7 +70,7 @@ class LocalFileUpgradeTest {
         assertFalse(
             SourceResolver.losslessAvailable(
                 candidates = emptyList(),
-                active = listOf(FakeSource("ext-apple", SourceKind.MODULE, servesAudio = false)),
+                active = listOf(FakeSource("ext-apple", SourceKind.ADDON, servesAudio = false)),
                 alsoConfigId = "ext-apple",
             ),
         )
@@ -113,7 +113,7 @@ class LocalFileUpgradeTest {
      */
     @Test
     fun `the source behind a track counts only while it can serve audio`() {
-        val extension = FakeSource("ext-apple", SourceKind.MODULE)
+        val extension = FakeSource("ext-apple", SourceKind.ADDON)
         assertTrue(
             "an enabled source that serves audio counts",
             SourceResolver.servingAvailable(listOf(extension), "ext-apple"),
@@ -121,7 +121,7 @@ class LocalFileUpgradeTest {
         assertFalse(
             "a source that serves no audio does not count",
             SourceResolver.servingAvailable(
-                listOf(FakeSource("ext-apple", SourceKind.MODULE, servesAudio = false)),
+                listOf(FakeSource("ext-apple", SourceKind.ADDON, servesAudio = false)),
                 "ext-apple",
             ),
         )

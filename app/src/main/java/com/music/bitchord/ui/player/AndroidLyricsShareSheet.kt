@@ -37,7 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
@@ -47,6 +47,7 @@ import com.music.bitchord.ui.replay.ShareAction
 import com.music.bitchord.ui.replay.cacheForSharing
 import com.music.bitchord.ui.replay.saveToGallery
 import com.music.bitchord.ui.replay.sendIntent
+import com.music.bitchord.words.word
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
@@ -220,7 +221,7 @@ private fun LyricsShareDrawer(
                                     context.startActivity(
                                         Intent.createChooser(
                                             sendIntent(uri),
-                                            context.getString(R.string.share_your_lyrics),
+                                            context.word(R.string.share_your_lyrics),
                                         ),
                                     )
                                 }

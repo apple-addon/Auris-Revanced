@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.music.bitchord.R
 import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.playback.AppShortcuts
+import com.music.bitchord.words.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,9 +83,8 @@ internal object PlanReminder {
             return
         }
         if (ended == prefs.getLong(APPLE_ENDED, 0L)) return
-        val words = ContextCompat.getContextForLanguage(context)
         val day = com.music.bitchord.ui.screens.appleEndedDay(ended)
-        if (show(context, words.getString(R.string.apple_music_ended), words.getString(R.string.apple_music_ended_text, day), APPLE_NOTICE)) {
+        if (show(context, context.word(R.string.apple_music_ended), context.word(R.string.apple_music_ended_text, day), APPLE_NOTICE)) {
             prefs.edit().putLong(APPLE_ENDED, ended).apply()
         }
     }
@@ -101,7 +101,7 @@ internal object PlanReminder {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL,
-                ContextCompat.getContextForLanguage(context).getString(R.string.plan_reminders),
+                context.word(R.string.plan_reminders),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )

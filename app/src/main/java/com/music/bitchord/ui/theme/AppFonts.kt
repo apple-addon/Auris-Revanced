@@ -18,7 +18,7 @@ import java.io.File
  */
 object AppFonts {
 
-    /** The default: SF Pro Display, as Apple Music sets it. */
+    /** The default: SF Pro, as Apple Music sets it. */
     const val CHOICE_DEFAULT = "default"
 
     /** The platform's own face. */
@@ -48,8 +48,8 @@ object AppFonts {
     fun family(choice: String, customPath: String?): FontFamily = when (choice) {
         CHOICE_SYSTEM -> FontFamily.Default
         CHOICE_SERIF -> FontFamily.Serif
-        CHOICE_CUSTOM -> custom(customPath) ?: SFProDisplay
-        else -> SFProDisplay
+        CHOICE_CUSTOM -> custom(customPath) ?: SFProAndroidUi
+        else -> SFProAndroidUi
     }
 
     /**

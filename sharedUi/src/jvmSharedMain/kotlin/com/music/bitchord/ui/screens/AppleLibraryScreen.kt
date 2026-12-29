@@ -84,7 +84,7 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.longPressMenuClickable
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /** One row of Apple's Library category list. */
 data class AppleLibraryCategory(

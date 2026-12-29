@@ -43,6 +43,9 @@ internal class AppleUiFont(override val weight: FontWeight) : AndroidFont(
                 for (weight in intArrayOf(400, 600, 700, 500, 800)) Loader.faceOf(app, weight)
             }
         }
+
+        /** One weight for a picture drawn on a canvas; null when the phone can't build it. */
+        fun face(context: Context, weight: Int): Typeface? = Loader.faceOf(context.applicationContext, weight)
     }
 
     private object Loader : TypefaceLoader {

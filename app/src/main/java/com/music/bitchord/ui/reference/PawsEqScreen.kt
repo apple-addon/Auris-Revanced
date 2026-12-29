@@ -3,7 +3,7 @@ package com.music.bitchord.ui.reference
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.inOrder
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.ui.uiText
 import androidx.compose.ui.unit.Dp

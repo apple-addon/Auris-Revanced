@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.reference
 
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText

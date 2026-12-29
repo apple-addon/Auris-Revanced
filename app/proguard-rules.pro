@@ -27,15 +27,13 @@
 }
 
 # ---- Script engines and extractors ------------------------------------------
-# Rhino compiles and runs YouTube's player JavaScript and binds Java classes into
-# it reflectively; NewPipe and InnerTubeX drive it and parse with nanojson/jsoup.
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.** { *; }
--keep class org.schabi.newpipe.** { *; }
--keep class com.grack.nanojson.** { *; }
--keep class org.jsoup.** { *; }
--keep class com.metrolist.** { *; }
--keep class com.dokar.quickjs.** { *; }
+# Rhino runs YouTube's player JavaScript as an interpreter and finds its own parts by name. The compiler to Java bytecode,
+# which Android can't run, and the module loader and object store stay only as far as something calls them.
+-keep class !org.mozilla.javascript.optimizer.**,!org.mozilla.javascript.commonjs.**,!org.mozilla.javascript.serialize.**,org.mozilla.javascript.** { *; }
+# NewPipe picks the words for "2 days ago" by the language's name; the app asks in English alone. The rest of it, nanojson,
+# jsoup and InnerTubeX is ordinary code that R8 follows by itself (2026-12-29; kept whole it was 1.4 MB of the APK).
+-keep class org.schabi.newpipe.extractor.timeago.patterns.en { *; }
+-keep class org.schabi.newpipe.extractor.timeago.patterns.en_GB { *; }
 
 # ---- Native and crypto --------------------------------------------------------
 # Vendor services and their USB/native callbacks are reached through JNI or
@@ -46,18 +44,11 @@
 -keep class com.music.bitchord.playback.audio.AurisDspNative { *; }
 -keep class com.music.bitchord.playback.usb.DecentUsbAudioOutput { *; }
 -keep class com.music.bitchord.playback.usb.ExclusiveUsbOutput { *; }
-# QuickJS is called from JNI, which R8 cannot see. SMBJ picks its event bus
-# handlers reflectively.
--keep class com.hierynomus.** { *; }
+# SMBJ's event bus finds its handlers by their annotation. Its default
+# security provider builds BouncyCastle's digests, MACs and ciphers with plain `new`, so R8 finds those by itself and leaves the
+# other 1.3 MB of BouncyCastle out.
+-keepclassmembers class com.hierynomus.** { @net.engio.mbassy.listener.Handler <methods>; }
 -keep class net.engio.mbassy.** { *; }
-# SMBJ's default security provider (BCSecurityProvider) builds BouncyCastle's
-# lightweight digests, MACs and ciphers with plain `new`: MD4/MD5/SHA, HMAC,
-# CMAC, AES (GCM/CCM), RC4, DES and the SP800-108 KDF, all in
-# org.bouncycastle.crypto. That package is kept whole; R8 follows its own
-# references into the rest. The JCA provider, post-quantum and certificate
-# code nothing here can reach (about 3 MB of dex) is dropped.
--keep class org.bouncycastle.crypto.** { *; }
--keep class org.bouncycastle.util.Arrays { *; }
 -keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
 # The vendored FFmpeg extension's JNI calls back into this by name to grow
 # its output buffer (native/ffmpeg/ffmpeg_jni.cc, JNI_OnLoad).
@@ -67,13 +58,10 @@
 
 # ---- Serialization --------------------------------------------------------------
 # protobuf-lite reads its generated messages' fields reflectively.
--keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
-# Ktor resolves serializers and engine pieces by type at runtime.
--keep class io.ktor.** { *; }
-# Our own @Serializable models, whole: kotlinx.serialization's bundled rules
-# cover the generated serializers, and keeping the classes too costs little.
--keep @kotlinx.serialization.Serializable class com.music.bitchord.** { *; }
--keep @kotlinx.serialization.Serializable class com.my.kizzy.** { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+# Ktor and kotlinx.serialization bring rules of their own: the engine and the JSON converter are named in META-INF/services, a
+# model's serializer is found through its companion. Ktor's queues reach their counters by field name.
+-keepclassmembers class io.ktor.** { volatile <fields>; }
 
 # ---- WebView bridges ------------------------------------------------------------
 # PoToken minting and the Spotify token page call back into these from JavaScript.

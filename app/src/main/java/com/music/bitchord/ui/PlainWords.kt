@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import com.music.bitchord.words.word
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.common.PlaybackException
 import com.music.bitchord.R
@@ -16,7 +17,7 @@ import kotlinx.serialization.SerializationException
  */
 internal fun Throwable.plainWords(fallback: Int = R.string.something_went_wrong): String {
     val app = AppTexts.app ?: return message.orEmpty()
-    fun text(id: Int) = app.inAppLanguage().getString(id)
+    fun text(id: Int) = app.word(id)
     val said = message.orEmpty()
     return when {
         this is AppleMissingException -> text(R.string.apple_page_missing)

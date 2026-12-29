@@ -2086,12 +2086,8 @@ object Downloads {
      * they offer would not beat YouTube's own AAC. Which of those happened is
      * the resolver's business — from here it is a URL and a codec either way.
      *
-     * Bounded, because a module search waits on every backend it has (see
-     * `ModuleSource.SEARCH_PATIENT_MS`) and does that once per query the matcher
-     * offers. For a track no module holds, that is the whole queue stopped for
-     * the better part of a minute on the way to a download that was always
-     * going to be YouTube's. `SUBSTITUTE_TIMEOUT_MS` bounds the
-     * same search for the same reason.
+     * Bounded: for a track no source holds, the whole queue would stand still on the way to a download that was always going to be
+     * YouTube's. `SUBSTITUTE_TIMEOUT_MS` bounds the same search for the same reason.
      *
      * The [DownloadStore.storable] check belongs here rather than inside the
      * resolver: the resolver's job is finding the best audio, and whether this
@@ -2177,38 +2173,9 @@ object Downloads {
      * How long the source lookup may hold a download up before it goes to
      * YouTube regardless.
      *
-     * **This has to clear `ModuleSource.SEARCH_PATIENT_MS`, and for a long time
-     * it didn't.** It was 20s against a patient window of 25s, which made the
-     * arithmetic decide the outcome: [SourceResolver.forDownload] asks every
-     * source with `waitForAll = true`, that flag buys each module the full 25s
-     * patient window, and this timeout fired five seconds before the window it
-     * was waiting on could even close. Every track whose modules were not
-     * unusually quick came back null — not "no source has it", but "nobody was
-     * asked for long enough" — and null here means YouTube. So a Lossless
-     * setting reliably produced YouTube's AAC, and it looked like a bulk-only
-     * fault because it *was* one: a single download runs with the engines to
-     * itself and lands inside 20s, while four workers sharing three interpreter
-     * engines per module (`QuickJsExecutor.ENGINES_PER_MODULE`) do not.
-     *
-     * Sized off what it actually bounds, therefore, rather than off the playback
-     * timeout it used to be matched to. One patient search is 25s, the matcher
-     * offers up to three queries (`TrackMatcher.queries` — the third only for a
-     * kana title, in the other script), and [streamBest] may then open up to
-     * `STREAM_ATTEMPTS` stream endpoints on the winner. Eighty-five seconds
-     * covers a slow-but-working index; it is still finite, because the
-     * alternative is the queue stalled per track on modules that simply do not
-     * have the recording.
-     *
-     * The comparison with playback is no longer the right one and is worth
-     * stating plainly: `SUBSTITUTE_TIMEOUT_MS` is short because
-     * a listener is staring at a paused player. Nothing is waiting here, the
-     * answer becomes a permanent file, and re-fetching it later costs the whole
-     * download again.
-     *
-     * It bounds the lossy half of that lookup too, which is why
-     * [SourceResolver.forDownload] runs both halves at once rather than in
-     * turn: a fast source queued behind a slow one would spend this budget
-     * waiting for a module and never be asked.
+     * Longer than playback waits: [SourceResolver.forDownload] asks every source and waits for all of them (`waitForAll = true`), the
+     * matcher offers up to three queries (`TrackMatcher.queries`), and [streamBest] may then open up to `STREAM_ATTEMPTS` stream
+     * endpoints on the winner. At 20 s a slow source was cut off before it had answered, and a Lossless setting gave YouTube's AAC.
      */
     private const val SOURCE_LOOKUP_MS = 85_000L
 

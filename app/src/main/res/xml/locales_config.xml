@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The languages Android's own settings offer for the app: those of words/Words.kt. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
-    <locale android:name="hi" />
+    <locale android:name="id" />
+    <locale android:name="de" />
+    <locale android:name="es" />
+    <locale android:name="fr" />
+    <locale android:name="it" />
+    <locale android:name="pl" />
+    <locale android:name="pt" />
+    <locale android:name="vi" />
+    <locale android:name="tr" />
+    <locale android:name="ru" />
+    <locale android:name="he" />
     <locale android:name="ur" />
+    <locale android:name="hi" />
+    <locale android:name="th" />
+    <locale android:name="zh" />
+    <locale android:name="ja" />
 </locale-config>

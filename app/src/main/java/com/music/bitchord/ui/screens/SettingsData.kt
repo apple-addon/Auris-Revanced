@@ -7,7 +7,7 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.data.stats.Backup
 
@@ -20,7 +20,7 @@ internal fun DataSettings(
     exportStatus: String?,
     importStatus: String?,
 ) {
-    SearchableSettingsGroup(search, SettingsCategory.DATA, header = "Backup & restore") {
+    SearchableSettingsGroup(search, SettingsCategory.ADVANCED, header = "Backup & restore") {
         val exportDataTitle = stringResource(R.string.export_data)
         row(exportDataTitle, "backup") {
             SettingsRow(

@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.AppShortcuts
 import com.music.bitchord.playback.MusicLink
+import com.music.bitchord.words.word
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -123,13 +124,13 @@ internal class DeskInput(private val activity: ComponentActivity) {
 
     /** For the list Android shows on Meta and "/". */
     fun shortcuts(): KeyboardShortcutGroup = KeyboardShortcutGroup(
-        activity.getString(R.string.app_name),
+        activity.word(R.string.app_name),
         listOf(
-            KeyboardShortcutInfo(activity.getString(R.string.play), KeyEvent.KEYCODE_SPACE, 0),
-            KeyboardShortcutInfo(activity.getString(R.string.widget_next), KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON),
-            KeyboardShortcutInfo(activity.getString(R.string.widget_previous), KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON),
-            KeyboardShortcutInfo(activity.getString(R.string.search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
-            KeyboardShortcutInfo(activity.getString(R.string.back), KeyEvent.KEYCODE_ESCAPE, 0),
+            KeyboardShortcutInfo(activity.word(R.string.play), KeyEvent.KEYCODE_SPACE, 0),
+            KeyboardShortcutInfo(activity.word(R.string.widget_next), KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON),
+            KeyboardShortcutInfo(activity.word(R.string.widget_previous), KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON),
+            KeyboardShortcutInfo(activity.word(R.string.search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
+            KeyboardShortcutInfo(activity.word(R.string.back), KeyEvent.KEYCODE_ESCAPE, 0),
         ),
     )
 

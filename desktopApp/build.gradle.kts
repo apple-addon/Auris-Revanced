@@ -68,6 +68,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The shared screens' texts in the other languages, the phone's own files.
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("app/src/main/words/shared")) { into("words") }
+}
+
 dependencies {
     // Already on the classpath through the NewPipe extractor.
     implementation("org.jsoup:jsoup:1.22.2")

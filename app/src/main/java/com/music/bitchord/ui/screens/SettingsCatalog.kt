@@ -11,15 +11,6 @@ import com.music.bitchord.R
  * point of this file: a setting that appears in two places is a setting
  * somebody will change in one of them and not find in the other, and a
  * setting that appears in none of them is a setting nobody can find at all.
- *
- * The identifier of a setting is `"<category>.<name>"`, so the category a
- * setting belongs to is part of its name rather than a separate fact about it
- * — [categoryOf] reads it back out, and [idsIn] lists what is in each
- * category.
- *
- * The catalogue is deliberately data rather than code: it can be checked by a
- * test, and it can be listed in a document, both of which are in
- * `docs/SETTINGS_CATALOG.md`.
  */
 enum class SettingsCategory(
     /** The prefix every setting identifier in this category carries. */
@@ -32,8 +23,6 @@ enum class SettingsCategory(
     NOW_PLAYING("now_playing", R.string.settings_category_now_playing),
     APPEARANCE("appearance", R.string.settings_category_appearance),
     PERFORMANCE("performance", R.string.settings_category_performance),
-    STORAGE("storage", R.string.settings_category_storage),
-    DATA("data", R.string.settings_category_data),
     LANGUAGE("language", R.string.settings_category_language),
     ADVANCED("advanced", R.string.settings_category_advanced),
     ;
@@ -51,7 +40,7 @@ enum class SettingsCategory(
  * page held a single row (Language), two held two (Performance,
  * Advanced), and Downloads sat apart from the audio quality it is about. A
  * page shows one or more categories, each under its own heading, so every
- * setting keeps its home in [SettingsCatalog] and the index stays short.
+ * setting keeps its home in its category and the index stays short.
  *
  * A page's [id] is its first category's, so a link to any category still
  * lands on the page that holds it — see [forCategoryId].
@@ -66,7 +55,6 @@ enum class SettingsPage(
         listOf(SettingsCategory.APPEARANCE, SettingsCategory.PERFORMANCE, SettingsCategory.LANGUAGE),
     ),
     PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK, SettingsCategory.NOW_PLAYING)),
-    STORAGE(R.string.settings_category_storage, listOf(SettingsCategory.STORAGE, SettingsCategory.DATA)),
     ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
     ;
 
@@ -79,133 +67,4 @@ enum class SettingsPage(
             return entries.firstOrNull { category in it.categories }
         }
     }
-}
-
-/**
- * The catalogue of every setting in the app.
- *
- * [entries] is the whole of it: one line per setting, saying which category
- * it lives in. Nothing else in the app decides where a setting goes.
- */
-object SettingsCatalog {
-    /**
-     * Every setting, grouped by the category it belongs to.
-     *
-     * The order inside a category is the order the rows are shown in, so the
-     * catalogue doubles as the shape of the settings screen.
-     */
-    private val byCategory: Map<SettingsCategory, List<String>> = mapOf(
-        SettingsCategory.AUDIO to listOf(
-            "audio.source",
-            "audio.offline_mode",
-            "audio.wifi",
-            "audio.mobile_data",
-            "audio.bit_perfect",
-            "audio.prefer_usb_dac",
-            "audio.loudness_normalization",
-            "audio.loudness_off_on_speaker",
-            "audio.seamless_quality_upgrades",
-            "audio.auto_upgrade_local_storage",
-            "audio.equalizer",
-        ),
-        SettingsCategory.PLAYBACK to listOf(
-            "playback.prefer_music_only",
-            "playback.crossfade",
-            "playback.skip_silence",
-            "playback.smart_version_alignment",
-            "playback.play_next_on_swipe",
-            "playback.dont_repeat_songs",
-            "playback.stop_music_on_close",
-            "playback.blocked_artists",
-        ),
-        SettingsCategory.DOWNLOADS to listOf(
-            "downloads.quality",
-            "downloads.wifi_only",
-            "downloads.export_compatible",
-            "downloads.concurrent",
-        ),
-        SettingsCategory.NOW_PLAYING to listOf(
-            "now_playing.full_screen_cover_art",
-            "now_playing.legacy_mesh_gradient",
-            "now_playing.animated_cover_art",
-            "now_playing.animated_cover_cellular",
-            "now_playing.spotify_canvas",
-            "now_playing.synced_lyrics",
-            "now_playing.blur_unfocused_lyrics",
-            "now_playing.lyrics_sources",
-            "now_playing.translation_language",
-            "now_playing.hide_volume_bar",
-            "now_playing.hide_song_status",
-            "now_playing.colors",
-            "now_playing.text_glow",
-            "now_playing.show_lyrics",
-            "now_playing.next_track_status",
-            "now_playing.upgrade_badge",
-            "now_playing.lossless_badge",
-            "now_playing.hires_badge",
-            "now_playing.transport_smoothness",
-        ),
-        SettingsCategory.APPEARANCE to listOf(
-            "appearance.theme",
-            "appearance.fonts",
-            "appearance.script_fonts",
-            "appearance.liquid_glass",
-            "appearance.liquid_glass_intensity",
-            "appearance.reduce_animation",
-            "appearance.reduce_dynamic_blur",
-            "appearance.bottom_bar",
-            "appearance.bottom_bar_tone",
-            "appearance.liquid_glass_haptics",
-            "appearance.hide_status_bar",
-            "appearance.player_theme",
-            "appearance.square_cover_colours",
-            "appearance.page_colours",
-            "appearance.app_icon",
-        ),
-        SettingsCategory.PERFORMANCE to listOf(
-            "performance.high_performance_mode",
-            "performance.refresh_rate",
-        ),
-        SettingsCategory.STORAGE to listOf(
-            "storage.show_cache_folder",
-            "storage.song_cache_limit",
-            "storage.clear_song_cache",
-            "storage.clear_image_cache",
-            "storage.local_music_folder",
-            "storage.use_all_audio_folders",
-            "storage.filter_non_music_audio",
-        ),
-        SettingsCategory.DATA to listOf(
-            "data.replay",
-            "data.export",
-            "data.import",
-        ),
-        SettingsCategory.LANGUAGE to listOf(
-            "language.app_language",
-        ),
-        SettingsCategory.ADVANCED to listOf(
-            "advanced.nerd_stats",
-            "advanced.system_log",
-        ),
-    )
-
-    /** Every setting identifier in the app, category by category. */
-    val entries: List<String> = SettingsCategory.entries.flatMap { byCategory[it].orEmpty() }
-
-    /** The settings in one category, in the order they are shown. */
-    fun idsIn(category: SettingsCategory): List<String> = byCategory[category].orEmpty()
-
-    /**
-     * The category a setting belongs to, read out of its identifier.
-     *
-     * Null for an identifier that is not in the catalogue — which is a
-     * programming mistake, and the caller is expected to have checked.
-     */
-    fun categoryOf(id: String): SettingsCategory? {
-        val prefix = id.substringBefore('.', missingDelimiterValue = "")
-        return SettingsCategory.fromId(prefix)
-    }
-
-    /** Whether this setting is in the catalogue at all. */
-    fun contains(id: String): Boolean = entries.contains(id)
 }

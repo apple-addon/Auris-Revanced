@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.words.word
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -149,7 +150,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             views.setTextViewText(
                 R.id.widget_title,
                 when {
-                    !snapshot.hasTrack -> context.getString(R.string.widget_nothing_played)
+                    !snapshot.hasTrack -> context.word(R.string.widget_nothing_played)
                     snapshot.artist.isBlank() -> snapshot.title
                     else -> "${snapshot.title} - ${snapshot.artist}"
                 },
@@ -161,7 +162,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             views.setContentDescription(
                 R.id.widget_toggle,
-                context.getString(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
+                context.word(if (snapshot.isPlaying) R.string.widget_pause else R.string.widget_play),
             )
             views.setImageViewResource(
                 R.id.widget_like,
@@ -169,7 +170,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             views.setContentDescription(
                 R.id.widget_like,
-                context.getString(if (snapshot.isLiked) R.string.remove_from_liked else R.string.like),
+                context.word(if (snapshot.isLiked) R.string.remove_from_liked else R.string.like),
             )
             views.setInt(
                 R.id.widget_shuffle,
@@ -178,7 +179,7 @@ class MediaWidgetPill : AppWidgetProvider() {
             )
             views.setContentDescription(
                 R.id.widget_shuffle,
-                context.getString(if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off),
+                context.word(if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off),
             )
 
             val open = openPlayer(context)

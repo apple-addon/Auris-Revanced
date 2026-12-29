@@ -2,7 +2,7 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.components.songColumns
 import com.music.bitchord.ui.components.itemsInColumns
-import androidx.compose.ui.res.pluralStringResource
+import com.music.bitchord.words.pluralStringResource
 import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -78,7 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow

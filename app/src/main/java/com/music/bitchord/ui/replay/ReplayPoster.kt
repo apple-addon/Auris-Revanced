@@ -19,10 +19,12 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.music.bitchord.ui.theme.AppleUiFont
 import com.music.bitchord.R
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.stats.ReplaySummary
+import com.music.bitchord.words.word
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -207,16 +209,16 @@ private fun drawHabits(canvas: Canvas, context: Context, type: Fonts, summary: R
         y += 176f
     }
     if (summary.distinctAlbums > 0) {
-        stat(grouped(summary.distinctAlbums.toLong()), context.getString(R.string.different_albums))
+        stat(grouped(summary.distinctAlbums.toLong()), context.word(R.string.different_albums))
     }
     summary.busiestDay?.let {
         stat(
             formatDay(context, it),
-            context.getString(R.string.your_biggest_day, formatListening(context, summary.busiestDayMs)),
+            context.word(R.string.your_biggest_day, formatListening(context, summary.busiestDayMs)),
         )
     }
     summary.peakHour?.let {
-        stat(formatHour(context, it), context.getString(R.string.when_you_listen_the_most))
+        stat(formatHour(context, it), context.word(R.string.when_you_listen_the_most))
     }
 }
 
@@ -228,10 +230,10 @@ private fun drawRecap(canvas: Canvas, context: Context, type: Fonts, summary: Re
         canvas.drawText(ellipsised(value, v, CONTENT_W - 320f), MARGIN + 320f, y, v)
         y += 96f
     }
-    line(context.getString(R.string.minutes), formatMinutes(summary.totalMs))
-    summary.songs.firstOrNull()?.let { line(context.getString(R.string.top_song), it.song.title) }
-    summary.artists.firstOrNull()?.let { line(context.getString(R.string.top_artist), it.title) }
-    summary.albums.firstOrNull()?.let { line(context.getString(R.string.top_album), it.title) }
+    line(context.word(R.string.minutes), formatMinutes(summary.totalMs))
+    summary.songs.firstOrNull()?.let { line(context.word(R.string.top_song), it.song.title) }
+    summary.artists.firstOrNull()?.let { line(context.word(R.string.top_artist), it.title) }
+    summary.albums.firstOrNull()?.let { line(context.word(R.string.top_album), it.title) }
 }
 
 /** The scatter of covers the opening cards are built around. */
@@ -394,8 +396,8 @@ private fun drawHeader(
     drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
 
     val credit = listOfNotNull(
-        holder.ifBlank { context.getString(R.string.default_replay_holder) },
-        memberSince?.let { context.getString(R.string.member_since_value, it) },
+        holder.ifBlank { context.word(R.string.default_replay_holder) },
+        memberSince?.let { context.word(R.string.member_since_value, it) },
     ).joinToString(" · ")
     canvas.drawText(credit.uppercase(Locale.ROOT), MARGIN, 182f, type.label(24f, 0x8CFFFFFF.toInt()))
     return 300f
@@ -415,7 +417,7 @@ private fun drawTotals(
         type.heading(148f, Color.WHITE),
     )
     canvas.drawText(
-        context.getString(R.string.minutes_listened).uppercase(context.resources.configuration.locales[0]),
+        context.word(R.string.minutes_listened).uppercase(context.resources.configuration.locales[0]),
         MARGIN,
         top + 176f,
         type.label(30f, 0xB3FFFFFF.toInt(), tracking = 0.14f),
@@ -452,13 +454,13 @@ private fun drawColumns(
 
     val locale = context.resources.configuration.locales[0]
     canvas.drawText(
-        context.getString(R.string.top_songs).uppercase(locale),
+        context.word(R.string.top_songs).uppercase(locale),
         MARGIN,
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
     )
     canvas.drawText(
-        context.getString(R.string.top_artists).uppercase(locale),
+        context.word(R.string.top_artists).uppercase(locale),
         right,
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
@@ -518,7 +520,7 @@ private fun drawAlbums(
 ): Float {
     if (albums.isEmpty()) return top
     canvas.drawText(
-        context.getString(R.string.top_albums).uppercase(context.resources.configuration.locales[0]),
+        context.word(R.string.top_albums).uppercase(context.resources.configuration.locales[0]),
         MARGIN,
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
@@ -545,7 +547,7 @@ private fun drawAlbums(
 
 private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
     canvas.drawText(
-        context.getString(R.string.counted_on_device_with_bitchord),
+        context.word(R.string.counted_on_device_with_bitchord),
         MARGIN,
         POSTER_H - 64f,
         type.label(24f, 0x73FFFFFF, tracking = 0.08f),
@@ -685,9 +687,9 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
  * share button.
  */
 internal class Fonts(context: Context) {
-    private val heavy = font(context, R.font.sf_pro_display_heavy) ?: Typeface.DEFAULT_BOLD
-    private val semibold = font(context, R.font.sf_pro_display_semibold) ?: Typeface.DEFAULT_BOLD
-    private val regular = font(context, R.font.sf_pro_display_regular) ?: Typeface.DEFAULT
+    private val heavy = AppleUiFont.face(context, 800) ?: Typeface.DEFAULT_BOLD
+    private val semibold = AppleUiFont.face(context, 600) ?: Typeface.DEFAULT_BOLD
+    private val regular = AppleUiFont.face(context, 400) ?: Typeface.DEFAULT
 
     fun heading(size: Float, color: Int) = paint(heavy, size, color)
 
@@ -703,9 +705,6 @@ internal class Fonts(context: Context) {
             textSize = size
             this.color = color
         }
-
-    private fun font(context: Context, id: Int): Typeface? =
-        runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
 internal suspend fun loadBitmap(context: Context, url: String): Bitmap? = runCatching {

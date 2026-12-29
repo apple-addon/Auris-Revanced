@@ -64,6 +64,16 @@ internal fun folderOwning(parent: String, chosen: Set<String>, known: Set<String
         ?.takeIf { it in chosen }
 }
 
+/** Where a folder of the system's own picker lies on this phone, or null when it names none. */
+internal fun pathOfTree(treeUri: String): String? = runCatching {
+    val id = android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
+    if (id.startsWith("raw:")) return@runCatching id.removePrefix("raw:").trimEnd('/')
+    val volume = id.substringBefore(':')
+    val inside = id.substringAfter(':', "").trim('/')
+    // A whole store was no limit: nothing to take over.
+    if (inside.isBlank()) null else (if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0/" else "/storage/$volume/") + inside
+}.getOrNull()?.takeIf { it.isNotBlank() }
+
 /**
  * The folders of this phone shown in Library › Local, kept on this phone.
  *
@@ -149,6 +159,12 @@ object LocalFolderPlaylists {
                 )
             }
         }.getOrDefault(emptyList())
+    }
+
+    /** The one folder an older version was told to stay in ([treeUri], the system picker's), if nothing has been chosen here. */
+    internal fun takeOver(treeUri: String) {
+        val path = pathOfTree(treeUri) ?: return
+        if (known.isEmpty()) choose(setOf(path), setOf(path))
     }
 
     fun find(path: String): FolderPlaylist? = _folders.value.firstOrNull { it.path == path }

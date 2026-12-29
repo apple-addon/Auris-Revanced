@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import com.music.bitchord.ui.player.PlaybackDirection
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler

@@ -5,7 +5,7 @@ package com.music.bitchord.data.sources
  *
  * Fixed and small on purpose. **[rank] is the order sources are tried** — see
  * `SourceRegistry.active()`, which sorts on it — so the sources a user added
- * come first, then the legacy built-in module kind, then
+ * come first, then
  * YouTube Music. Adding a source means adding a [MusicSource]
  * implementation and an entry here, which is the point — every protocol the
  * app speaks is one someone can read in this repo, and a source can't teach
@@ -25,14 +25,8 @@ enum class SourceKind(
     /**
      * Where this kind sits in the walk, low first.
      *
-     * Separate from [ordinal] because two kinds share a position: an addon and
-     * a module index are both sources the user added on purpose, and which of
-     * *those* is asked first is theirs to set by dragging — see
+     * The user's own share a position; which of *those* is asked first is theirs to set by dragging — see
      * [SourceRegistry.reorderAddons][com.music.bitchord.data.sources.SourceRegistry.reorderAddons].
-     * Sorting on `ordinal` made that impossible to express: a stable sort would
-     * always put every addon ahead of every module index whatever order the
-     * list was in, so the drag would have moved a row on screen and changed
-     * nothing about what was actually asked first.
      */
     val rank: Int,
 ) {
@@ -42,12 +36,10 @@ enum class SourceKind(
      * The one kind that can be added on the sources screen, and the answer to
      * "who supplies the catalogue" now that it is nobody this app ships with.
      * An addon is a plain HTTP server — `/manifest.json`, `/search`, `/stream`,
-     * JSON both ways — so unlike [MODULE] there is no code to download and
+     * JSON both ways — so there is no code to download and
      * nothing to sandbox: the app asks questions and reads answers.
      *
-     * Any number may be configured, tried in the order they were added, which
-     * is why this carries no single-instance rule of the sort [CUSTOM_MODULE]
-     * had. Declared first so a source the user chose on purpose is asked before
+     * Any number may be configured, tried in the order they were added. Declared first so a source the user chose on purpose is asked before
      * anything the app fell back to.
      */
     ADDON(
@@ -63,54 +55,8 @@ enum class SourceKind(
     ),
 
     /**
-     * A module index the user pointed at themselves.
-     *
-     * Legacy, and no longer offered: the sources screen has no way to add one
-     * and [ADDON] is what that entry point creates now. Kept as a kind so an
-     * index configured by an earlier build keeps working for whoever still has
-     * one — same protocol as [MODULE], served by the same [ModuleSource].
-     */
-    CUSTOM_MODULE(
-        label = "Custom module",
-        detail = "Your own compatible module index. Tried before the built-in one.",
-        labels = listOf("FLAC", "Lossless", "Hi-Res", "Plugins"),
-        needsServer = true,
-        canServeLossless = true,
-        // Literal, not [USER_ADDED]: an enum entry is constructed before
-        // its own companion exists.
-        rank = 0,
-    ),
-
-    /**
-     * A URL to a compatible module-index JSON.
-     *
-     * The index lists JS plugin descriptors; each plugin ships a JS file
-     * that exports `searchTracks()` and `getTrackStreamUrl()`. The app
-     * fetches the index, loads each plugin's JS into a QuickJS sandbox,
-     * and calls those functions.
-     *
-     * The JS runs in a sandboxed QuickJS VM with no access to the Android
-     * runtime, only to a wired-in `fetch()` implementation.
-     *
-     * Legacy, and no longer created by anything: this kind was only ever
-     * seeded from a build-time index URL, which this build no longer carries.
-     * [SourceRegistry.init] drops any left over from an install that did. Kept
-     * so the enum a stored config names still exists — see the decode there,
-     * which loses an entry whose kind it cannot resolve.
-     */
-    MODULE(
-        label = "Module source",
-        detail = "A URL to a compatible module index. Modules are JS plugins that " +
-            "can search and stream from services like Tidal, Deezer, Apple Music and more.",
-        labels = listOf("FLAC", "Lossless", "Hi-Res", "Plugins"),
-        needsServer = true,
-        canServeLossless = true,
-        rank = 1,
-    ),
-
-    /**
      * The source the app was built on, listed here so it always has a fixed
-     * place: second, behind the module source. It cannot be removed — see
+     * place: last. It cannot be removed — see
      * [SourceRegistry]. Nothing else in the app can supply a home feed, a
      * radio station or a related-tracks queue.
      */
@@ -121,7 +67,7 @@ enum class SourceKind(
         labels = listOf("Lossy", "Full catalogue", "Radio"),
         needsServer = false,
         canServeLossless = false,
-        rank = 2,
+        rank = 1,
     ),
     ;
 

@@ -19,7 +19,7 @@ class LocalMediaFilterTest {
     }
 
     @Test
-    fun rejectsWaveAndRecorderFiles() {
+    fun rejectsRecorderFiles() {
         assertFalse(
             LocalMediaRepository.isEligibleLocalMusic(
                 durationMs = 180_000,
@@ -48,8 +48,8 @@ class LocalMediaFilterTest {
     }
 
     @Test
-    fun keepsAudioOnlyMp4AndDsd() {
-        for (name in listOf("Song.mp4", "Song.dsf", "Song.dff")) {
+    fun keepsAudioOnlyMp4DsdAndWave() {
+        for (name in listOf("Song.mp4", "Song.dsf", "Song.dff", "Song.wav")) {
             assertTrue(
                 name,
                 LocalMediaRepository.isEligibleLocalMusic(

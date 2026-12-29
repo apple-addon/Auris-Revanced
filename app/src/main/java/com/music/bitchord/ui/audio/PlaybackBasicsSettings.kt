@@ -10,7 +10,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import com.music.bitchord.ui.components.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings

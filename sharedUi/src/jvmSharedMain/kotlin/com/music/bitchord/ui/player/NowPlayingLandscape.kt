@@ -53,7 +53,7 @@ import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /**
  * The player in a landscape window — a tablet, or a phone on its side: two

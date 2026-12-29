@@ -31,8 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ### Why the work is not started in the caller's scope
  *
- * Because this layer's callers are *designed* to give up. [ModuleSource.search]
- * launches every module in an index at once and cancels the losers;
+ * Because this layer's callers are *designed* to give up.
  * [SourceResolver.bestAcross][com.music.bitchord.data.sources.SourceResolver]
  * cancels every source still running as soon as one of them answers. Started in
  * the caller's scope, each of those cancellations tore down a request that had
@@ -48,8 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
  * ### What is not kept
  *
  * A failure. A module that was briefly unreachable should be asked again on the
- * next track rather than written off for the window — the same rule
- * [ModuleManager.fetchIndex] applies, for the same reason. An *empty* answer is
+ * next track rather than written off for the window. An *empty* answer is
  * not a failure: "this catalogue does not have that recording" is a real answer,
  * and re-asking for it is exactly the waste this exists to stop.
  */

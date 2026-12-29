@@ -141,7 +141,7 @@ private fun TvListPage(content: TvListContent, onDismiss: () -> Unit, onOpen: (S
                     ) {
                         Icon(
                             Icons.Rounded.Close,
-                            contentDescription = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.close),
+                            contentDescription = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.close),
                             tint = Color.White,
                         )
                     }

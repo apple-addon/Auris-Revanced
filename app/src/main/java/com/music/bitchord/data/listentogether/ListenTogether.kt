@@ -1536,7 +1536,21 @@ object ListenTogether {
      * which Google account it stands for, and a party server that accumulated
      * real account identifiers would be holding something it has no use for.
      */
-    private fun identity(nickname: String = nickname()): Identity? {
+    private fun identity(nickname: String = nickname()): Identity? = appixIdentity(nickname) ?: youTubeIdentity(nickname)
+
+    /** The account the app itself is signed in with: everybody has one, and its name and picture are the ones the app shows. */
+    private fun appixIdentity(nickname: String): Identity? {
+        val account = com.music.bitchord.auth.AppAuth.session.value ?: return null
+        val name = listOf(nickname.trim(), account.name, account.email.substringBefore('@')).firstOrNull { it.isNotBlank() } ?: return null
+        return Identity(
+            userId = sha256("appix:${account.provider}:${account.subject}").take(32),
+            deviceId = deviceId(),
+            name = name,
+            avatar = account.picture.takeIf { it.startsWith("http") },
+        )
+    }
+
+    private fun youTubeIdentity(nickname: String): Identity? {
         val store = BitChordApplication.authStore
         if (!store.isSignedIn) return null
         val account = store.activeSession ?: return null
@@ -1623,6 +1637,9 @@ object ListenTogether {
      * — including answering null in the cases a party cannot be joined at all.
      */
     fun myAvatarUrl(): String? = identity()?.avatar
+
+    /** Whether there is an account whose name the party can show. */
+    fun hasAccount(): Boolean = identity("-") != null
 
     /**
      * This install's identity to the party, independent of who is signed in.

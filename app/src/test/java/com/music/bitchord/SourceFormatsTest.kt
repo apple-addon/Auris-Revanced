@@ -55,24 +55,6 @@ class SourceFormatsTest {
         assertEquals("https://host", found.baseUrl)
     }
 
-    /** The legacy shape: JS plugins filed under `category:*` keys. */
-    @Test
-    fun `a module index is recognised by its category keys`() {
-        val body = """
-            {"category:music":[
-              {"id":"m1","name":"One","download":"one.js"},
-              {"id":"m2","name":"Two","download":"two.js"}]}
-        """.trimIndent()
-
-        val found = SourceFormats.detect(body, "https://host/index.json")
-
-        assertTrue("expected ModuleIndex, got $found", found is DetectedFormat.ModuleIndex)
-        found as DetectedFormat.ModuleIndex
-        assertEquals(2, found.moduleCount)
-        // The index URL is the document itself, not a base to append to.
-        assertEquals("https://host/index.json", found.url)
-    }
-
     // ── Recognised, and refused for a stated reason ───────────────────────
 
     /**
@@ -111,10 +93,12 @@ class SourceFormatsTest {
     }
 
 
+    /** Lists of script plugins, which an older version ran, are no source any more. */
     @Test
-    fun `a module index listing nothing is refused`() {
-        val reason = reason(SourceFormats.detect("""{"category:music":[]}"""))
-        assertTrue(reason, reason.contains("listed no modules"))
+    fun `a list of plugins is refused`() {
+        val reason = reason(SourceFormats.detect("""{"category:music":[{"id":"m1","name":"One","download":"one.js"}]}"""))
+
+        assertTrue(reason, reason.contains("category:music"))
     }
 
     // ── Unrecognised ──────────────────────────────────────────────────────

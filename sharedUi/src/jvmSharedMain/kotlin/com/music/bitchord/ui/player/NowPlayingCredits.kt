@@ -40,7 +40,7 @@ import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.isRtlText
 import com.music.bitchord.ui.haptics.Haptic
 import kotlin.math.roundToInt
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /**
  * The portrait player's title and artist, with the like and menu glyphs

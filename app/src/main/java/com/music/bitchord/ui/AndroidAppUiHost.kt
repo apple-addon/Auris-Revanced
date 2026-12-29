@@ -21,6 +21,12 @@ object AndroidAppUiHost : AppUiHost {
     override val pinnedPlaylists = kotlinx.coroutines.flow.MutableStateFlow(emptyList<String>())
     override val librarySort = AppSettings.librarySort
 
+    @Composable
+    override fun word(name: String): String? {
+        androidx.compose.ui.platform.LocalConfiguration.current
+        return com.music.bitchord.words.Words.shared(androidx.compose.ui.platform.LocalContext.current, name)
+    }
+
     /**
      * [Downloads.saved]'s ids, mirrored once into snapshot state for every row
      * to read.

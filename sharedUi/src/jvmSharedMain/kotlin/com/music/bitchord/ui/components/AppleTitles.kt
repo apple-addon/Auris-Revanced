@@ -3,7 +3,7 @@ package com.music.bitchord.ui.components
 import androidx.compose.runtime.Composable
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 
 /**
  * A heading of Apple's pages in the app's language.

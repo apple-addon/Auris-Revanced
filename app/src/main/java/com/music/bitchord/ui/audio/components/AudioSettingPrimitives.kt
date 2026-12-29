@@ -145,7 +145,7 @@ fun AudioSettingsGroupCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (header != null) {
             Text(
-                text = audioText(header).uppercase(),
+                text = audioText(header).uppercase(java.util.Locale.getDefault()),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,

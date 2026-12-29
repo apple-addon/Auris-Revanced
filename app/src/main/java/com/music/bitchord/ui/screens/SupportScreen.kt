@@ -65,7 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,6 +77,7 @@ import com.music.bitchord.data.support.HelpTopic
 import com.music.bitchord.data.support.HelpTopics
 import com.music.bitchord.data.support.InboxMessage
 import com.music.bitchord.data.support.SupportInbox
+import com.music.bitchord.words.word
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -126,7 +127,7 @@ private fun Context.open(intent: Intent) {
     try {
         startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, this.word(R.string.couldnt_open_link), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -342,7 +343,7 @@ internal fun SupportMessageScreen(contentPadding: PaddingValues) {
             FilledIconButton(
                 onClick = {
                     if (session == null) {
-                        Toast.makeText(context, R.string.support_message_sign_in, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.word(R.string.support_message_sign_in), Toast.LENGTH_LONG).show()
                         return@FilledIconButton
                     }
                     val text = draft.trim()
@@ -357,7 +358,7 @@ internal fun SupportMessageScreen(contentPadding: PaddingValues) {
                             }
                             refresh()
                         } else {
-                            Toast.makeText(context, R.string.support_message_failed, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.word(R.string.support_message_failed), Toast.LENGTH_LONG).show()
                         }
                         sending = false
                     }

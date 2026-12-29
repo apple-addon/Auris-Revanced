@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.policy
 
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme

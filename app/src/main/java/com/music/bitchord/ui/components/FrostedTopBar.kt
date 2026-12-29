@@ -67,7 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -532,7 +532,7 @@ fun TopBarAccountButton(
     modifier: Modifier = Modifier,
 ) {
     val unread = accountUpkeep()
-    val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings)
+    val name = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.settings)
     IconButton(
         onClick = {
             FaceFlight.leaves()

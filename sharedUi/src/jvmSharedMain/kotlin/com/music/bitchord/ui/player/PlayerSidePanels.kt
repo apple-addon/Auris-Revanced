@@ -19,8 +19,8 @@ import com.music.bitchord.ui.LyricsProviderState
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import org.jetbrains.compose.resources.stringArrayResource
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringArrayResource
+import com.music.bitchord.ui.words.stringResource
 
 // The player's lyrics and queue, standing on their own outside it: what a
 // window shows in a column beside the page, the way Apple Music's sidebar

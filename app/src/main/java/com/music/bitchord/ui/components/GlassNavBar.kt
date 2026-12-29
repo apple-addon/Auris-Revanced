@@ -258,7 +258,7 @@ internal fun GlassMiniRow(
                 enabled = !controlsLocked && !live,
                 modifier = Modifier.size(glyphSlot),
             ) {
-                val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.widget_previous)
+                val name = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.widget_previous)
                 Box(
                     flight.next(com.music.bitchord.ui.player.DockSlot.PREVIOUS)
                         .pressFeedback(backSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
@@ -336,12 +336,12 @@ internal fun GlassMiniRow(
             if (onLyrics != null) way(
                 com.music.bitchord.ui.player.DockSlot.LYRICS,
                 com.music.bitchord.ui.player.PlayerIcons.Lyrics,
-                androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
+                com.music.bitchord.words.stringResource(com.music.bitchord.R.string.sound_header_lyrics), !live, onLyrics,
             )
             way(
                 com.music.bitchord.ui.player.DockSlot.QUEUE,
                 com.music.bitchord.ui.player.PlayerIcons.Queue,
-                androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
+                com.music.bitchord.words.stringResource(com.music.bitchord.R.string.queue), true, onQueue,
             )
         }
     }

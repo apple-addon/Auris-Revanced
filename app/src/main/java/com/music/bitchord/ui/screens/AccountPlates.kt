@@ -2,8 +2,6 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -24,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,25 +37,19 @@ import com.music.bitchord.ui.components.AppleAccountAvatar
 import com.music.bitchord.ui.inOrder
 
 @Composable
-private fun daysLeftWord(days: Int): String = stringResource(if (days == 1) R.string.plan_day_left else R.string.plan_days_left)
+internal fun daysLeftWord(days: Int): String = stringResource(if (days == 1) R.string.plan_day_left else R.string.plan_days_left)
 
 /** The last day of the plan that runs now; one that waits behind it has a line of its own. */
 @Composable
-private fun runsUntil(state: AddonDashboardState): String? = when {
+internal fun runsUntil(state: AddonDashboardState): String? = when {
     state.trialWaiting -> stringResource(R.string.plan_trial_waits)
     state.nextName.isNotBlank() && state.nextStart * 1_000 > System.currentTimeMillis() -> stringResource(R.string.plan_runs_until, longDay(state.nextStart))
     state.expiry > 0 -> stringResource(R.string.plan_runs_until, longDay(state.expiry))
     else -> null
 }
 
-/** How much of the period is left, in the plan's ink. */
-@Composable
-private fun DaysBar(state: AddonDashboardState, days: Int, look: PlanLook, modifier: Modifier = Modifier) {
-    val part = (days.toFloat() / state.planDays.coerceAtLeast(1)).coerceIn(0.02f, 1f)
-    Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(look.ink.copy(alpha = 0.16f))) {
-        Box(Modifier.fillMaxWidth(part).height(6.dp).clip(CircleShape).background(look.ink))
-    }
-}
+/** How much of the period [days] are, from 0 to 1. */
+internal fun AddonDashboardState.partLeft(days: Int): Float = (days.toFloat() / planDays.coerceAtLeast(1)).coerceIn(0.02f, 1f)
 
 /**
  * The plan at the head of the account, once: it was told in three cards of the same grey, "Membership", "Validity" and
@@ -91,7 +82,7 @@ internal fun PlanHero(state: AddonDashboardState, onPlans: () -> Unit) {
             PlanFigure("$days", look.ink, 68, Modifier.alignByBaseline())
             PlanSaying(daysLeftWord(days), look.ink, Modifier.padding(start = 9.dp).alignByBaseline())
         }
-        DaysBar(state, days, look, Modifier.padding(top = 10.dp))
+        PlanWave(state.partLeft(days), look.ink, Modifier.padding(top = 12.dp), height = 34.dp)
         runsUntil(state)?.let { PlanSaying(it, look.ink, Modifier.padding(top = 12.dp)) }
         if (waits) {
             PlanSaying(stringResource(R.string.plans_next_paid, state.nextName.inOrder(), longDay(state.nextStart)), look.ink, Modifier.padding(top = 4.dp))
@@ -198,7 +189,7 @@ internal fun AccountHero(name: String, about: String, state: AddonDashboardState
                 PlanHeading(state.plan.ifBlank { stringResource(R.string.my_plan) }.inOrder(), look.ink, Modifier.weight(1f))
                 Text("$days ${daysLeftWord(days)}", color = look.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
             }
-            DaysBar(state, days, look, Modifier.padding(top = 12.dp))
+            PlanWave(state.partLeft(days), look.ink, Modifier.padding(top = 10.dp))
             runsUntil(state)?.let { PlanSaying(it, look.soft, Modifier.padding(top = 10.dp)) }
         }
     } else {

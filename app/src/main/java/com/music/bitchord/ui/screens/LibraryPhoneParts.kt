@@ -3,7 +3,7 @@ package com.music.bitchord.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.download.Downloads

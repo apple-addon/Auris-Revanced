@@ -219,11 +219,7 @@ object SourceRegistry {
             seeded
         }
 
-        // This build carries no module sources any more, so every old MODULE
-        // row (the built-in index and removed extensions) is dropped.
-        val migrated = withoutBundledApple
-            .filterNot { it.kind == SourceKind.MODULE }
-        return stampStock(migrated)
+        return stampStock(withoutBundledApple)
     }
 
     /**
@@ -508,7 +504,7 @@ object SourceRegistry {
      *
      * This is what makes the editor accept "any JSON" rather than one shape.
      * The kind is *detected* rather than chosen up front: pasting an addon's
-     * root, an addon's `manifest.json`, or a module index all end here, and
+     * root or an addon's `manifest.json` both end here, and
      * which [MusicSource] gets built is decided by what the server actually
      * returned. Anything recognised but unplayable — an extension registry, a
      * manifest that cannot stream — comes back as a failure carrying a line
@@ -527,15 +523,6 @@ object SourceRegistry {
                     label = detected.manifest.displayName,
                     allowDownloads = detected.manifest.downloadsAllowed,
                     checkValidLossless = detected.manifest.requiresLosslessOutput,
-                ),
-            )
-            is DetectedFormat.ModuleIndex -> Result.success(
-                (existing ?: SourceConfig(kind = SourceKind.CUSTOM_MODULE)).copy(
-                    kind = SourceKind.CUSTOM_MODULE,
-                    // The index URL itself, not a base: a module index is the
-                    // document, where an addon's manifest only points at one.
-                    baseUrl = detected.url,
-                    label = existing?.label.orEmpty(),
                 ),
             )
             is DetectedFormat.Unsupported -> Result.failure(AddonException(detected.reason))
@@ -593,9 +580,6 @@ object SourceRegistry {
 
     private fun build(config: SourceConfig): MusicSource = when (config.kind) {
         SourceKind.ADDON -> AddonSource(config)
-        // Same protocol, same implementation — the kinds differ only in rank.
-        SourceKind.CUSTOM_MODULE -> ModuleSource(config)
-        SourceKind.MODULE -> ModuleSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 

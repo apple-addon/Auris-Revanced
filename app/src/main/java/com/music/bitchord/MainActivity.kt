@@ -5,6 +5,8 @@ import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.components.barGlass
 import com.music.bitchord.ui.bigscreen.SideMenuHost
 import androidx.compose.material.icons.rounded.Share
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import com.music.bitchord.ui.screens.isAppleRelease
@@ -144,7 +146,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -1273,8 +1275,6 @@ private fun BitChordApp(
     // stale counts and a missing row in three places rather than one. So it is
     // taken again whenever the record of what's on disk changes.
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
-    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
-    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val webdavUrlState = AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val webdavUrl by webdavUrlState
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
@@ -1299,15 +1299,15 @@ private fun BitChordApp(
     // Both lists are remembered against the store's list and the
     // configuration: rebuilt on every recomposition they were new instances
     // each time, and a list is compared by identity, so the Library they feed
-    // could never skip. `resources.getString` after reading the configuration
-    // is what `stringResource` does, so a locale change still reformats them.
+    // could never skip. `word` after reading the configuration is what
+    // `stringResource` does, so a change of language still reformats them.
     val localPlaylistConfiguration = LocalConfiguration.current
-    val localPlaylistResources = LocalContext.current.resources
+    val localPlaylistWords = LocalContext.current
     val localPlaylistItems = remember(localPlaylists, localPlaylistConfiguration) {
         localPlaylists.filter { !it.isFolder }.map { playlist ->
             ShelfItem(
                 title = playlist.title,
-                subtitle = localPlaylistResources.getString(R.string.local_playlist_subtitle, playlist.songs.size),
+                subtitle = localPlaylistWords.word(R.string.local_playlist_subtitle, playlist.songs.size),
                 thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
                 videoId = null,
                 browseId = playlist.browseId,
@@ -1319,7 +1319,7 @@ private fun BitChordApp(
         localPlaylists.filter { it.isFolder }.map { folder ->
             ShelfItem(
                 title = folder.title,
-                subtitle = localPlaylistResources.getString(R.string.local_playlist_subtitle, folder.songs.size),
+                subtitle = localPlaylistWords.word(R.string.local_playlist_subtitle, folder.songs.size),
                 thumbnailUrl = folder.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
                 videoId = null,
                 browseId = folder.browseId,
@@ -1350,11 +1350,6 @@ private fun BitChordApp(
                 com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
-        }
-    }
-    LaunchedEffect(localMusicFolderUri, filterNonMusicAudio) {
-        if (detail?.browseId == "local:all") {
-            viewModel.reloadLocalDetail("local:all")
         }
     }
     LaunchedEffect(webdavUrl) {
@@ -1658,7 +1653,7 @@ private fun BitChordApp(
             val summary = com.music.bitchord.data.webdav.WebDavUploads.upload(context, songs)
             if (summary.total > 0) {
                 showQueueNotice(
-                    context.getString(
+                    context.word(
                         R.string.webdav_upload_summary,
                         summary.uploaded,
                         summary.skipped,
@@ -1859,11 +1854,11 @@ private fun BitChordApp(
             val kept = viewModel.keepOnlyAppleRows(allSongs)
             if (kept.size != allSongs.size) {
                 if (kept.isEmpty()) {
-                    showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                    showQueueNotice(context.word(R.string.apple_only_catalogue_nothing))
                     return@playFrom
                 }
                 showQueueNotice(
-                    context.resources.getQuantityString(
+                    context.words(
                         R.plurals.apple_only_catalogue_dropped,
                         allSongs.size - kept.size,
                         allSongs.size - kept.size,
@@ -2187,14 +2182,14 @@ private fun BitChordApp(
                 val built = viewModel.keepOnlyAppleRows(mixed)
                 if (mixed.isNotEmpty() && built.isEmpty()) {
                     if (request == playRequestGeneration) {
-                        showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                        showQueueNotice(context.word(R.string.apple_only_catalogue_nothing))
                     }
                     return@launch
                 }
                 val tracks = if (shuffled) built.shuffled() else built
                 if (tracks.isEmpty()) {
                     if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.word(R.string.couldnt_load_tracks), Toast.LENGTH_SHORT).show()
                     }
                     return@launch
                 }
@@ -2219,7 +2214,7 @@ private fun BitChordApp(
                 activeController.commitRadioQueue()
                 Toast.makeText(
                     context,
-                    context.getString(R.string.flow_started),
+                    context.word(R.string.flow_started),
                     Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -2230,7 +2225,7 @@ private fun BitChordApp(
             if (refusedByHost()) return@launch
             if (AppSettings.appleCatalogueOnly && !viewModel.isAppleRow(song)) {
                 // "Only Apple Music tracks": not queued, and said so.
-                showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                showQueueNotice(context.word(R.string.apple_only_catalogue_nothing))
                 return@launch
             }
             // The end of what the user queued, not the end of the queue: a song
@@ -2239,7 +2234,7 @@ private fun BitChordApp(
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
                     if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
+                        showQueueNotice(context.word(R.string.party_queue_full, 25))
                         return@launch
                     }
                 }
@@ -2258,7 +2253,7 @@ private fun BitChordApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_added_to_queue))
+                showQueueNotice(context.word(R.string.song_added_to_queue))
             }
         }
     }
@@ -2267,14 +2262,14 @@ private fun BitChordApp(
             if (refusedByHost()) return@launch
             if (AppSettings.appleCatalogueOnly && !viewModel.isAppleRow(song)) {
                 // "Only Apple Music tracks": not queued, and said so.
-                showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                showQueueNotice(context.word(R.string.apple_only_catalogue_nothing))
                 return@launch
             }
             controller?.let {
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
                     if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
+                        showQueueNotice(context.word(R.string.party_queue_full, 25))
                         return@launch
                     }
                 }
@@ -2293,7 +2288,7 @@ private fun BitChordApp(
                     playbackSourceId = current?.playbackSourceId,
                 ).asQueueEntry(QueueTier.USER_QUEUE)
                 it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_will_play_next))
+                showQueueNotice(context.word(R.string.song_will_play_next))
             }
         }
     }
@@ -2326,7 +2321,7 @@ private fun BitChordApp(
         artwork: String? = null,
     ) {
         if (browseId != null) {
-            val credit = subtitle ?: context.getString(
+            val credit = subtitle ?: context.word(
                 if (type == BrowseType.ARTIST) R.string.artist else R.string.album,
             )
             viewModel.openDetail(browseId, name, credit, artwork, type)
@@ -2350,7 +2345,7 @@ private fun BitChordApp(
             if (hit == null) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.couldnt_find, name),
+                    context.word(R.string.couldnt_find, name),
                     Toast.LENGTH_SHORT,
                 ).show()
             } else {
@@ -2381,7 +2376,7 @@ private fun BitChordApp(
     val queueSongs: (List<Song>, Boolean) -> Unit = queue@{ requested, next ->
         val songs = viewModel.keepOnlyAppleRows(requested)
         if (requested.isNotEmpty() && songs.isEmpty()) {
-            showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+            showQueueNotice(context.word(R.string.apple_only_catalogue_nothing))
             return@queue
         }
         if (songs.isNotEmpty()) {
@@ -2399,7 +2394,7 @@ private fun BitChordApp(
                         val upcoming = (c.mediaItemCount - (c.currentMediaItemIndex + 1)).coerceAtLeast(0)
                         val slotsLeft = (25 - upcoming).coerceAtLeast(0)
                         if (slotsLeft <= 0) {
-                            showQueueNotice(context.getString(R.string.party_queue_full, 25))
+                            showQueueNotice(context.word(R.string.party_queue_full, 25))
                             return@launch
                         }
                         songs.take(slotsLeft)
@@ -2426,7 +2421,7 @@ private fun BitChordApp(
                             ).asQueueEntry(QueueTier.USER_QUEUE).toMediaItem()
                         },
                     )
-                    val message = context.resources.getQuantityString(
+                    val message = context.words(
                         if (next) R.plurals.songs_will_play_next else R.plurals.songs_added_to_queue,
                         toAdd.size,
                         toAdd.size,
@@ -2476,7 +2471,7 @@ private fun BitChordApp(
                 if (song == null) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.couldnt_open_link),
+                        context.word(R.string.couldnt_open_link),
                         Toast.LENGTH_SHORT,
                     ).show()
                 } else {
@@ -2505,7 +2500,7 @@ private fun BitChordApp(
                             nav.selectedTab = TAB_SEARCH
                             viewModel.searchFor(link.words)
                         }
-                        else -> Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(context, context.word(R.string.couldnt_open_link), Toast.LENGTH_SHORT).show()
                     }
                 }
                 when (val target = (link as? com.music.bitchord.data.apple.SharedAppleLink.Opens)?.target) {
@@ -2737,7 +2732,7 @@ private fun BitChordApp(
         when {
             target.songs.isNotEmpty() -> stamp(target.songs)
             target.browseId == null ->
-                Toast.makeText(context, context.getString(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.word(R.string.no_tracks_here), Toast.LENGTH_SHORT).show()
             else -> viewModel.collectSongs(target.browseId, target.thumbnailUrl) { result ->
                 result.fold(
                     onSuccess = stamp,
@@ -2783,7 +2778,7 @@ private fun BitChordApp(
             // The one case where refusing is fatal: below API 29 there is no
             // other way to reach the Music folder.
             else -> Toast
-                .makeText(context, context.getString(R.string.storage_required_save), Toast.LENGTH_SHORT)
+                .makeText(context, context.word(R.string.storage_required_save), Toast.LENGTH_SHORT)
                 .show()
         }
     }
@@ -2798,7 +2793,7 @@ private fun BitChordApp(
             // Access just given: the listener says which folders are music.
             if (!com.music.bitchord.data.LocalFolderPlaylists.offered) sheets.addingLocalFolders = true
         } else {
-            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.word(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
         }
     }
     val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -3141,15 +3136,15 @@ private fun BitChordApp(
             // long message. So this one is said whatever the count.
             blocked -> Toast.makeText(
                 context,
-                context.getString(R.string.offline_download_refusal),
+                context.word(R.string.offline_download_refusal),
                 Toast.LENGTH_LONG,
             ).show()
-            waitsForWifi -> Toast.makeText(context, context.getString(R.string.download_waits_for_wifi), Toast.LENGTH_LONG).show()
+            waitsForWifi -> Toast.makeText(context, context.word(R.string.download_waits_for_wifi), Toast.LENGTH_LONG).show()
             requested.size > 1 -> {
                 val message = if (songs.isEmpty()) {
-                    context.getString(R.string.already_downloaded)
+                    context.word(R.string.already_downloaded)
                 } else {
-                    context.resources.getQuantityString(
+                    context.words(
                         R.plurals.downloading_song_count,
                         songs.size,
                         songs.size,
@@ -3353,7 +3348,7 @@ private fun BitChordApp(
                 if (wantsAtmos &&
                     !com.music.bitchord.data.sources.DeviceCodecs.playsDolbyAtmos
                 ) {
-                    showQueueNotice(context.getString(R.string.atmos_not_supported))
+                    showQueueNotice(context.word(R.string.atmos_not_supported))
                     return@provides
                 }
                 controller?.switchRendition(if (wantsAtmos) "atmos" else "lossless")
@@ -3566,7 +3561,7 @@ private fun BitChordApp(
                         viewModel.openDetail(
                             id,
                             name,
-                            context.getString(R.string.artist),
+                            context.word(R.string.artist),
                             null,
                             BrowseType.ARTIST,
                         )
@@ -3584,14 +3579,14 @@ private fun BitChordApp(
                                 viewModel.openDetail(
                                     found,
                                     name,
-                                    context.getString(R.string.artist),
+                                    context.word(R.string.artist),
                                     null,
                                     BrowseType.ARTIST,
                                 )
                             } else {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.couldnt_find, name),
+                                    context.word(R.string.couldnt_find, name),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
@@ -3876,15 +3871,9 @@ private fun BitChordApp(
         BackHandler(enabled = nav.replayStory != null && !nav.showReplayShare) { nav.replayStory = null }
         BackHandler(
             // Settings opened from Replay lie over it, and are what Back closes first.
-            enabled = nav.showReplay && (nav.replayOverSettings || (!nav.showSettings && !nav.showAccounts)) && nav.replayStory == null && !nav.showReplayShare,
+            enabled = nav.showReplay && !nav.showSettings && !nav.showAccounts && nav.replayStory == null && !nav.showReplayShare,
         ) {
-            if (nav.settingsSubScreen == "replay") {
-                // Dismiss Replay overlay and return to SettingsSheet beneath.
-                nav.showReplay = false
-                nav.settingsSubScreen = null
-            } else {
-                nav.showReplay = false
-            }
+            nav.showReplay = false
         }
         PulledPageCovers(pageBack)
         // The back gesture follows the finger: the pushed page shrinks in its
@@ -4028,7 +4017,7 @@ private fun BitChordApp(
         // which is what actually closes/minimizes the app.
         // Not while a detail page is open over Genres: that page's own back
         // closes first, as with the Library grid below.
-        BackHandler(enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.replayOverSettings) {
+        BackHandler(enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether) {
             // Back closes the open category first, then Settings; it does not
             // throw away both at once.
             // On a big screen the two stand side by side, and Back leaves both.
@@ -4044,7 +4033,7 @@ private fun BitChordApp(
         }
         BackHandler(
             enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
-                !nav.replayOverSettings && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen),
+                com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen),
         ) {
             nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.back(nav.settingsSubScreen)
         }
@@ -4394,7 +4383,7 @@ private fun BitChordApp(
                     )
                 },
                 onOpenArtist = { id ->
-                    openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
+                    openPage(id, song.artist, context.word(R.string.artist), BrowseType.ARTIST)
                 },
                 resolvingLinks = looking || (fromPlayer && sheets.linksLoading),
                 fromPlayer = fromPlayer,
@@ -4456,9 +4445,9 @@ private fun BitChordApp(
                             val outcome = runCatching { c?.upgradeQuality() }
                                 .getOrNull() ?: UpgradeOutcome.STARTED
                             val message = when (outcome) {
-                                UpgradeOutcome.STARTED -> context.getString(R.string.upgrade_quality_started)
-                                UpgradeOutcome.OFFLINE -> context.getString(R.string.upgrade_quality_offline)
-                                UpgradeOutcome.COOLDOWN -> context.getString(R.string.upgrade_quality_cooldown)
+                                UpgradeOutcome.STARTED -> context.word(R.string.upgrade_quality_started)
+                                UpgradeOutcome.OFFLINE -> context.word(R.string.upgrade_quality_offline)
+                                UpgradeOutcome.COOLDOWN -> context.word(R.string.upgrade_quality_cooldown)
                             }
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }
@@ -4476,14 +4465,14 @@ private fun BitChordApp(
                             onSuccess = { name ->
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.cover_saved, name),
+                                    context.word(R.string.cover_saved, name),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },
                             onFailure = {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.cover_save_failed),
+                                    context.word(R.string.cover_save_failed),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },
@@ -4515,7 +4504,7 @@ private fun BitChordApp(
                             // outcome worth seeing rather than a silent one.
                             Toast.makeText(
                                 context,
-                                context.resources.getQuantityString(
+                                context.words(
                                     R.plurals.log_copied_line_count,
                                     full.lineSequence().count(),
                                     full.lineSequence().count(),
@@ -4997,10 +4986,13 @@ private fun BitChordApp(
                 // album's cover and name (2026-12-28). It comes as the page moves. Settings' two lists have their own.
                 val bigPageList = detail?.takeIf { big.oneRow && it.type != BrowseType.ARTIST && !overlayOverTabs(nav, sheets) }
                     ?.let { detailListStates.forPage(it.stackKey()) }
-                val twoLists = big.active && nav.showSettings && !nav.replayOverSettings && !nav.showListenTogether
+                val twoLists = big.active && nav.showSettings && !nav.showListenTogether
                 // On a phone's side the list's head stands up there as well, and its pages fade by themselves.
-                val lowSettings = !big.active && big.oneRow && !nav.replayOverSettings &&
+                val lowSettings = !big.active && big.oneRow &&
                     (settingsRootKey == "settings" || settingsRootKey in PAGES_WITH_A_NAME)
+                // Settings' first page has its name up there too: the shade comes as it moves away under the button.
+                val settingsHead = com.music.bitchord.ui.screens.SettingsHeadScroll.state
+                    .takeIf { settingsRootKey == "settings" && nav.settingsCategory == null }
                 // The lists of Library pass under nothing: their name and field stand still over them.
                 val stillHead = detail?.browseId?.startsWith("apple:library:") == true && !overlayOverTabs(nav, sheets)
                 val nameOnTop = when (settingsRootKey) {
@@ -5014,6 +5006,7 @@ private fun BitChordApp(
                     bigPageList,
                     twoLists,
                     lowSettings,
+                    settingsHead,
                     tabPageAtTop,
                     searchPageAtTop,
                     roomArtworkPage,
@@ -5022,6 +5015,7 @@ private fun BitChordApp(
                 ) {
                     derivedStateOf {
                         if (searchPageAtTop || roomArtworkPage || twoLists || lowSettings || stillHead) return@derivedStateOf 0f
+                        if (settingsHead != null) return@derivedStateOf (settingsHead.value / tabFadeRampPx).coerceIn(0f, 1f)
                         if (nameOnTop != null) {
                             return@derivedStateOf if (nameOnTop.firstVisibleItemIndex > 0) 1f
                             else (nameOnTop.firstVisibleItemScrollOffset / tabFadeRampPx).coerceIn(0f, 1f)
@@ -5049,7 +5043,7 @@ private fun BitChordApp(
                 }
                 // Another page's shade comes and goes with the page: taken away at once, it laid bare what the page before
                 // had scrolled under the clock, for as long as that page was still seen. Under a finger it follows the list.
-                val topFadeOf = listOf(settingsRootKey, nav.selectedTab)
+                val topFadeOf = listOf(settingsRootKey, nav.selectedTab, settingsHead != null)
                 val topFadeAlpha = remember { androidx.compose.animation.core.Animatable(topFade) }
                 LaunchedEffect(topFadeOf) {
                     topFadeAlpha.animateTo(topFade, androidx.compose.animation.core.tween(if (reducePlayerMotion) 0 else 150))
@@ -5100,7 +5094,6 @@ private fun BitChordApp(
                                 nav.settingsSubScreen?.startsWith("reference:") == true ||
                                 nav.settingsSubScreen == "audiophile_audio" ->
                                 com.music.bitchord.ui.audio.audioText("Audiophiles")
-                            nav.replayOverSettings -> stringResource(R.string.replay)
                             nav.showSettings -> nav.settingsCategory
                                 ?.let { com.music.bitchord.ui.screens.SettingsCategory.fromId(it) }
                                 ?.let { stringResource(it.titleRes) }
@@ -5120,7 +5113,6 @@ private fun BitChordApp(
                         // Search has no large in-list header to hand the title back to —
                         // the field takes that space — so its bar title is always up.
                         scrolled = when {
-                            nav.replayOverSettings -> replayScrolled
                             nav.showSettings || nav.showAccounts || nav.showSources || nav.showListenTogether ||
                                 sheets.showDiscord || (detail == null && (sheets.showHistory || sheets.showFlow || sheets.libraryShowAll != null)) ||
                                 (detail != null && sheets.detailActiveShelf != null) ||
@@ -5136,7 +5128,7 @@ private fun BitChordApp(
                         onBack = when {
                             nav.showListenTogether && !nav.showAccounts && !nav.showSources -> ({ nav.showListenTogether = false })
                             // The list's own way back leads out of Settings; what is open beside it has one of its own.
-                            big.active && nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings -> ({ nav.leaveSettings(sheets) })
+                            big.active && nav.showSettings && !nav.showListenTogether -> ({ nav.leaveSettings(sheets) })
                             sheets.showDiscord -> ({ sheets.showDiscord = false })
                             sheets.showHistory && detail == null -> ({ sheets.showHistory = false })
                             sheets.showFlow && detail == null -> ({ sheets.showFlow = false })
@@ -5170,10 +5162,6 @@ private fun BitChordApp(
                                 topBarBack?.onBackPressedDispatcher?.onBackPressed() ?: run {
                                     nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
                                 }
-                            })
-                            nav.replayOverSettings -> ({
-                                nav.showReplay = false
-                                nav.settingsSubScreen = null
                             })
                             nav.showSettings && nav.settingsCategory != null && !big.active -> ({
                                 nav.settingsCategory = null
@@ -5661,7 +5649,7 @@ private fun BitChordApp(
                                     onTabSelected = barDoes.onTab,
                                     scrollConnection = navBarScroll,
                                     search = barDoes.steady(searchNow),
-                                    placeholder = org.jetbrains.compose.resources.stringResource(
+                                    placeholder = com.music.bitchord.ui.words.stringResource(
                                         if (searchSourceState.value == SearchSource.LIBRARY) {
                                             SharedRes.string.search_library_hint
                                         } else {
@@ -5806,7 +5794,7 @@ private fun BitChordApp(
                 sheets = sheets,
                 tabs = tabs,
                 hazeState = hazeState,
-                buttonAway = { topBarScroll.away && !headStays && !(nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings) && com.music.bitchord.ui.components.Arranging.session == null },
+                buttonAway = { topBarScroll.away && !headStays && !(nav.showSettings && !nav.showListenTogether) && com.music.bitchord.ui.components.Arranging.session == null },
                 pageFill = barPageFill,
                 covered = pageCoveredByPlayer,
             )
@@ -6153,7 +6141,7 @@ private fun RootPage(
                             // fallback rather than a fabricated mix.
                             val songs = viewModel.appleStationSongs(stationId)
                             if (songs.isNullOrEmpty()) {
-                                Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.word(R.string.apple_radio_unplayable), Toast.LENGTH_SHORT).show()
                             } else {
                                 pageActions.playFrom(
                                     songs,
@@ -6162,12 +6150,12 @@ private fun RootPage(
                                 )
                             }
                         } else {
-                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.word(R.string.apple_radio_unplayable), Toast.LENGTH_SHORT).show()
                         }
                     } else {
                         val songs = viewModel.appleStationSongs(stationId, "first")
                         if (songs.isNullOrEmpty()) {
-                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.word(R.string.apple_radio_unplayable), Toast.LENGTH_SHORT).show()
                         } else {
                             pageActions.playStation(
                                 stationId,
@@ -6256,7 +6244,7 @@ private fun RootPage(
                         )
                         val tuned = viewModel.appleStationQueue(station)
                         if (tuned.isEmpty()) {
-                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.word(R.string.apple_radio_unplayable), Toast.LENGTH_SHORT).show()
                         } else {
                             pageActions.playStation(stationId, tuned, source)
                         }
@@ -6438,8 +6426,9 @@ private fun RootPage(
             onEditSmb = { sheets.showSmbEditor = true },
         )
     } else if (key == "listen_together") {
+        val appixAccount by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
         ListenTogetherScreen(
-            signedIn = signedIn,
+            signedIn = remember(signedIn, appixAccount) { com.music.bitchord.data.listentogether.ListenTogether.hasAccount() },
             inviteCode = activeJamInviteCode,
             inviteServer = activeJamInviteServer,
             onInviteHandled = {
@@ -6568,11 +6557,6 @@ private fun RootPage(
                         )
                     }
                 }
-            },
-            onOpenReplay = {
-                nav.settingsSubScreen = "replay"
-                nav.replayLandingPage = ReplayStoryPage.INTRO
-                nav.showReplay = true
             },
             onLyricsSources = { sheets.showLyricsSources = true },
             onTranslationLanguage = { sheets.showTranslationLanguage = true },
@@ -6956,7 +6940,7 @@ private fun RootPage(
                         radio = page.editorialDestination?.presentation == "radio",
                     )
                 ) {
-                    Toast.makeText(context, R.string.apple_destination_unsupported, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.word(R.string.apple_destination_unsupported), Toast.LENGTH_SHORT).show()
                 }
             },
             onConcertLocation = { geo ->
@@ -7136,7 +7120,7 @@ private fun RootPage(
             elements = elementsShown,
             onLinkClick = { link ->
                 if (!viewModel.openAppleEditorialLink(link, radio = false)) {
-                    Toast.makeText(context, R.string.apple_destination_unsupported, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.word(R.string.apple_destination_unsupported), Toast.LENGTH_SHORT).show()
                 }
             },
             // The chevron after a group's title: the whole group, not one
@@ -7194,7 +7178,7 @@ private fun RootPage(
                 onItemLongPress = pageActions.onShelfLongPress,
                 onLinkClick = { link ->
                     if (!viewModel.openAppleEditorialLink(link, radio = true)) {
-                        Toast.makeText(context, R.string.apple_destination_unsupported, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.word(R.string.apple_destination_unsupported), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onElementClick = { element ->
@@ -7469,7 +7453,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                             ),
                         )
                         if (songs.isEmpty()) {
-                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.word(R.string.apple_radio_unplayable), Toast.LENGTH_SHORT).show()
                         } else {
                             pageActions.playStation(stationId, songs, source)
                         }
@@ -7593,7 +7577,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                     songs,
                     index,
                     QueueSource(
-                        context.getString(R.string.local_music),
+                        context.word(R.string.local_music),
                         PlaybackSourceType.BROWSE,
                         "local:all",
                     ),
@@ -8238,8 +8222,8 @@ private fun RootOverlays(
                         viewModel.addSongsToApplePlaylist(picked, target) { added, failed ->
                             showQueueNotice(
                                 when {
-                                    added > 0 -> context.getString(R.string.song_added_to_playlist)
-                                    else -> context.getString(R.string.failed)
+                                    added > 0 -> context.word(R.string.song_added_to_playlist)
+                                    else -> context.word(R.string.failed)
                                 },
                             )
                         }
@@ -8260,13 +8244,13 @@ private fun RootOverlays(
                             // didn't work.
                             showQueueNotice(
                                 when {
-                                    added > 1 -> context.resources.getQuantityString(
+                                    added > 1 -> context.words(
                                         R.plurals.added_to_playlists_notice, added, added,
                                     )
-                                    added == 1 -> context.getString(R.string.song_added_to_playlist)
+                                    added == 1 -> context.word(R.string.song_added_to_playlist)
                                     alreadyThere > 0 && failed == 0 ->
-                                        context.getString(R.string.song_already_in_playlist)
-                                    else -> context.getString(R.string.failed)
+                                        context.word(R.string.song_already_in_playlist)
+                                    else -> context.word(R.string.failed)
                                 },
                             )
                         }
@@ -8274,11 +8258,11 @@ private fun RootOverlays(
                         else -> viewModel.addSongsToPlaylists(picked, ytRows) { added, tracks, _, failed ->
                             showQueueNotice(
                                 when {
-                                    added > 0 && tracks > 0 -> context.resources.getQuantityString(
+                                    added > 0 && tracks > 0 -> context.words(
                                         R.plurals.added_tracks_to_playlists_notice, tracks, tracks, added,
                                     )
-                                    failed > 0 -> context.getString(R.string.failed)
-                                    else -> context.getString(R.string.song_already_in_playlist)
+                                    failed > 0 -> context.word(R.string.failed)
+                                    else -> context.word(R.string.song_already_in_playlist)
                                 },
                             )
                         }
@@ -8293,10 +8277,10 @@ private fun RootOverlays(
                         viewModel.createApplePlaylist(title, target) { added, failed ->
                             showQueueNotice(
                                 when {
-                                    added > 0 -> context.getString(R.string.song_added_to_playlist)
+                                    added > 0 -> context.word(R.string.song_added_to_playlist)
                                     // Made empty, as asked: nothing went wrong.
-                                    failed == 0 -> context.getString(R.string.folder_created)
-                                    else -> context.getString(R.string.failed)
+                                    failed == 0 -> context.word(R.string.folder_created)
+                                    else -> context.word(R.string.failed)
                                 },
                             )
                         }
@@ -8345,7 +8329,7 @@ private fun RootOverlays(
                         val title = name.trim()
                         sheets.newApplePlaylistOpen = false
                         viewModel.createEmptyApplePlaylist(title) { ok ->
-                            if (!ok) showQueueNotice(context.getString(R.string.failed))
+                            if (!ok) showQueueNotice(context.word(R.string.failed))
                         }
                     },
                 ) { Text(stringResource(R.string.new_playlist)) }
@@ -8389,7 +8373,7 @@ private fun RootOverlays(
         val addedFolders by com.music.bitchord.data.LocalFolderPlaylists.folders.collectAsStateWithLifecycle()
         LaunchedEffect(permissionTick, rescan) {
             if (!LocalMediaRepository.hasStoragePermission(context)) {
-                pickerMessage = context.getString(R.string.storage_required_read)
+                pickerMessage = context.word(R.string.storage_required_read)
                 askPermission.launch(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         Manifest.permission.READ_MEDIA_AUDIO
@@ -8464,7 +8448,7 @@ private fun RootOverlays(
                 scope.launch {
                     val songs = LocalMediaRepository.getLocalMusic(context).filter(folder::holds)
                     if (songs.isEmpty()) {
-                        showQueueNotice(context.getString(R.string.local_folder_empty))
+                        showQueueNotice(context.word(R.string.local_folder_empty))
                     } else {
                         if (shuffled) QueueShuffle.enableForNextQueue()
                         tracks.play(songs, if (shuffled) songs.indices.random() else 0)
@@ -8485,7 +8469,7 @@ private fun RootOverlays(
                     },
                     onRemove = {
                         com.music.bitchord.data.LocalFolderPlaylists.remove(folder.path)
-                        showQueueNotice(context.getString(R.string.local_folder_removed, folder.name))
+                        showQueueNotice(context.word(R.string.local_folder_removed, folder.name))
                         close()
                     },
                 )
@@ -8532,13 +8516,13 @@ private fun RootOverlays(
                         }
                         showQueueNotice(
                             when {
-                                added > 1 -> context.getString(R.string.track_added_to_folders, added)
-                                added == 1 -> context.getString(
+                                added > 1 -> context.word(R.string.track_added_to_folders, added)
+                                added == 1 -> context.word(
                                     R.string.track_added_to_folder,
                                     firstName,
                                 )
-                                alreadyThere > 0 -> context.getString(R.string.track_already_in_folder)
-                                else -> context.getString(R.string.failed)
+                                alreadyThere > 0 -> context.word(R.string.track_already_in_folder)
+                                else -> context.word(R.string.failed)
                             },
                         )
                     }
@@ -8549,7 +8533,7 @@ private fun RootOverlays(
                     target?.let { song ->
                         com.music.bitchord.data.spotify.LocalPlaylistStore.addToFolder(folder.id, song)
                     }
-                    showQueueNotice(context.getString(R.string.folder_created))
+                    showQueueNotice(context.word(R.string.folder_created))
                     dismiss()
                 },
             )
@@ -8869,7 +8853,7 @@ private fun RootOverlays(
                             com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + appleEditablePlaylist,
                         ) { gone ->
                             showQueueNotice(
-                                context.getString(if (gone) R.string.playlist_deleted else R.string.apple_no_answer),
+                                context.word(if (gone) R.string.playlist_deleted else R.string.apple_no_answer),
                             )
                         }
                     }
@@ -9498,7 +9482,6 @@ internal fun rootPageKey(
         nav.showAccounts -> "accounts"
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
-        nav.replayOverSettings -> "replay"
         // Above Replay, not below it. The top bar's account
         // button sets `showSettings` from every page including
         // this one, so with Replay winning the tie the button
@@ -9535,9 +9518,6 @@ internal class RootNav {
     // opened from the page and the share sheet from either, and closing one
     // has to reveal what it was opened from.
     var showReplay by mutableStateOf(false)
-
-    /** Replay was opened from its row in Settings, which lie under it. */
-    val replayOverSettings: Boolean get() = showReplay && showSettings && settingsSubScreen == "replay"
 
     // Library cards use the same Replay page as every other entry point, but
     // category cards ask it to start at their matching ranked section.
@@ -10764,9 +10744,9 @@ private fun AddToPlaylistSheets(
                                         viewModel.addToSpotifyPlaylist(playlist.id, songs) { added, missing, ok ->
                                             showQueueNotice(
                                                 when {
-                                                    ok && missing == 0 -> context.getString(R.string.song_added_to_playlist)
+                                                    ok && missing == 0 -> context.word(R.string.song_added_to_playlist)
                                                     ok -> appText("Saved, %1\$d in this app only, not on Spotify", missing)
-                                                    else -> context.getString(R.string.failed)
+                                                    else -> context.word(R.string.failed)
                                                 },
                                             )
                                         }

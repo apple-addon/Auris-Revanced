@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.words.word
 import android.content.Context
 import android.app.PendingIntent
 import android.app.Activity
@@ -41,7 +42,7 @@ object AppShortcuts {
             activity.getSystemService(ShortcutManager::class.java)?.dynamicShortcuts = Place.entries.mapIndexed { rank, place ->
                 ShortcutInfo.Builder(activity, place.name.lowercase())
                     .setActivity(home)
-                    .setShortLabel(activity.getString(place.label))
+                    .setShortLabel(activity.word(place.label))
                     .setIcon(Icon.createWithResource(activity, place.icon))
                     .setRank(rank)
                     .setIntent(

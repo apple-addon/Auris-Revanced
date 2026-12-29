@@ -41,8 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.pluralStringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +55,7 @@ import com.music.bitchord.data.stats.ReplayPeriod
 import com.music.bitchord.data.stats.ReplaySummary
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.theme.AccentRed
+import com.music.bitchord.words.words
 
 private fun ink(dark: Boolean) = if (dark) Color.White else Color.Black
 
@@ -234,7 +235,7 @@ internal fun Milestones(summary: ReplaySummary, dark: Boolean) {
     val context = LocalContext.current
     val ink = ink(dark)
     @Composable
-    fun of(kind: MilestoneKind, count: Long): String = context.resources.getQuantityString(
+    fun of(kind: MilestoneKind, count: Long): String = context.words(
         when (kind) {
             MilestoneKind.MINUTES -> R.plurals.replay_minutes_unit
             MilestoneKind.SONGS -> R.plurals.replay_song_count

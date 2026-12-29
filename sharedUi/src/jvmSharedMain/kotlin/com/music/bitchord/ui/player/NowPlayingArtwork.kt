@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.player
 
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.remember

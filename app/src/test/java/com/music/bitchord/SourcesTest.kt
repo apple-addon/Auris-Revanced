@@ -6,7 +6,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.sources.DeviceCodecs
-import com.music.bitchord.data.sources.ModuleSource
+import com.music.bitchord.data.sources.StreamRules
 import com.music.bitchord.data.sources.MusicSource
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceHealth
@@ -111,14 +111,14 @@ class SourcesTest {
     @Test
     fun `an Atmos rendition is refused when it is not allowed to play`() {
         val atmos = StreamFormat(codec = "eac3-joc")
-        assertTrue(ModuleSource.unplayable(atmos, atmosAllowed = false))
-        assertFalse(ModuleSource.unplayable(atmos, atmosAllowed = true))
+        assertTrue(StreamRules.unplayable(atmos, atmosAllowed = false))
+        assertFalse(StreamRules.unplayable(atmos, atmosAllowed = true))
 
         // Nothing else is affected either way: a FLAC is a FLAC on every phone,
         // and an undescribed stream is still worth handing to the decoder.
         val flac = StreamFormat(codec = "flac", bitDepth = 16, sampleRateHz = 44_100)
-        assertFalse(ModuleSource.unplayable(flac, atmosAllowed = false))
-        assertFalse(ModuleSource.unplayable(StreamFormat(), atmosAllowed = false))
+        assertFalse(StreamRules.unplayable(flac, atmosAllowed = false))
+        assertFalse(StreamRules.unplayable(StreamFormat(), atmosAllowed = false))
     }
 
     /**
@@ -563,46 +563,6 @@ class SourcesTest {
     }
 
     /**
-     * Mornye extension rows belong to the removed extension integration and
-     * are dropped at launch with the retired module kind.
-     */
-    @Test
-    fun `a removed extension row is dropped across launches`() {
-        val extension = SourceConfig(
-            id = "sflx:apple-music",
-            kind = SourceKind.MODULE,
-            label = "Apple Music",
-            baseUrl = "sflx://apple-music",
-            enabled = false,
-        )
-
-        val nextLaunch = SourceRegistry.sourcesForInit(
-            listOf(extension),
-        )
-
-        assertNull(nextLaunch.singleOrNull { it.id == extension.id })
-    }
-
-    /**
-     * The retired built-in module index is still retired.
-     */
-    @Test
-    fun `the retired built-in module index is still dropped`() {
-        val retired = SourceConfig(
-            id = "module-built-in",
-            kind = SourceKind.MODULE,
-            baseUrl = "https://example.test/modules.json",
-            enabled = true,
-        )
-
-        val nextLaunch = SourceRegistry.sourcesForInit(
-            listOf(retired),
-        )
-
-        assertNull(nextLaunch.firstOrNull { it.id == retired.id })
-    }
-
-    /**
      * The playback and download paths ask one question — may YouTube serve
      * this? — because YouTube is reached directly rather than through the
      * source list. An addon left on must not answer it.
@@ -916,9 +876,9 @@ class SourcesTest {
         try {
             val target = TrackMatcher.Target("Gehra Hua", "Shashwat Sachdev", durationSec = 362)
             val stereo = song("Gehra Hua", "Shashwat Sachdev", duration = "6:02")
-                .copy(sourceQuality = ModuleSource.LOSSLESS)
+                .copy(sourceQuality = StreamRules.LOSSLESS)
             val atmos = song("Gehra Hua", "Shashwat Sachdev", duration = "6:02")
-                .copy(sourceQuality = ModuleSource.DOLBY)
+                .copy(sourceQuality = StreamRules.DOLBY)
 
             assertEquals(
                 listOf(atmos, stereo),
@@ -942,9 +902,9 @@ class SourcesTest {
         try {
             val target = TrackMatcher.Target("Gehra Hua", "Shashwat Sachdev", durationSec = 362)
             val stereo = song("Gehra Hua", "Shashwat Sachdev", duration = "6:02")
-                .copy(sourceQuality = ModuleSource.LOSSLESS)
+                .copy(sourceQuality = StreamRules.LOSSLESS)
             val atmos = song("Gehra Hua", "Shashwat Sachdev", duration = "6:02")
-                .copy(sourceQuality = ModuleSource.DOLBY)
+                .copy(sourceQuality = StreamRules.DOLBY)
 
             assertEquals(
                 listOf(stereo, atmos),
@@ -1888,14 +1848,14 @@ class SourcesTest {
     fun `rejects a stream URL carrying a second copy of its own origin`() {
         val blob = "eyJhbGciOiJIUzI1NiJ9"
         assertTrue(
-            ModuleSource.malformed(
+            StreamRules.malformed(
                 "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/" +
                     "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/0.mp4?token=1756000000~c2ln",
             ),
         )
         // The URL the module meant to send, which must still be played.
         assertFalse(
-            ModuleSource.malformed(
+            StreamRules.malformed(
                 "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/0.mp4?token=1756000000~c2ln",
             ),
         )
@@ -1908,8 +1868,8 @@ class SourcesTest {
      */
     @Test
     fun `accepts a URL that passes another URL along to a proxy`() {
-        assertFalse(ModuleSource.malformed("https://cdn.example.com/get?url=https://real.host/f.flac"))
-        assertFalse(ModuleSource.malformed("https://cdn.example.com/https://real.host/f.flac"))
+        assertFalse(StreamRules.malformed("https://cdn.example.com/get?url=https://real.host/f.flac"))
+        assertFalse(StreamRules.malformed("https://cdn.example.com/https://real.host/f.flac"))
     }
 
     /**
@@ -1920,13 +1880,13 @@ class SourcesTest {
      */
     @Test
     fun `rejects a stream URL the player's own parser would refuse`() {
-        assertTrue(ModuleSource.malformed("/mediatracks/blob/0.mp4"))
-        assertTrue(ModuleSource.malformed("sp-ad-fa.audio.tidal.com/mediatracks/blob/0.mp4"))
-        assertTrue(ModuleSource.malformed("bitchord://watch?v=rpemDBaFK0c"))
-        assertTrue(ModuleSource.malformed(""))
+        assertTrue(StreamRules.malformed("/mediatracks/blob/0.mp4"))
+        assertTrue(StreamRules.malformed("sp-ad-fa.audio.tidal.com/mediatracks/blob/0.mp4"))
+        assertTrue(StreamRules.malformed("bitchord://watch?v=rpemDBaFK0c"))
+        assertTrue(StreamRules.malformed(""))
         // A module returning its error text, or nothing, in the URL field.
-        assertTrue(ModuleSource.malformed("undefined"))
-        assertTrue(ModuleSource.malformed("null"))
+        assertTrue(StreamRules.malformed("undefined"))
+        assertTrue(StreamRules.malformed("null"))
     }
 
     /**
@@ -1936,16 +1896,16 @@ class SourcesTest {
      */
     @Test
     fun `refuses to let a module point the player at anything but http`() {
-        assertTrue(ModuleSource.malformed("file:///data/data/com.music.bitchord/files/x.flac"))
-        assertTrue(ModuleSource.malformed("content://media/external/audio/media/42"))
-        assertTrue(ModuleSource.malformed("ftp://cdn.example.com/f.mp3"))
+        assertTrue(StreamRules.malformed("file:///data/data/com.music.bitchord/files/x.flac"))
+        assertTrue(StreamRules.malformed("content://media/external/audio/media/42"))
+        assertTrue(StreamRules.malformed("ftp://cdn.example.com/f.mp3"))
     }
 
     @Test
     fun `accepts an origin with no path of its own`() {
         // Nothing duplicated and the parser is happy; whether a server answers
         // it is for the server to say.
-        assertFalse(ModuleSource.malformed("https://sp-ad-fa.audio.tidal.com"))
+        assertFalse(StreamRules.malformed("https://sp-ad-fa.audio.tidal.com"))
     }
 
     // ---- Quality tiers -----------------------------------------------------
@@ -1956,27 +1916,27 @@ class SourcesTest {
      */
     @Test
     fun `reads a tier out of whatever a module calls it`() {
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("LOSSLESS"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("FLAC 16-bit / 44.1kHz"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("hires-96"))
-        assertEquals("HIGH", ModuleSource.qualityTier("HIGH"))
-        assertEquals("HIGH", ModuleSource.qualityTier("320kbps"))
-        assertEquals("LOW", ModuleSource.qualityTier("128kbps"))
-        assertEquals("LOW", ModuleSource.qualityTier("LOW"))
-        assertNull(ModuleSource.qualityTier(""))
-        assertNull(ModuleSource.qualityTier("Deadbeat"))
+        assertEquals("LOSSLESS", StreamRules.qualityTier("LOSSLESS"))
+        assertEquals("LOSSLESS", StreamRules.qualityTier("FLAC 16-bit / 44.1kHz"))
+        assertEquals("LOSSLESS", StreamRules.qualityTier("hires-96"))
+        assertEquals("HIGH", StreamRules.qualityTier("HIGH"))
+        assertEquals("HIGH", StreamRules.qualityTier("320kbps"))
+        assertEquals("LOW", StreamRules.qualityTier("128kbps"))
+        assertEquals("LOW", StreamRules.qualityTier("LOW"))
+        assertNull(StreamRules.qualityTier(""))
+        assertNull(StreamRules.qualityTier("Deadbeat"))
     }
 
     /** The codec wins the tie: a bit depth alongside FLAC is still FLAC. */
     @Test
     fun `does not mistake a bit depth for a bitrate tier`() {
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("24-bit / 192 kHz"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("FLAC 128"))
+        assertEquals("LOSSLESS", StreamRules.qualityTier("24-bit / 192 kHz"))
+        assertEquals("LOSSLESS", StreamRules.qualityTier("FLAC 128"))
     }
 
     @Test
     fun `orders tiers worst to best`() {
-        assertEquals(listOf("LOW", "HIGH", "LOSSLESS"), ModuleSource.TIERS)
+        assertEquals(listOf("LOW", "HIGH", "LOSSLESS"), StreamRules.TIERS)
     }
 
     // ---- Runtime parsing ---------------------------------------------------

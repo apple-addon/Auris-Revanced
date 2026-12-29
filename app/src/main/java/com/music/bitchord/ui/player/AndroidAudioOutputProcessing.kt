@@ -147,7 +147,6 @@ private fun AudioOutputProcessingContent(
     // stays reachable; search matches name OR meta because the row subtitle is meta.
     var autoEqDb by remember { mutableStateOf<AutoEqDatabase?>(null) }
     var autoEqPresets by remember { mutableStateOf<List<AudioPreset>>(emptyList()) }
-    var autoEqStatus by remember { mutableStateOf<String?>(null) }
 
     // The exact Poweramp/MSEB/tone/reverb cascade is app-side on every PCM
     // route. It can be live while both native PAWS/HiBy stream statuses are
@@ -173,39 +172,19 @@ private fun AudioOutputProcessingContent(
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 val db = AutoEqDatabase.open(context)
-                val entries = db.list(limit = AutoEqDatabase.LIST_ALL_LIMIT)
-                if (entries.size != AutoEqDatabase.PACKAGED_ROWS) {
-                    db.close()
-                    error("AutoEq asset has ${entries.size} rows, expected ${AutoEqDatabase.PACKAGED_ROWS}")
-                }
                 // All 17,703 rows become presets here, off the main thread:
                 // done on it they stalled the editor's slide in for about
                 // 100 ms (2026-12-22, user: it sticks before sliding in).
-                Triple(db, entries.size, entries.map { autoEqEntryToAudioPreset(it) })
+                db to db.list().map { autoEqEntryToAudioPreset(it) }
             }
         }
         // Only the preset browser reads these, so they wait for the page's
         // slide in to finish rather than recompose the editor during it.
         val settle = 900L - (android.os.SystemClock.uptimeMillis() - opened)
-        try {
-            if (settle > 0) kotlinx.coroutines.delay(settle)
-        } catch (gone: kotlinx.coroutines.CancellationException) {
-            // Closed before the wait was over: the database it opened goes too.
-            loaded.getOrNull()?.first?.let { runCatching { it.close() } }
-            throw gone
-        }
-        loaded.onSuccess { (db, count, presets) ->
+        if (settle > 0) kotlinx.coroutines.delay(settle)
+        loaded.onSuccess { (db, presets) ->
             autoEqDb = db
             autoEqPresets = presets
-            autoEqStatus = "$count presets from packaged auto_eq.db"
-        }.onFailure {
-            autoEqStatus = "AutoEq unavailable: ${it.message ?: "unknown error"}"
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching { autoEqDb?.close() }
-            autoEqDb = null
         }
     }
 

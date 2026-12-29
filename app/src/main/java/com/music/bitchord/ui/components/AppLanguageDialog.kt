@@ -30,7 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,37 +39,28 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.motion.popZoom
+import com.music.bitchord.ui.AppTexts
+import com.music.bitchord.words.AppLanguage
+import com.music.bitchord.words.LANGUAGES
+import com.music.bitchord.words.Words
+import com.music.bitchord.words.tagOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import java.util.Locale
-
-/** Language tag (matches a values-&lt;tag&gt; resource folder) paired with its display-name string. */
-data class AppLanguage(val tag: String, val nameRes: Int)
-
-val SUPPORTED_LANGUAGES = listOf(
-    AppLanguage("en", R.string.english),
-    AppLanguage("hi", R.string.hindi),
-    AppLanguage("ur", R.string.urdu),
-)
-
-fun languageDisplayNameRes(languageTag: String): Int =
-    SUPPORTED_LANGUAGES.firstOrNull { it.tag == languageTag }?.nameRes ?: R.string.english
 
 /** The header that asks the website for its plan texts in the app's language. */
 const val LANGUAGE_HEADER = "X-Appix-Lang"
 
-fun appLanguageTag(): String =
-    AppCompatDelegate.getApplicationLocales().get(0)?.language ?: Locale.getDefault().language
+fun appLanguageTag(): String = AppTexts.app?.let(Words::tag) ?: "en"
 
-/** Puts a phone that had chosen a language the app no longer has on English. */
+/** Puts a phone that had chosen a language the app does not have on English. */
 fun leaveRemovedLanguage() {
-    val chosen = AppCompatDelegate.getApplicationLocales().get(0)?.language ?: return
-    if (SUPPORTED_LANGUAGES.none { it.tag == chosen }) {
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
-    }
+    val chosen = AppCompatDelegate.getApplicationLocales().get(0) ?: return
+    if (tagOf(chosen) == null) AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
 }
 
 /** How much of the screen the list may take before it scrolls inside the card. */
@@ -90,8 +81,7 @@ fun AppLanguageDialog(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
-    val currentLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.language
-        ?: Locale.getDefault().language
+    val currentLanguage = Words.tag(LocalContext.current)
 
     val pop = com.music.bitchord.ui.motion.rememberPopMotion()
     val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
@@ -157,12 +147,11 @@ fun AppLanguageDialog(
                 )
             }
 
-            // Capped and scrolled rather than laid out at full height, same as
-            // [TranslationLanguageDialog] — sixteen rows is short enough not
-            // to need that dialog's filter field, but still taller than the
-            // card should get to stay centred on a phone.
-            LazyColumn(modifier = Modifier.heightIn(max = LANGUAGE_LIST_MAX_HEIGHT)) {
-                items(SUPPORTED_LANGUAGES, key = { it.tag }) { language ->
+            // Capped and scrolled, like [TranslationLanguageDialog]; short enough to need no filter field. It opens at the
+            // language in use, with one above it to show that the list goes on.
+            val list = rememberLazyListState((LANGUAGES.indexOfFirst { it.tag == currentLanguage } - 1).coerceAtLeast(0))
+            LazyColumn(modifier = Modifier.heightIn(max = LANGUAGE_LIST_MAX_HEIGHT), state = list) {
+                items(LANGUAGES, key = { it.tag }) { language ->
                     AlertRule()
                     LanguageRow(
                         language = language,
@@ -200,7 +189,7 @@ private fun LanguageRow(language: AppLanguage, selected: Boolean, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(language.nameRes),
+            text = language.name,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),

@@ -12,6 +12,7 @@ import com.music.bitchord.ui.components.Arranging
 import com.music.bitchord.ui.components.BrowseTarget
 import com.music.bitchord.ui.screens.AppleLibraryShelfSort
 import com.music.bitchord.ui.screens.AppleLibrarySortState
+import com.music.bitchord.words.word
 
 /** Library > Playlists, whose own rows can be arranged. */
 internal const val PLAYLISTS_PAGE = "apple:library:playlists"
@@ -52,7 +53,7 @@ internal fun startArranging(
     val session = ArrangeSession(pageId) { order, done ->
         val songs = order.map { it as Song }
         val written: (Boolean) -> Unit = { saved ->
-            notice(context.getString(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
+            notice(context.word(if (saved) R.string.playlist_reordered else R.string.reorder_failed))
             done(saved)
         }
         if (playlist != null) {
@@ -77,7 +78,7 @@ internal fun startArranging(
                 )
             },
             onFailure = {
-                if (Arranging.session === session) notice(context.getString(R.string.failed))
+                if (Arranging.session === session) notice(context.word(R.string.failed))
                 Arranging.end(session)
             },
         )

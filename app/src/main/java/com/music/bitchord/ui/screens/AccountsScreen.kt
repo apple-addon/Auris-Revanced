@@ -47,7 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -225,12 +225,9 @@ internal fun AccountsPage(
     }
 }
 
-/**
- * Who is signed in, in the middle of Settings' first page: their picture and name, and the date the plan ends. Their "@name" is
- * under Accounts only (2026-12-28, the user: "keep expiry date only").
- */
+/** Who is signed in and what they have, at the head of Settings' first page: their pass. */
 @Composable
-internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
+internal fun AccountPass(onAccounts: () -> Unit, onPlan: () -> Unit, modifier: Modifier = Modifier, wide: Boolean = false, chosen: PassPart? = null) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -246,19 +243,13 @@ internal fun AccountFace(onOpen: () -> Unit, beside: Dp? = null, picture: Dp = 4
         // before the manifest was ready used to leave the card on its fallback.
         if (hasAppleAddon) AppleFace.refresh(context)
     }
-    // As it was last read: the page under "My plan" asks again.
-    val plan = remember(session?.subject) { com.music.bitchord.data.apple.AppleAddonDashboard.lastState() }
-    val ends = plan?.takeIf { it.active && it.expiry > 0L }?.let {
-        stringResource(R.string.addon_expires_at, android.text.format.DateUtils.formatDateTime(context, it.expiry * 1000L, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH))
-    }
-    AccountHeader(
+    MemberPass(
         name = appleFace?.name?.takeIf { it.isNotBlank() }
             ?: session?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.accounts),
-        about = ends,
-        onClick = onOpen,
-        beside = beside,
-        picture = picture,
+        // As it was last read: the page under "My plan" asks again.
+        plan = remember(session?.subject) { com.music.bitchord.data.apple.AppleAddonDashboard.lastState() },
+        onAccounts = onAccounts, onPlan = onPlan, modifier = modifier, wide = wide, chosen = chosen,
     )
 }
 
@@ -279,70 +270,6 @@ internal fun SideMenuListener(onOpen: () -> Unit) {
         about = stringResource(R.string.settings),
         onOpen = onOpen,
     )
-}
-
-@Composable
-private fun AccountHeader(name: String, about: String?, onClick: () -> Unit, beside: Dp? = null, picture: Dp = 46.dp) {
-    // At the head of a big screen's list they stand in one row, and the whole list has room under them. On a phone's
-    // side too, beside the way back: there picture over name left room for one row of the settings (2026-12-28).
-    if (beside != null) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (picture > 50.dp) 14.dp else 12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = beside, end = 16.dp)
-                .clip(GroupShape)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        ) {
-            AppleAccountAvatar(size = picture, modifier = with(com.music.bitchord.ui.components.FaceFlight) { Modifier.faceHead() })
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = if (picture > 50.dp) 20.sp else 18.sp),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (about != null) Text(
-                    text = about,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = if (picture > 50.dp) 13.5.sp else 12.5.sp, lineHeight = if (picture > 50.dp) 18.sp else 16.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        return
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 60.dp)
-            .padding(top = 8.dp)
-            .clip(GroupShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 2.dp),
-    ) {
-        AppleAccountAvatar(size = 52.dp, modifier = with(com.music.bitchord.ui.components.FaceFlight) { Modifier.faceHead() })
-        Text(
-            text = name,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        if (about != null) Text(
-            text = about,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /** From a row's edge to its words, past the round mark; the lines between the rows begin there too. */

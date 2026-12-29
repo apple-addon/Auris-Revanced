@@ -2,7 +2,7 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.components.tileClickable
 import com.music.bitchord.sharedui.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.music.bitchord.ui.words.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

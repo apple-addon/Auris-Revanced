@@ -1,5 +1,7 @@
 package com.music.bitchord.download
 
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 import kotlinx.coroutines.flow.collectLatest
 import com.music.bitchord.playback.AppShortcuts
 import android.app.Notification
@@ -107,10 +109,7 @@ class DownloadService : Service() {
      * a few seconds of actual transfer.
      *
      * It is latency, so the answer is overlap. Four in flight means four
-     * lookups outstanding at once, and the module engines they land on are
-     * pooled to match — see `QuickJsExecutor.ENGINES_PER_MODULE`, without which
-     * this would be four workers taking turns on one interpreter and no faster
-     * than one.
+     * lookups outstanding at once.
      *
      * A worker that finds the queue empty waits [IDLE_GRACE_MS] before giving
      * up rather than exiting on the spot. The queue is filled by a loop of
@@ -302,16 +301,16 @@ class DownloadService : Service() {
         val gate = Downloads.gate.value
         val held = gate != DownloadGate.OPEN && runningStates.isEmpty()
         val title = when {
-            held -> getString(if (gate == DownloadGate.WAIT_FOR_WIFI) R.string.waiting_for_wifi else R.string.waiting_for_connection)
-            runningStates.size > 1 -> resources.getQuantityString(R.plurals.downloading_song_count, runningStates.size, runningStates.size)
-            else -> song?.title ?: getString(R.string.downloads_running)
+            held -> word(if (gate == DownloadGate.WAIT_FOR_WIFI) R.string.waiting_for_wifi else R.string.waiting_for_connection)
+            runningStates.size > 1 -> words(R.plurals.downloading_song_count, runningStates.size, runningStates.size)
+            else -> song?.title ?: word(R.string.downloads_running)
         }
         val text = when {
-            held -> getString(R.string.downloads_more_waiting, waiting)
-            runningStates.size > 1 && waiting > 0 -> getString(R.string.downloads_more_waiting, waiting)
+            held -> word(R.string.downloads_more_waiting, waiting)
+            runningStates.size > 1 && waiting > 0 -> word(R.string.downloads_more_waiting, waiting)
             runningStates.size > 1 -> song?.title.orEmpty()
-            song == null -> getString(R.string.downloads_starting)
-            waiting > 0 -> "${song.artist} · " + getString(R.string.downloads_more_waiting, waiting)
+            song == null -> word(R.string.downloads_starting)
+            waiting > 0 -> "${song.artist} · " + word(R.string.downloads_more_waiting, waiting)
             else -> song.artist
         }
 
@@ -334,7 +333,7 @@ class DownloadService : Service() {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(0, getString(R.string.cancel), cancel)
+            .addAction(0, word(R.string.cancel), cancel)
             .build()
     }
 
@@ -343,12 +342,12 @@ class DownloadService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.downloads),
+                word(R.string.downloads),
                 // Progress, not news. It belongs in the shade without a sound
                 // or a heads-up every time a track finishes.
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = getString(R.string.downloads_channel_about)
+                description = word(R.string.downloads_channel_about)
                 setShowBadge(false)
             },
         )

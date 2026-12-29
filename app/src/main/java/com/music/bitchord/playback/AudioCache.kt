@@ -612,7 +612,7 @@ object AudioCache {
      * first played with Atmos on writes an Atmos file under `#alt`; turning
      * the setting off changes nothing about that file, so the very next play
      * of the same track reads it straight off disk, atmosAllowed check and
-     * all, because the check lives in [ModuleSource.unplayable] and that code
+     * all, because the check lives in [StreamRules.unplayable] and that code
      * never runs. The suffix means "atmos off" resolves and caches under a
      * key the "atmos on" file was never written to, so the setting actually
      * takes effect on replay; flipping back on reads the original file again

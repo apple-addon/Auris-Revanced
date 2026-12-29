@@ -176,6 +176,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // ever ask for is pure startup burn — a thread, a graphics context and
         // five shader compiles on the hardware least able to spare them.
         if (!isLowRamDevice(this)) GlassShaderWarmup.warmUp()
+        // The app's language, read ahead: the first page finds its texts ready.
+        kotlin.concurrent.thread(name = "words", isDaemon = true) { com.music.bitchord.words.Words.warm(this) }
         // The per-app language picker, which YouTube Music's `hl` follows.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.language }
         // Spotify's own labels — the greeting, the chips, every shelf title —

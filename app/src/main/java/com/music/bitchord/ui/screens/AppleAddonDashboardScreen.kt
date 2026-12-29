@@ -2,7 +2,7 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 import android.content.Intent
 import android.net.Uri
@@ -63,6 +63,7 @@ import com.music.bitchord.data.apple.AddonDashboardState
 import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.data.apple.AppleAddonDashboard
 import com.music.bitchord.data.apple.FULL_TIER
+import com.music.bitchord.words.word
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -86,7 +87,7 @@ fun AppleAddonDashboardScreen(
     val session by AppAuth.session.collectAsStateWithLifecycle()
 
     // Opened on the last answer, refreshed behind it: the page used to show
-    // context.getString(R.string.addon_opening) every time, also on the way back from Plans.
+    // context.word(R.string.addon_opening) every time, also on the way back from Plans.
     val known = remember { AppleAddonDashboard.lastState() }
     var state by remember { mutableStateOf(known) }
     var loading by remember { mutableStateOf(known == null) }
@@ -99,11 +100,11 @@ fun AppleAddonDashboardScreen(
     var appleId by remember { mutableStateOf("") }
     var applePassword by remember { mutableStateOf("") }
     var twofaCode by remember { mutableStateOf("") }
-    var status1Text by remember { mutableStateOf(context.getString(R.string.addon_waiting_apple_id)) }
+    var status1Text by remember { mutableStateOf(context.word(R.string.addon_waiting_apple_id)) }
     var status1Kind by remember { mutableStateOf("") }
-    var status2Text by remember { mutableStateOf(context.getString(R.string.addon_check_device)) }
+    var status2Text by remember { mutableStateOf(context.word(R.string.addon_check_device)) }
     var status2Kind by remember { mutableStateOf("") }
-    var status3Text by remember { mutableStateOf(context.getString(R.string.addon_linked_pending)) }
+    var status3Text by remember { mutableStateOf(context.word(R.string.addon_linked_pending)) }
     var status3Kind by remember { mutableStateOf("") }
     var lastManifest by remember { mutableStateOf(known?.manifestUrl.orEmpty()) }
     var sendCodeBusy by remember { mutableStateOf(false) }
@@ -126,7 +127,7 @@ fun AppleAddonDashboardScreen(
         if (url.isBlank()) return
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure { emitToast(context.getString(R.string.addon_link_failed), "err") }
+        }.onFailure { emitToast(context.word(R.string.addon_link_failed), "err") }
     }
 
     fun openOnline(url: String) {
@@ -136,7 +137,7 @@ fun AppleAddonDashboardScreen(
     fun copyText(text: String) {
         if (text.isBlank()) return
         clipboard.setText(AnnotatedString(text))
-        emitToast(context.getString(R.string.addon_manifest_copied), "ok")
+        emitToast(context.word(R.string.addon_manifest_copied), "ok")
     }
 
     fun showManifest(url: String) {
@@ -155,7 +156,7 @@ fun AppleAddonDashboardScreen(
             val fresh = AppleAddonDashboard.fetchState(token)
             applyState(fresh)
             loadError = null
-            if (notify) emitToast(context.getString(R.string.addon_refreshed), "ok")
+            if (notify) emitToast(context.word(R.string.addon_refreshed), "ok")
             true
         } catch (e: Exception) {
             val message = AddonOffline.explain(context, e, R.string.addon_refresh_failed)
@@ -185,7 +186,7 @@ fun AppleAddonDashboardScreen(
                 AppleAddonDashboard.rotateManifest(token)
                 runCatching { AppAuth.refresh(context) }
                 fetchAndApply(false)
-                emitToast(context.getString(R.string.addon_new_link_ready), "ok")
+                emitToast(context.word(R.string.addon_new_link_ready), "ok")
             } catch (e: Exception) {
                 emitToast(AddonOffline.explain(context, e, R.string.addon_rotate_failed), "err")
             } finally {
@@ -198,17 +199,17 @@ fun AppleAddonDashboardScreen(
         if (!online()) return
         val current = state
         if (current?.active != true || current.configToken.isBlank()) {
-            emitToast(context.getString(R.string.addon_activate_first), "err")
+            emitToast(context.word(R.string.addon_activate_first), "err")
             return
         }
         if (appleId.isBlank() || applePassword.isBlank()) {
-            status1Text = context.getString(R.string.addon_id_password_needed)
+            status1Text = context.word(R.string.addon_id_password_needed)
             status1Kind = "err"
             return
         }
         scope.launch {
             sendCodeBusy = true
-            status1Text = context.getString(R.string.addon_login_starting)
+            status1Text = context.word(R.string.addon_login_starting)
             status1Kind = "warn"
             try {
                 AppleAddonDashboard.portalStartApple(
@@ -218,7 +219,7 @@ fun AppleAddonDashboardScreen(
                 )
                 applePassword = ""
                 appleStep = 1
-                status1Text = context.getString(R.string.addon_login_checking)
+                status1Text = context.word(R.string.addon_login_checking)
                 status1Kind = "warn"
                 applePollKick++
             } catch (e: Exception) {
@@ -238,17 +239,17 @@ fun AppleAddonDashboardScreen(
         val clean = twofaCode.filter { it.isDigit() }.take(6)
         twofaCode = clean
         if (clean.length != 6) {
-            status2Text = context.getString(R.string.addon_code_six)
+            status2Text = context.word(R.string.addon_code_six)
             status2Kind = "err"
             return
         }
         scope.launch {
             verifyBusy = true
-            status2Text = context.getString(R.string.addon_code_sending)
+            status2Text = context.word(R.string.addon_code_sending)
             status2Kind = "warn"
             try {
                 AppleAddonDashboard.portalSubmit2fa(current.configToken, clean)
-                status2Text = context.getString(R.string.addon_code_sent)
+                status2Text = context.word(R.string.addon_code_sent)
                 status2Kind = "warn"
                 applePollKick++
             } catch (e: Exception) {
@@ -264,19 +265,19 @@ fun AppleAddonDashboardScreen(
         if (!online()) return
         val current = state
         if (current?.active != true || current.configToken.isBlank()) {
-            emitToast(context.getString(R.string.addon_activate_first), "err")
+            emitToast(context.word(R.string.addon_activate_first), "err")
             return
         }
         scope.launch {
             getAddonBusy = true
-            status3Text = context.getString(R.string.addon_manifest_making)
+            status3Text = context.word(R.string.addon_manifest_making)
             status3Kind = "warn"
             try {
                 val manifest = AppleAddonDashboard.portalGenerate(current.configToken)
                 if (manifest.isNotBlank()) showManifest(manifest)
-                status3Text = context.getString(R.string.addon_manifest_made)
+                status3Text = context.word(R.string.addon_manifest_made)
                 status3Kind = "ok"
-                emitToast(context.getString(R.string.addon_manifest_ready), "ok")
+                emitToast(context.word(R.string.addon_manifest_ready), "ok")
                 refreshState()
             } catch (e: Exception) {
                 status3Text = AddonOffline.explain(context, e, R.string.addon_manifest_failed)
@@ -291,7 +292,7 @@ fun AppleAddonDashboardScreen(
     LaunchedEffect(Unit) {
         if (AppAuth.session.value == null) {
             loading = false
-            loadError = context.getString(R.string.addon_sign_in_again)
+            loadError = context.word(R.string.addon_sign_in_again)
             return@LaunchedEffect
         }
         runCatching { AppAuth.refresh(context) }
@@ -339,30 +340,30 @@ fun AppleAddonDashboardScreen(
                     "idle" -> {
                         if (!current.appleLinked) {
                             appleStep = 1
-                            status1Text = context.getString(R.string.addon_waiting_apple_id)
+                            status1Text = context.word(R.string.addon_waiting_apple_id)
                             status1Kind = ""
                         }
                     }
                     "waiting_2fa" -> {
                         if (!current.appleLinked) appleStep = 2
-                        status2Text = data.message.ifBlank { context.getString(R.string.addon_code_enter) }
+                        status2Text = data.message.ifBlank { context.word(R.string.addon_code_enter) }
                         status2Kind = "warn"
                     }
                     "starting", "authenticating" -> {
                         if (!current.appleLinked) appleStep = 1
-                        status1Text = data.message.ifBlank { context.getString(R.string.addon_login_checking) }
+                        status1Text = data.message.ifBlank { context.word(R.string.addon_login_checking) }
                         status1Kind = "warn"
                     }
                     "success" -> {
                         if (!current.appleLinked) appleStep = 3
-                        status3Text = data.message.ifBlank { context.getString(R.string.addon_login_complete) }
+                        status3Text = data.message.ifBlank { context.word(R.string.addon_login_complete) }
                         status3Kind = "ok"
                         if (data.manifestUrl.isNotBlank()) showManifest(data.manifestUrl)
                         break
                     }
                     "failed" -> {
                         if (!current.appleLinked) appleStep = 1
-                        status1Text = data.message.ifBlank { context.getString(R.string.addon_login_failed) }
+                        status1Text = data.message.ifBlank { context.word(R.string.addon_login_failed) }
                         status1Kind = "err"
                         break
                     }

@@ -6,7 +6,7 @@ import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.ui.durationText
 import com.music.bitchord.R
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -316,7 +316,7 @@ internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit
         ) {
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.close),
+                contentDescription = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.close),
                 tint = Color.White,
             )
         }

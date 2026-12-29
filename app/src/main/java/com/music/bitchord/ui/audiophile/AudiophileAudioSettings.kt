@@ -241,7 +241,7 @@ fun AudiophileAudioSettingsScreen(
                     onQueryChange = { searchQuery = it },
                     onSubmit = {},
                     focusRequester = searchFocus,
-                    placeholder = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings_search_hint),
+                    placeholder = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.settings_search_hint),
                     modifier = Modifier
                         .padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
                         .onFocusChanged { if (it.hasFocus) searchWanted[0] = true },

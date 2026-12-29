@@ -33,7 +33,7 @@ class SourceUpgradeCandidatesTest {
 
     @Test
     fun `the source already serving the track is left out`() {
-        val serving = FakeSource("ext-apple", SourceKind.MODULE)
+        val serving = FakeSource("ext-apple", SourceKind.ADDON)
         val other = FakeSource("addon-1", SourceKind.ADDON)
         val pool = SourceResolver.upgradeCandidates(
             candidates = listOf(other, serving),
@@ -46,7 +46,7 @@ class SourceUpgradeCandidatesTest {
 
     @Test
     fun `the source already serving the track is asked again`() {
-        val serving = FakeSource("ext-apple", SourceKind.MODULE)
+        val serving = FakeSource("ext-apple", SourceKind.ADDON)
         val other = FakeSource("addon-1", SourceKind.ADDON)
         val pool = SourceResolver.upgradeCandidates(
             candidates = listOf(other, serving),
@@ -65,7 +65,7 @@ class SourceUpgradeCandidatesTest {
         // ranked below YouTube is not in it, and was never in it — so leaving
         // it out made "Upgrade quality" do nothing on every track an
         // extension was serving.
-        val extension = FakeSource("ext-apple", SourceKind.MODULE)
+        val extension = FakeSource("ext-apple", SourceKind.ADDON)
         val pool = SourceResolver.upgradeCandidates(
             candidates = emptyList(),
             active = listOf(extension),
@@ -79,7 +79,7 @@ class SourceUpgradeCandidatesTest {
     fun `a source that is not enabled is not asked again`() {
         // The serving source is remembered by its id, which survives the
         // source being switched off. A disabled source is not asked.
-        val serving = FakeSource("ext-apple", SourceKind.MODULE)
+        val serving = FakeSource("ext-apple", SourceKind.ADDON)
         val pool = SourceResolver.upgradeCandidates(
             candidates = emptyList(),
             active = emptyList(),

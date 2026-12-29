@@ -1,7 +1,7 @@
 package com.music.bitchord.ui.components
 
 import com.music.bitchord.R
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.music.bitchord.ui.motion.letsTouchesThrough

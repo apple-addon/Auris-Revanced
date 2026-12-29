@@ -67,7 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -106,6 +106,7 @@ import com.music.bitchord.data.apple.PlanOrder
 import com.music.bitchord.data.apple.PlanPay
 import com.music.bitchord.data.apple.planMove
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.words.word
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -150,12 +151,12 @@ private class SitePayServer(private val context: Context) : PayServer {
     private fun token(): String {
         AddonOffline.reason(context)?.let { throw AddonDashboardException(it) }
         return AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() }
-            ?: throw AddonDashboardException(context.getString(R.string.plans_sign_in_again))
+            ?: throw AddonDashboardException(context.word(R.string.plans_sign_in_again))
     }
 
     override suspend fun reserveUpi(tier: String, months: Int): AddonUpiReservation =
         AppleAddonDashboard.reserveUpi(token(), tier, months).also {
-            if (it.upiLink.isBlank()) throw AddonDashboardException(context.getString(R.string.plans_no_upi))
+            if (it.upiLink.isBlank()) throw AddonDashboardException(context.word(R.string.plans_no_upi))
         }
 
     override suspend fun upiPaid(held: AddonUpiReservation) = AppleAddonDashboard.upiPaid(token(), held)
@@ -268,7 +269,7 @@ fun AddonPlansScreen(
 
     fun copy(text: String, said: Int) {
         clipboard.setText(AnnotatedString(text))
-        say(context.getString(said))
+        say(context.word(said))
     }
 
     // "Tell me" while a plan is closed; a second tap takes it back.
@@ -277,7 +278,7 @@ fun AddonPlansScreen(
         working = true
         try {
             AppleAddonDashboard.tellMe(AppAuth.session.value?.sessionToken.orEmpty(), plan.tier.takeUnless { wished }, months)
-            say(context.getString(if (wished) R.string.plans_tell_undone else R.string.plans_tell_done))
+            say(context.word(if (wished) R.string.plans_tell_undone else R.string.plans_tell_done))
             refreshPlan()
         } catch (e: CancellationException) {
             throw e
@@ -295,7 +296,7 @@ fun AddonPlansScreen(
             AppleAddonDashboard.startTrial(AppAuth.session.value?.sessionToken.orEmpty())
             AppAuth.refresh(context, quiet = true)
             refreshPlan()
-            say(context.getString(R.string.plans_trial_ready))
+            say(context.word(R.string.plans_trial_ready))
             onOpenAccount()
         } catch (e: CancellationException) {
             throw e
@@ -336,7 +337,7 @@ fun AddonPlansScreen(
                     openUpi = {
                         upi?.let { now ->
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(now.held.upiLink))) }
-                                .onFailure { say(context.getString(R.string.plans_no_upi_app)) }
+                                .onFailure { say(context.word(R.string.plans_no_upi_app)) }
                         }
                     },
                     copyId = { upi?.let { copy(it.held.upiId, R.string.plans_upi_copied) } },

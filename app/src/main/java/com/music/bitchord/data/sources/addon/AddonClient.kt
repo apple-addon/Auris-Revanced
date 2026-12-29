@@ -20,10 +20,7 @@ import java.util.concurrent.TimeUnit
  * One addon server, and every question this app knows how to ask it.
  *
  * Three endpoints, all GETs returning JSON, none of them executing anything on
- * this side. Compare [ModuleManager][com.music.bitchord.data.sources.module.ModuleManager],
- * which has to fetch an index, download a JavaScript file per entry and stand
- * up a QuickJS interpreter to ask the same two questions — the whole of that
- * apparatus is what this protocol replaces with a URL.
+ * this side.
  *
  * One instance is held per configured source, so the manifest and the answers
  * shaped by it survive across tracks. Everything is shared through
@@ -490,7 +487,7 @@ class AddonClient(rawBaseUrl: String) {
      *    Atmos-capable addon into a miss. `auto` is try-Atmos-then-stereo.
      *  - **It is asked for, not asserted.** The gate is the same one the
      *    playback side enforces in
-     *    [ModuleSource.unplayable][com.music.bitchord.data.sources.ModuleSource.unplayable],
+     *    [StreamRules.unplayable][com.music.bitchord.data.sources.StreamRules.unplayable],
      *    so an addon is only ever offered Atmos when an Atmos answer would
      *    actually be accepted.
      *  - **It is set, never merely filled in.** This used to be

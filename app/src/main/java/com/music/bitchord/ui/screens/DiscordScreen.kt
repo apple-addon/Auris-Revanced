@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +72,7 @@ import com.music.bitchord.ui.components.DiscordTokenAlert
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.components.TextValueAlert
 import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.words.word
 import com.my.kizzy.rpc.KizzyRPC
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
@@ -945,4 +946,4 @@ private fun ButtonEditorAlert(
 /** The app's own label, minus the dev flavor's suffix. Matches [DiscordRPC]. */
 @Composable
 private fun appName(): String =
-    LocalContext.current.getString(R.string.app_name).removeSuffix(" Dev")
+    LocalContext.current.word(R.string.app_name).removeSuffix(" Dev")

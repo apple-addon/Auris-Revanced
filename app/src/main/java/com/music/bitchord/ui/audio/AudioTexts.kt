@@ -1,9 +1,10 @@
 package com.music.bitchord.ui.audio
 
+import com.music.bitchord.words.word
 import com.music.bitchord.ui.inOrder
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import com.music.bitchord.R
 
 /**
@@ -12,8 +13,8 @@ import com.music.bitchord.R
  * These pages are built from option names and status lines that live in the
  * audio code in English, so the shared rows, chips and knobs look each text up
  * here as they draw it. A text that is not listed (a device's name, "DSD128",
- * "48 kHz") is shown as it is. New texts go into [AUDIO_TEXTS] and all three
- * strings.xml files; `AudioTextsTest` fails until they do.
+ * "48 kHz") is shown as it is. New texts go into [AUDIO_TEXTS],
+ * `values/strings.xml` and every file of `src/main/words`; `AudioTextsTest` fails until they do.
  */
 @Composable
 internal fun audioText(english: String, vararg values: Any): String {
@@ -32,8 +33,8 @@ internal fun audioText(context: Context, english: String, vararg values: Any): S
     val id = AUDIO_TEXTS[english]
     return when {
         id == null -> if (values.isEmpty()) english else english.format(*values)
-        values.isEmpty() -> context.getString(id)
-        else -> context.getString(id, *values)
+        values.isEmpty() -> context.word(id)
+        else -> context.word(id, *values)
     }
 }
 
@@ -65,7 +66,6 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "App icon" to R.string.app_icon,
     "Graphics preset" to R.string.sound_graphics_preset,
     "Backup & restore" to R.string.sound_backup_and_restore,
-    "Music on this phone" to R.string.sound_music_on_this_phone,
     "Cache" to R.string.sound_header_cache,
     "Library" to R.string.sound_header_library,
     "Hide music" to R.string.sound_hide_music,

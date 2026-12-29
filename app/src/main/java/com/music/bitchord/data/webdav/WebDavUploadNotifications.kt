@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.words.word
+import com.music.bitchord.words.words
 
 /**
  * The shade presence for uploads, shaped like the download one: an ongoing
@@ -28,18 +30,18 @@ object WebDavUploadNotifications {
     ) {
         val percent = fraction?.times(100)?.toInt() ?: 0
         val title = when {
-            runningCount > 1 -> context.resources.getQuantityString(
+            runningCount > 1 -> context.words(
                 R.plurals.uploading_song_count, runningCount, runningCount,
             )
-            else -> current?.title ?: context.getString(R.string.upload_notification_title)
+            else -> current?.title ?: context.word(R.string.upload_notification_title)
         }
         val text = when {
-            runningCount > 1 && queuedCount > 0 -> context.getString(
+            runningCount > 1 && queuedCount > 0 -> context.word(
                 R.string.upload_notification_queued, current?.title.orEmpty(), queuedCount,
             )
             runningCount > 1 -> current?.title.orEmpty()
-            current == null -> context.getString(R.string.download_notification_starting)
-            queuedCount > 0 -> context.getString(
+            current == null -> context.word(R.string.download_notification_starting)
+            queuedCount > 0 -> context.word(
                 R.string.upload_notification_queued, current.artist, queuedCount,
             )
             else -> current.artist
@@ -62,9 +64,9 @@ object WebDavUploadNotifications {
     fun postDone(context: Context, summary: WebDavUploads.Summary) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_logo)
-            .setContentTitle(context.getString(R.string.upload_channel_name))
+            .setContentTitle(context.word(R.string.upload_channel_name))
             .setContentText(
-                context.getString(
+                context.word(
                     R.string.webdav_upload_summary,
                     summary.uploaded,
                     summary.skipped,
@@ -91,10 +93,10 @@ object WebDavUploadNotifications {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    context.getString(R.string.upload_channel_name),
+                    context.word(R.string.upload_channel_name),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = context.getString(R.string.upload_channel_description)
+                    description = context.word(R.string.upload_channel_description)
                     setShowBadge(false)
                 },
             )

@@ -30,11 +30,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonSetting
 import com.music.bitchord.ui.components.EditorField
+import com.music.bitchord.words.word
 import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -68,7 +69,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -423,12 +424,12 @@ private fun RemoteLibrarySection(
                     scope.launch {
                         onTest().fold(
                             onSuccess = {
-                                testResult = context.getString(R.string.connected)
+                                testResult = context.word(R.string.connected)
                             },
                             onFailure = {
-                                testResult = context.getString(
+                                testResult = context.word(
                                     testFailedRes,
-                                    it.message ?: context.getString(R.string.failed),
+                                    it.message ?: context.word(R.string.failed),
                                 )
                             },
                         )
@@ -804,8 +805,6 @@ private fun SourceRow(
         Icon(
             imageVector = when (config.kind) {
                 SourceKind.ADDON -> Icons.Rounded.Extension
-                SourceKind.CUSTOM_MODULE -> Icons.Rounded.Extension
-                SourceKind.MODULE -> Icons.Rounded.Extension
                 SourceKind.YOUTUBE -> Icons.Rounded.PlayCircle
             },
             contentDescription = null,
@@ -881,7 +880,7 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     // describes a request that was never made. The switch answers the question
     // the line was asking.
     !enabled -> stringResource(
-        if (kind.isUserAdded || kind == SourceKind.MODULE) {
+        if (kind.isUserAdded) {
             R.string.source_addon_turned_off
         } else {
             R.string.source_turned_off

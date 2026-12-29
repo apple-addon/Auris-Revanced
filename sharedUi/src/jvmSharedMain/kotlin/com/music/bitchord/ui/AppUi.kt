@@ -36,6 +36,13 @@ interface AppUiHost {
     /** Video ids of the tracks already downloaded, for the mark on their rows. */
     @Composable
     fun downloadedIds(): Set<String>
+
+    /**
+     * One of the shared screens' texts in the app's language, by its name in `composeResources/values/strings.xml`; a list
+     * of texts comes as one, see [com.music.bitchord.ui.words.WORDS_APART]. Null leaves it to the English one.
+     */
+    @Composable
+    fun word(name: String): String?
 }
 
 object AppUi {
@@ -45,6 +52,9 @@ object AppUi {
     fun install(host: AppUiHost) {
         installed = host
     }
+
+    @Composable
+    internal fun wordOf(name: String): String? = installed?.word(name)
 
     val host: AppUiHost
         get() = checkNotNull(installed) { "AppUi.install was not called" }

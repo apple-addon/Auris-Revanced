@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.words.word
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +18,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.music.bitchord.ui.components.AppSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import com.music.bitchord.words.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -60,11 +61,10 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
     DisposableEffect(Unit) { onDispose { LogFile.clear(context) } }
     val title = stringResource(R.string.system_log_title)
     val shareLabel = stringResource(R.string.system_log_share)
-    ModalBottomSheet(
+    AppSheet(
         onDismissRequest = onDismiss,
         // Half open, a small phone or one on its side showed the first row and no sign of the others.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
@@ -112,7 +112,7 @@ internal fun SystemLogSheet(onDismiss: () -> Unit) {
                             scope.launch {
                                 val sent = SupportInbox.sendLog(it)
                                 AppNotice.say(
-                                    context.getString(
+                                    context.word(
                                         when (sent) {
                                             SupportInbox.LogSent.YES -> R.string.system_log_sent
                                             SupportInbox.LogSent.ENOUGH_TODAY -> R.string.system_log_enough_today

@@ -19,7 +19,7 @@ class ReplayWordsTest {
     @Test
     fun `every language has its stars in pairs and all the numbers`() {
         val sentence = Regex("<string name=\"(replay_line_\\w+)\">(.*?)</string>")
-        val files = listOf("values", "values-hi", "values-ur").map { File("src/main/res/$it/strings.xml").readText() }
+        val files = (listOf(File("src/main/res/values/strings.xml")) + File("src/main/words").listFiles().orEmpty().filter { it.isFile }).map { it.readText() }
         val english = sentence.findAll(files[0]).associate { it.groupValues[1] to it.groupValues[2] }
         assertEquals(8, english.size)
         files.forEach { file ->
