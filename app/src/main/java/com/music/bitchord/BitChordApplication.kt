@@ -11,6 +11,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.CrashLog
@@ -527,6 +528,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // it scrolls; a short fade reads as them developing. Shorter than
             // the page's own arrival, so a list is whole when it stands still.
             .crossfade(120)
+            // Windows' Android died in its own graphics driver while a cover went into the graphics memory (2026-12-29).
+            .allowHardware(!com.music.bitchord.data.account.Devices.isWindows(android.os.Build.MODEL.orEmpty()))
             .build()
 
     companion object {
