@@ -6037,6 +6037,7 @@ private fun RootPage(
     // New's ordered elements and its refresh state.
     val appleBrowseState by viewModel.appleBrowse.collectAsStateWithLifecycle()
     val appleBrowseElements by viewModel.appleBrowseElements.collectAsStateWithLifecycle()
+    val appleHomeElements by viewModel.appleHomeElements.collectAsStateWithLifecycle()
     val appleBrowseRefreshing by viewModel.appleBrowseRefreshing.collectAsStateWithLifecycle()
     // Apple's own library, for the Library page under Apple's look.
     val appleLibraryState by viewModel.appleLibrary.collectAsStateWithLifecycle()
@@ -7115,30 +7116,58 @@ private fun RootPage(
             // catalogue.
             // A fresh page waits while a finger is on the list (PageHold).
             val homeHold = remember { PageHold() }
-            val homeShown = homeHold.held(homeWithFlow, scroll.home)
-            Box(Modifier.fillMaxSize().holdOnTouch(homeHold)) { AppleHomeScreen(
-                state = homeShown,
-                listState = scroll.home,
-                currentSong = player.song,
-                isPlaying = player.isPlaying,
-                title = stringResource(R.string.home),
-                onItemClick = onHomeItemClick,
-                onItemLongPress = pageActions.onShelfLongPress,
-                onShelfHeaderClick = { shelf ->
-                    viewModel.openShelfPage(shelf)
-                    if (shelf.roomId.isBlank()) sheets.detailActiveShelf = shelf
-                },
-                onRetry = {
-                    pageScope.launch {
-                        if (AppAuth.session.value?.active != true) AppAuth.refresh(context)
-                        viewModel.loadHome()
-                    }
-                },
-                refreshing = MainViewModel.Feed.HOME in refreshing,
-                onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
-                pullState = scroll.homePull,
-                contentPadding = listPadding,
-            ) }
+            val (homeShown, homeElementsShown) = homeHold.held(homeWithFlow to appleHomeElements, scroll.home)
+            Box(Modifier.fillMaxSize().holdOnTouch(homeHold)) {
+                if (homeElementsShown.isNotEmpty()) AppleBrowseScreen(
+                    state = homeShown,
+                    listState = scroll.home,
+                    onItemClick = onHomeItemClick,
+                    onItemLongPress = pageActions.onShelfLongPress,
+                    elements = homeElementsShown,
+                    onLinkClick = { link ->
+                        if (!viewModel.openAppleEditorialLink(link, radio = false)) {
+                            Toast.makeText(context, context.word(R.string.apple_destination_unsupported), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onShelfHeaderClick = { shelf ->
+                        viewModel.openShelfPage(shelf)
+                        if (shelf.roomId.isBlank()) sheets.detailActiveShelf = shelf
+                    },
+                    onRetry = {
+                        pageScope.launch {
+                            if (AppAuth.session.value?.active != true) AppAuth.refresh(context)
+                            viewModel.loadHome()
+                        }
+                    },
+                    refreshing = MainViewModel.Feed.HOME in refreshing,
+                    onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+                    pullState = scroll.homePull,
+                    contentPadding = listPadding,
+                    title = stringResource(R.string.home),
+                ) else AppleHomeScreen(
+                    state = homeShown,
+                    listState = scroll.home,
+                    currentSong = player.song,
+                    isPlaying = player.isPlaying,
+                    title = stringResource(R.string.home),
+                    onItemClick = onHomeItemClick,
+                    onItemLongPress = pageActions.onShelfLongPress,
+                    onShelfHeaderClick = { shelf ->
+                        viewModel.openShelfPage(shelf)
+                        if (shelf.roomId.isBlank()) sheets.detailActiveShelf = shelf
+                    },
+                    onRetry = {
+                        pageScope.launch {
+                            if (AppAuth.session.value?.active != true) AppAuth.refresh(context)
+                            viewModel.loadHome()
+                        }
+                    },
+                    refreshing = MainViewModel.Feed.HOME in refreshing,
+                    onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+                    pullState = scroll.homePull,
+                    contentPadding = listPadding,
+                )
+            }
         }
         TAB_APPLE_NEW -> {
             val newHold = remember { PageHold() }

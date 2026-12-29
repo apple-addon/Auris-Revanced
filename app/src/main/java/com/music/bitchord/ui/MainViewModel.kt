@@ -190,6 +190,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
     val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
 
+    /** A chosen country catalogue's full Apple editorial page for Home. */
+    private val _appleHomeElements =
+        MutableStateFlow<List<com.music.bitchord.data.model.AppleEditorialElement>>(emptyList())
+    val appleHomeElements: StateFlow<List<com.music.bitchord.data.model.AppleEditorialElement>> =
+        _appleHomeElements.asStateFlow()
+
     /**
      * The feed as it came, in the feed's own order.
      *
@@ -1564,12 +1570,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return viewModelScope.async {
             try {
                 val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@async false
-                val shelves = com.music.bitchord.data.apple.AppleSources.home(handle, refresh = true)
+                val content = com.music.bitchord.data.apple.AppleSources.homeContent(handle, refresh = true)
                     .getOrNull() ?: return@async false
+                val shelves = content.shelves
                 if (shelves.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@async false
                 appleHomeLiveGeneration = generation.toLong()
-                if (shelves == _homeRaw.value) return@async true
+                if (shelves == _homeRaw.value && content.elements == _appleHomeElements.value) return@async true
                 _homeRaw.value = shelves
+                _appleHomeElements.value = content.elements
                 publishHome()
                 keepHomeCache(identity, generation, homeCacheOwner(identity))
                 true
@@ -4949,8 +4957,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        com.music.bitchord.data.apple.AppleSources.home(handle, refresh = refresh)
-            .onSuccess { shelves ->
+        com.music.bitchord.data.apple.AppleSources.homeContent(handle, refresh = refresh)
+            .onSuccess { content ->
+                val shelves = content.shelves
                 if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                 if (shelves.isEmpty()) {
                     if ((_home.value as? UiState.Success)?.data.isNullOrEmpty()) {
@@ -4965,6 +4974,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Replacement, not append/deduplicate: Apple's response is the
                 // whole page, and two real groups may legitimately share a title.
                 _homeRaw.value = shelves
+                _appleHomeElements.value = content.elements
                 homeCachedRaw = null
                 _homeShowingCached.value = false
                 publishHome()

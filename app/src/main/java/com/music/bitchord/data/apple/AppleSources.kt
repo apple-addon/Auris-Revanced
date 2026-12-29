@@ -28,6 +28,11 @@ internal data class AppleBrowseContent(
     val elements: List<AppleEditorialElement>,
 )
 
+internal data class AppleHomeContent(
+    val shelves: List<HomeShelf>,
+    val elements: List<AppleEditorialElement>,
+)
+
 internal data class AppleDestinationContent(
     val title: String,
     val elements: List<AppleEditorialElement>,
@@ -146,9 +151,9 @@ internal object AppleSources {
      * Apple's own order is kept. It is the order Apple's app draws, and the
      * order it draws it in is a large part of what it looks like.
      */
-    suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
+    suspend fun homeContent(handle: Handle, refresh: Boolean = false): Result<AppleHomeContent> =
         AppleCatalogue.home(handle.baseUrl, refresh = refresh).map { home ->
-            home.shelves.mapNotNull { shelf ->
+            val shelves = home.shelves.mapNotNull { shelf ->
                 val items = shelf.items.explicitFirst().mapNotNull { item -> item.shelfItem(handle.configId) }
                 if (items.isEmpty()) null
                 else HomeShelf(
@@ -160,7 +165,20 @@ internal object AppleSources {
                     roomId = shelf.roomId,
                 )
             }
+            val elements = if (home.elements.isNotEmpty()) {
+                AppleEditorialPage(
+                    page = home.page,
+                    heroes = home.heroes,
+                    elements = home.elements,
+                ).orderedElements(handle)
+            } else {
+                emptyList()
+            }
+            AppleHomeContent(shelves = shelves, elements = elements)
         }
+
+    suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
+        homeContent(handle, refresh).map { it.shelves }
 
     /**
      * One library collection — playlists, albums or songs — as rows.
