@@ -4066,7 +4066,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** @see autoplayEnabledFor — shared with the player, which draws the toggle. */
     private fun autoplayEnabled(party: ListenTogether.State): Boolean =
-        autoplayEnabledFor(party, AppSettings.autoplay.value)
+        autoplayEnabledFor(party, com.music.bitchord.playback.autoplayWanted())
 
     /**
      * Takes back what AutoPlay queued and hasn't played yet — what switching

@@ -151,7 +151,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     internal fun restShows(): Float {
         val flight = flight ?: return 1f
         val t = 1f - place().coerceIn(0f, 1f)
-        return if (flight.returning) smooth(0.7f, 1f, t) else smooth(0.36f, 0.84f, t)
+        return if (flight.returning) smooth(WORDS_GO, 1f, t) else smooth(0.36f, 0.84f, t)
     }
 
     /** How much lower that rest stands while the cover and its words are on their way: under them, as at the end. */
@@ -333,7 +333,7 @@ internal class Flight(
         // One piece with the cover: at its distance and its size.
         val away = rect.width / to.width
         val by = if (returning && fullWidth > 0f) rect.width / fullWidth else away
-        val named = if (returning) smooth(0.62f, 0.95f, t) else smooth(0.3f, 0.8f, t)
+        val named = if (returning) smooth(WORDS_GO, 0.98f, t) else smooth(0.3f, 0.8f, t)
         for ((name, layer) in nameLayers) {
             val now = (if (returning && name.last != null) name.last else name.rest()?.also { name.last = it }) ?: continue
             if (layer.size.width == 0) continue
@@ -385,6 +385,12 @@ internal fun sameShape(card: Rect, head: Rect): Boolean {
  */
 internal fun drop(now: Rect, to: Rect, end: Float): Float =
     (now.top + (end - to.top) * (now.width / to.width) - end).coerceAtLeast(0f)
+
+/**
+ * By here on the way back a page's words are gone. The page behind can be read from about there on, and an album's name and
+ * Play button stood over the Library's cards for two frames, plain to see on a wide screen (2026-12-29).
+ */
+internal const val WORDS_GO = 0.76f
 
 internal fun smooth(from: Float, to: Float, t: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 

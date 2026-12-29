@@ -39,6 +39,9 @@ object PagePalettes {
         return fill.takeIf { it != Color.Unspecified && it != appBackground }
     }
 
+    /** The colour the page under [pageKey] shows now, when it has one of its own. */
+    fun ownFill(pageKey: String): Color = liveFill.entries.firstOrNull { pageKey.endsWith(it.key) }?.value ?: Color.Unspecified
+
     /** Open pages whose fill is dark while the app is in light mode. */
     val darkUnderBar = mutableStateMapOf<String, Boolean>()
 }
