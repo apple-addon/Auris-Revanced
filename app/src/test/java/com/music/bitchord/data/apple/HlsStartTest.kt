@@ -62,4 +62,21 @@ class HlsStartTest {
         assertEquals("https://v.example/2622.m3u8", start.pick(video)!!.variant.uri)
         assertNull(start.pick("#EXTM3U\n#EXTINF:6,\nhttps://v.example/1.m4s\n"))
     }
+
+    @Test
+    fun `the sound the viewer hears films in is fetched ahead, not the film's own`() {
+        fun sound(group: String, tag: String, channels: String, more: String = "") =
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"$group\",NAME=\"$tag\",LANGUAGE=\"$tag\",CHANNELS=\"$channels\"$more,URI=\"https://v.example/$group-$tag.m3u8\""
+        val film = listOf(
+            sound("atmos", "en", "16/JOC", ",DEFAULT=YES"), sound("atmos", "hi", "16/JOC"),
+            sound("plain", "en", "2", ",DEFAULT=YES"), sound("plain", "hi", "2"), sound("plain", "ta", "2"),
+            picture(14_000, "3840x1606", "hvc1.2.4.L150", "atmos"),
+        ).joinToString("\n")
+        fun ahead(heard: HlsStart.Heard?) = HlsStart(30_000_000, 1080 to 2340, heard = heard).pick(film)!!.audio
+        assertEquals("https://v.example/atmos-en.m3u8", ahead(null))
+        assertEquals("https://v.example/plain-en.m3u8", ahead(HlsStart.Heard("", SoundFormat.STEREO)))
+        assertEquals("https://v.example/atmos-hi.m3u8", ahead(HlsStart.Heard("hi-IN", null)))
+        assertEquals("https://v.example/plain-ta.m3u8", ahead(HlsStart.Heard("ta", SoundFormat.ATMOS)))
+        assertEquals("not in this film", "https://v.example/atmos-en.m3u8", ahead(HlsStart.Heard("fr", null)))
+    }
 }

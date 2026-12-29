@@ -311,6 +311,7 @@ fun AppleTvPlayerDialog(
     onLicenceRefused: (() -> Boolean)? = null,
     onTooHeavy: ((Long) -> Unit)? = null,
     onChangeFormat: ((String, Long) -> Unit)? = null,
+    onOtherSize: ((Long, List<String>) -> Unit)? = null,
     /** The same title once more, after room was made for it among the devices that play. */
     onAgain: () -> Unit = {},
 ) {
@@ -371,6 +372,7 @@ fun AppleTvPlayerDialog(
                     onLicenceRefused = onLicenceRefused,
                     onTooHeavy = onTooHeavy,
                     onChangeFormat = onChangeFormat,
+                    onOtherSize = onOtherSize,
                 )
             }
             VideoTurnAsked(onAgain = onAgain, onClose = onDismiss)
@@ -386,6 +388,7 @@ private fun TvVideoPlayer(
     onLicenceRefused: (() -> Boolean)?,
     onTooHeavy: ((Long) -> Unit)?,
     onChangeFormat: ((String, Long) -> Unit)?,
+    onOtherSize: ((Long, List<String>) -> Unit)?,
 ) {
     val title = playback.title.ifBlank { "Apple TV" }
     val subtitle = buildList {
@@ -393,7 +396,7 @@ private fun TvVideoPlayer(
         val season = playback.seasonNumber
         val number = playback.episodeNumber
         if (season != null && number != null) add("S$season E$number")
-        add(if (playback.licenseURL.isBlank()) "APPLE MUSIC" else "APPLE TV")
+        add(if (playback.licenseURL.isBlank() && playback.keysURL.isBlank() && playback.keys.isEmpty()) "APPLE MUSIC" else "APPLE TV")
     }.joinToString("  ·  ")
     AppleHlsVideoPlayer(
         playback = playback,
@@ -406,6 +409,7 @@ private fun TvVideoPlayer(
         onLicenceRefused = onLicenceRefused,
         onTooHeavy = onTooHeavy,
         onChangeFormat = onChangeFormat,
+        onOtherSize = onOtherSize,
     )
 }
 

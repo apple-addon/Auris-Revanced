@@ -1628,6 +1628,8 @@
     <string name="ui_all">Все</string>
     <string name="ui_playback_speed">Скорость воспроизведения</string>
     <string name="ui_video_format">Формат видео</string>
+    <string name="ui_audio_format">Формат звука</string>
+    <string name="ui_audio_language">Язык звука</string>
     <string name="ui_pins">Закреплённые</string>
     <string name="ui_recently_added">Недавно добавленные</string>
     <string name="ui_genres">Жанры</string>

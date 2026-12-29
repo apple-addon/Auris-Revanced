@@ -1628,6 +1628,8 @@
     <string name="ui_all">Tümü</string>
     <string name="ui_playback_speed">Oynatma hızı</string>
     <string name="ui_video_format">Video biçimi</string>
+    <string name="ui_audio_format">Ses biçimi</string>
+    <string name="ui_audio_language">Ses dili</string>
     <string name="ui_pins">Sabitlenenler</string>
     <string name="ui_recently_added">Son eklenenler</string>
     <string name="ui_genres">Türler</string>

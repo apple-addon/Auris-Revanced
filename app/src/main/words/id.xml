@@ -1628,6 +1628,8 @@
     <string name="ui_all">Semua</string>
     <string name="ui_playback_speed">Kecepatan putar</string>
     <string name="ui_video_format">Format video</string>
+    <string name="ui_audio_format">Format audio</string>
+    <string name="ui_audio_language">Bahasa audio</string>
     <string name="ui_pins">Disematkan</string>
     <string name="ui_recently_added">Baru ditambahkan</string>
     <string name="ui_genres">Genre</string>

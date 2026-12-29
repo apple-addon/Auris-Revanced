@@ -1628,6 +1628,8 @@
     <string name="ui_all">全部</string>
     <string name="ui_playback_speed">播放速度</string>
     <string name="ui_video_format">视频格式</string>
+    <string name="ui_audio_format">音频格式</string>
+    <string name="ui_audio_language">音频语言</string>
     <string name="ui_pins">置顶</string>
     <string name="ui_recently_added">最近添加</string>
     <string name="ui_genres">类型</string>

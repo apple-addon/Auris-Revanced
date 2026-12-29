@@ -1628,6 +1628,8 @@
     <string name="ui_all">Alle</string>
     <string name="ui_playback_speed">Wiedergabetempo</string>
     <string name="ui_video_format">Videoformat</string>
+    <string name="ui_audio_format">Audioformat</string>
+    <string name="ui_audio_language">Audiosprache</string>
     <string name="ui_pins">Angepinnt</string>
     <string name="ui_recently_added">Zuletzt hinzugefügt</string>
     <string name="ui_genres">Genres</string>

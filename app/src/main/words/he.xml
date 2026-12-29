@@ -1628,6 +1628,8 @@
     <string name="ui_all">הכול</string>
     <string name="ui_playback_speed">מהירות ניגון</string>
     <string name="ui_video_format">פורמט וידאו</string>
+    <string name="ui_audio_format">פורמט שמע</string>
+    <string name="ui_audio_language">שפת השמע</string>
     <string name="ui_pins">מוצמדים</string>
     <string name="ui_recently_added">נוספו לאחרונה</string>
     <string name="ui_genres">ז׳אנרים</string>
