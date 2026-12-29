@@ -467,6 +467,7 @@ open class MainActivity : AppCompatActivity() {
         // Recents shows the standard icon unless told otherwise. After the first frame: it is only a picture.
         window.decorView.post { AppIcon.current(this).let { if (it != AppIcon.BLACK_RED) AppIcon.wear(this, it) } }
         com.music.bitchord.ui.components.leaveRemovedLanguage()
+        com.music.bitchord.data.apple.CatalogueCountry.speaks(com.music.bitchord.ui.components.phoneLanguageTag())
         // A talk with the home screen that nobody waits for: well after the first page stands.
         lifecycleScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.delay(SHORTCUTS_AFTER_MS)

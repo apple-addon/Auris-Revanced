@@ -4905,7 +4905,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The name [HomeFeedCache] keeps this page under. */
-    private fun homeCatalogue(): String = MusicProvider.APPLE.name
+    private fun homeCatalogue(): String =
+        MusicProvider.APPLE.name + com.music.bitchord.data.apple.CatalogueCountry.home.let { if (it.isBlank()) "" else "@$it" }
 
     /** Whose page a kept home page is. Captured when a load starts. */
     private fun homeCacheOwner(identity: String?): String = identity ?: "guest"

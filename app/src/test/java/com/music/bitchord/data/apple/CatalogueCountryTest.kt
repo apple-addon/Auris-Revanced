@@ -36,6 +36,24 @@ class CatalogueCountryTest {
     }
 
     @Test
+    fun anotherCountryIsReadInTheAppsLanguage() {
+        com.music.bitchord.data.settings.AppSettings.run { appleCatalogueStorefront.value = "fr"; appleAccountStorefront.value = "in" }
+        try {
+            CatalogueCountry.speaks("en-GB"); assertEquals("fr", CatalogueCountry.of(listOf("browse", "page")))
+            CatalogueCountry.speaks("de"); assertEquals("fr-de", CatalogueCountry.of(listOf("browse", "page")))
+            assertEquals("fr-de", CatalogueCountry.ofKept("page-new")); assertEquals("in-de", CatalogueCountry.of(listOf("home")))
+            com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value = "in"
+            for ((phone, said) in listOf("hi-IN" to "in-hi", "ko" to "in-ko", "iw" to "in-he", "en-US" to "")) {
+                CatalogueCountry.speaks(phone); assertEquals(phone, said, CatalogueCountry.of(listOf("browse", "page")))
+            }
+            assertEquals("", CatalogueCountry.of(listOf("library", "albums")))
+        } finally {
+            CatalogueCountry.speaks("en")
+            com.music.bitchord.data.settings.AppSettings.run { appleCatalogueStorefront.value = ""; appleAccountStorefront.value = "" }
+        }
+    }
+
+    @Test
     fun onlyCataloguePagesNameACountry() {
         com.music.bitchord.data.settings.AppSettings.run {
             appleCatalogueStorefront.value = ""; appleCatalogueHere.value = "de"; appleAccountStorefront.value = "in"

@@ -57,6 +57,10 @@ const val LANGUAGE_HEADER = "X-Appix-Lang"
 
 fun appLanguageTag(): String = AppTexts.app?.let(Words::tag) ?: "en"
 
+/** The language chosen for this app, or else the phone's own, also one the app is not translated into. */
+fun phoneLanguageTag(): String = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+    ?: android.content.res.Resources.getSystem().configuration.locales.get(0)?.toLanguageTag() ?: "en"
+
 /** Puts a phone that had chosen a language the app does not have on English. */
 fun leaveRemovedLanguage() {
     val chosen = AppCompatDelegate.getApplicationLocales().get(0) ?: return
@@ -157,6 +161,7 @@ fun AppLanguageDialog(
                         language = language,
                         selected = language.tag == currentLanguage,
                         onClick = {
+                            com.music.bitchord.data.apple.CatalogueCountry.speaks(language.tag)
                             AppCompatDelegate.setApplicationLocales(
                                 LocaleListCompat.forLanguageTags(language.tag),
                             )

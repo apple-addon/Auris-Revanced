@@ -2,6 +2,7 @@ package com.music.bitchord.data.apple
 
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
@@ -24,16 +25,50 @@ object CatalogueCountry {
     internal fun shown(chosen: String, here: String, account: String): String =
         chosen.ifBlank { here }.takeIf { it != account }.orEmpty()
 
+    /**
+     * The language Apple's pages are read in, as in Apple's own app: the phone's, or the one chosen for this app. Every
+     * language Apple has, not only those the app itself is translated into (the user, 2026-12-30); a country that has not
+     * this one answers in its own. "" is English, which every country has.
+     */
+    private val language = MutableStateFlow("")
+
+    fun speaks(tag: String) {
+        // Android still says three languages by their old names.
+        val said = when (val code = tag.substringBefore('-').lowercase()) {
+            "iw" -> "he"
+            "in" -> "id"
+            "no", "nn" -> "nb"
+            else -> code
+        }
+        language.value = said.takeIf { it != "en" }.orEmpty()
+    }
+
+    /**
+     * Country and language in one word, as the addon and the kept pages know it: "fr", "fr-de" for a German phone that looks
+     * at France, "in-hi" for a Hindi one at home, "" where the account's own country is read in English.
+     */
+    internal fun named(country: String, language: String, account: String): String =
+        if (language.isBlank()) country else country.ifBlank { account }.let { if (it.isBlank()) "" else "$it-$language" }
+
     val now: String
-        get() = shown(
-            AppSettings.appleCatalogueStorefront.value,
-            AppSettings.appleCatalogueHere.value,
+        get() = named(
+            shown(
+                AppSettings.appleCatalogueStorefront.value,
+                AppSettings.appleCatalogueHere.value,
+                AppSettings.appleAccountStorefront.value,
+            ),
+            language.value,
             AppSettings.appleAccountStorefront.value,
         )
+
+    /** Home and the recommendations: always the account's own country, in the phone's language. */
+    val home: String
+        get() = named("", language.value, AppSettings.appleAccountStorefront.value)
 
     /** The country a request names; "" where it changes nothing. */
     internal fun of(segments: List<String>): String = when (segments.firstOrNull()) {
         "browse", "catalog", "charts", "radio", "search", "suggest" -> now
+        "home", "recommendations" -> home
         "tv" -> if (segments.getOrNull(1) == "music-video") now else ""
         else -> ""
     }
@@ -49,7 +84,8 @@ object CatalogueCountry {
         AppSettings.appleCatalogueStorefront,
         AppSettings.appleCatalogueHere,
         AppSettings.appleAccountStorefront,
-    ) { chosen, here, account -> shown(chosen, here, account) }.distinctUntilChanged()
+        language,
+    ) { chosen, here, account, language -> named(shown(chosen, here, account), language, account) }.distinctUntilChanged()
 
     private val asking = Mutex()
     private val asked = java.util.Collections.synchronizedSet(mutableSetOf<String>())
