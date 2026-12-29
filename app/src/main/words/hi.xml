@@ -2341,4 +2341,9 @@
         <item quantity="one">लगातार %1$d दिन संगीत।</item>
         <item quantity="other">आपका सबसे लंबा सिलसिला: लगातार %1$d दिन संगीत।</item>
     </plurals>
+    <string name="apple_catalogue_storefront">Apple Music कैटलॉग देश</string>
+    <string name="apple_catalogue_storefront_subtitle">इस देश के होम, नया, रेडियो, खोजें और शैलियाँ देखें। गाने आपके Apple Music खाते से चलेंगे।</string>
+    <string name="apple_catalogue_storefront_default">खाते का देश</string>
+    <string name="apple_catalogue_storefront_search">देश खोजें</string>
+    <string name="apple_catalogue_storefront_failed">देशों की सूची लोड नहीं हो सकी।</string>
 </resources>

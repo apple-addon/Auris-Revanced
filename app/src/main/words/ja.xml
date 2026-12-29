@@ -2075,4 +2075,9 @@
     <plurals name="replay_run_of_days">
         <item quantity="other">最長記録：%1$d日連続で音楽を聴きました。</item>
     </plurals>
+    <string name="apple_catalogue_storefront">Apple Music カタログの国</string>
+    <string name="apple_catalogue_storefront_subtitle">この国のホーム、新着、ラジオ、見つける、ジャンルを閲覧します。曲は Apple Music アカウントで再生されます。</string>
+    <string name="apple_catalogue_storefront_default">アカウントの国</string>
+    <string name="apple_catalogue_storefront_search">国を検索</string>
+    <string name="apple_catalogue_storefront_failed">国のリストを読み込めませんでした。</string>
 </resources>

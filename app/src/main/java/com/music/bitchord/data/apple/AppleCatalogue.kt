@@ -889,7 +889,10 @@ object AppleCatalogue {
         types: String = "albums,playlists,artists",
         limit: Int = 15,
     ): Result<AppleSearchResponse> {
-        val text = addonFor(baseUrl).browse(query, types, limit).getOrElse {
+        val text = addonFor(baseUrl).browse(
+            query, types, limit,
+            storefront = com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value,
+        ).getOrElse {
             return Result.failure(it)
         }
         return runCatching { json.decodeFromString(AppleSearchResponse.serializer(), text) }
@@ -919,6 +922,15 @@ object AppleCatalogue {
             listOf("browse", "sections"),
             emptyMap(),
             AppleBrowseSectionList.serializer(),
+        )
+
+    /** Apple's storefronts for the catalogue-country picker. */
+    suspend fun storefronts(baseUrl: String): Result<AppleStorefronts> =
+        get(
+            baseUrl,
+            listOf("storefronts"),
+            emptyMap(),
+            AppleStorefronts.serializer(),
         )
 
     /**
@@ -1357,8 +1369,15 @@ object AppleCatalogue {
     /** Per addon, by a hash: the address carries the listener's own token. */
     private fun keptFile(baseUrl: String, name: String): java.io.File? {
         val dir = keepDir ?: return null
+        val scoped = !name.startsWith("library-") &&
+            !name.startsWith("libtracks-") &&
+            !name.startsWith("tv-")
+        val sf = if (scoped) {
+            com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value
+        } else ""
+        val identity = if (sf.isBlank()) baseUrl else "$baseUrl|sf=$sf"
         val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(baseUrl.toByteArray(Charsets.UTF_8))
+            .digest(identity.toByteArray(Charsets.UTF_8))
             .take(12)
             .joinToString("") { "%02x".format(it) }
         return java.io.File(dir, "$name-$digest.json")
@@ -1676,6 +1695,8 @@ object AppleCatalogue {
         val builder = base.newBuilder()
         segments.forEach(builder::addPathSegment)
         params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
+        val sf = com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value
+        if (sf.isNotBlank() && "sf" !in params) builder.addQueryParameter("sf", sf)
         return builder.build().toString()
     }
 
@@ -1692,6 +1713,19 @@ private val OPEN_KIND = Regex("""(/\d+x\d+[A-Za-z.-]{0,12})\.\{f\}""")
  */
 internal fun withWholePictures(answer: String): String =
     if ("{f}" in answer) OPEN_KIND.replace(answer, "$1.jpg") else answer
+
+/** The storefronts Apple publishes, for the catalogue-country picker. */
+@kotlinx.serialization.Serializable
+data class AppleStorefront(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("name") val name: String = "",
+)
+
+@kotlinx.serialization.Serializable
+data class AppleStorefronts(
+    @kotlinx.serialization.SerialName("storefronts") val storefronts: List<AppleStorefront> = emptyList(),
+    @kotlinx.serialization.SerialName("playback") val playback: String = "",
+)
 
 /** A failure that came from the Apple side rather than from the app. */
 open class AppleException(message: String) : Exception(message)

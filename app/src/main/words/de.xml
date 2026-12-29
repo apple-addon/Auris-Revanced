@@ -2094,4 +2094,9 @@
         <item quantity="one">Musik an %1$d Tag in Folge.</item>
         <item quantity="other">Deine längste Serie: Musik an %1$d Tagen in Folge.</item>
     </plurals>
+    <string name="apple_catalogue_storefront">Apple Music Katalogland</string>
+    <string name="apple_catalogue_storefront_subtitle">Durchsuche Startseite, Neu, Radio, Entdecken und Genres dieses Landes. Songs werden über dein Apple-Music-Konto abgespielt.</string>
+    <string name="apple_catalogue_storefront_default">Kontoland</string>
+    <string name="apple_catalogue_storefront_search">Länder suchen</string>
+    <string name="apple_catalogue_storefront_failed">Länderliste konnte nicht geladen werden.</string>
 </resources>

@@ -2100,4 +2100,9 @@
         <item quantity="one">Musica per %1$d giorno di fila.</item>
         <item quantity="other">La tua serie più lunga: musica per %1$d giorni di fila.</item>
     </plurals>
+    <string name="apple_catalogue_storefront">Paese del catalogo Apple Music</string>
+    <string name="apple_catalogue_storefront_subtitle">Sfoglia Home, Novità, Radio, Esplora e generi di questo paese. I brani vengono riprodotti con il tuo account Apple Music.</string>
+    <string name="apple_catalogue_storefront_default">Paese dell’account</string>
+    <string name="apple_catalogue_storefront_search">Cerca paesi</string>
+    <string name="apple_catalogue_storefront_failed">Impossibile caricare l’elenco dei paesi.</string>
 </resources>

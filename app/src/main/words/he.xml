@@ -2104,4 +2104,9 @@
         <item quantity="two">הרצף הארוך ביותר שלכם: מוזיקה יומיים ברצף.</item>
         <item quantity="other">הרצף הארוך ביותר שלכם: מוזיקה %1$d ימים ברצף.</item>
     </plurals>
+    <string name="apple_catalogue_storefront">מדינת קטלוג Apple Music</string>
+    <string name="apple_catalogue_storefront_subtitle">עיין בדף הבית, חדש, רדיו, גילוי וז׳אנרים של מדינה זו. השירים יופעלו מחשבון ה-Apple Music שלך.</string>
+    <string name="apple_catalogue_storefront_default">מדינת החשבון</string>
+    <string name="apple_catalogue_storefront_search">חיפוש מדינות</string>
+    <string name="apple_catalogue_storefront_failed">לא ניתן לטעון את רשימת המדינות.</string>
 </resources>

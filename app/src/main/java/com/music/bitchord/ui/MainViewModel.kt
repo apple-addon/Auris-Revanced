@@ -4777,6 +4777,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     loadHome()
                 }
         }
+        // Another storefront is another catalogue: refresh it like the Home
+        // reload / another Apple account (pages replace in place as they land)
+        // and only refresh a detail page when one is open on screen.
+        viewModelScope.launch {
+            AppSettings.appleCatalogueStorefront.drop(1).distinctUntilChanged().collect {
+                searchCache.evictAll()
+                if (_detailStack.value.isNotEmpty()) refreshOpenApplePageLive()
+                if (_home.value is UiState.Success ||
+                    _appleBrowse.value is UiState.Success ||
+                    _appleRadio.value is UiState.Success
+                ) {
+                    wholeAppRest?.cancel()
+                    refreshWholeApp(listenerKey())
+                } else {
+                    loadHome()
+                }
+            }
+        }
     }
 
     /** The Appix links last in use, kept while none is, and whether the sources were read yet. */
@@ -4853,8 +4871,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadAppleHome(identity, generation, cacheOwner)
     }
 
-    /** The name [HomeFeedCache] keeps this page under. */
-    private fun homeCatalogue(): String = MusicProvider.APPLE.name
+    /** The name [HomeFeedCache] keeps this page under; each chosen storefront has its own. */
+    private fun homeCatalogue(): String {
+        val sf = AppSettings.appleCatalogueStorefront.value
+        return if (sf.isBlank()) MusicProvider.APPLE.name else "${MusicProvider.APPLE.name}@$sf"
+    }
 
     /** Whose page a kept home page is. Captured when a load starts. */
     private fun homeCacheOwner(identity: String?): String = identity ?: "guest"

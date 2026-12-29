@@ -910,6 +910,13 @@ object AppSettings {
     val zoomOutAlbumArt = MutableStateFlow(false)
 
     /**
+     * Which Apple storefront's pages to browse: "" follows the Apple account's
+     * own storefront; a two-letter code (for example "fr") browses that
+     * country's catalogue while songs still play from this account's storefront.
+     */
+    val appleCatalogueStorefront = MutableStateFlow("")
+
+    /**
      * Whether the expanded player wears Apple Music's artwork-tinted theme.
      *
      * Apple's player derives its backdrop, ink and glass from the sleeve.
@@ -1735,6 +1742,9 @@ object AppSettings {
         spotifyCanvasEnabled.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_ENABLED, true)
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         zoomOutAlbumArt.value = prefs.getBoolean(KEY_ZOOM_OUT_ALBUM_ART, false)
+        appleCatalogueStorefront.value = prefs.getString(KEY_APPLE_CATALOGUE_STOREFRONT, "")
+            ?.trim()?.lowercase()?.takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }
+            ?: ""
         applePlayerTheme.value = prefs.getBoolean(KEY_APPLE_PLAYER_THEME, true)
         applePagePalette.value = prefs.getBoolean(KEY_APPLE_PAGE_PALETTE, true)
         squareCoverClipColours.value = prefs.getBoolean(KEY_SQUARE_COVER_CLIP_COLOURS, true)
@@ -2688,6 +2698,15 @@ object AppSettings {
     fun setZoomOutAlbumArt(value: Boolean) {
         zoomOutAlbumArt.value = value
         prefs.edit().putBoolean(KEY_ZOOM_OUT_ALBUM_ART, value).apply()
+    }
+
+    fun setAppleCatalogueStorefront(value: String) {
+        val sf = value.trim().lowercase()
+            .takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }
+            ?: ""
+        if (appleCatalogueStorefront.value == sf) return
+        appleCatalogueStorefront.value = sf
+        prefs.edit().putString(KEY_APPLE_CATALOGUE_STOREFRONT, sf).apply()
     }
 
     fun setApplePlayerTheme(value: Boolean) {
@@ -3712,6 +3731,7 @@ object AppSettings {
     private const val KEY_SPOTIFY_CANVAS_ENABLED = "spotify_canvas_enabled"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_ZOOM_OUT_ALBUM_ART = "zoom_out_album_art"
+    private const val KEY_APPLE_CATALOGUE_STOREFRONT = "apple_catalogue_storefront"
     private const val KEY_APPLE_PLAYER_THEME = "apple_player_theme"
     private const val KEY_SQUARE_COVER_CLIP_COLOURS = "square_cover_clip_colours"
     private const val KEY_APPLE_PAGE_PALETTE = "apple_page_palette"

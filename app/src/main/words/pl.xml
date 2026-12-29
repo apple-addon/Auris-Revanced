@@ -2129,4 +2129,9 @@
         <item quantity="one">Muzyka przez %1$d dzień z rzędu.</item>
         <item quantity="other">Twoja najdłuższa seria: muzyka przez %1$d dni z rzędu.</item>
     </plurals>
+    <string name="apple_catalogue_storefront">Kraj katalogu Apple Music</string>
+    <string name="apple_catalogue_storefront_subtitle">Przeglądaj Home, Nowości, Radio, Odkrywaj i gatunki tego kraju. Utwory są odtwarzane z Twojego konta Apple Music.</string>
+    <string name="apple_catalogue_storefront_default">Kraj konta</string>
+    <string name="apple_catalogue_storefront_search">Szukaj krajów</string>
+    <string name="apple_catalogue_storefront_failed">Nie udało się wczytać listy krajów.</string>
 </resources>

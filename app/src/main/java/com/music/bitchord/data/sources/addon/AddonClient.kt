@@ -288,11 +288,13 @@ class AddonClient(rawBaseUrl: String) {
         query: String,
         types: String,
         limit: Int = 15,
+        storefront: String = "",
     ): Result<String> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success("")
+        val sf = storefront.trim().lowercase()
         return browses.get(
-            key = keyOf(trimmed, types, limit.toString()),
+            key = keyOf(trimmed, types, limit.toString(), sf),
             describe = { "▶ addon search/browse(${redact(baseUrl)}) q=\"$trimmed\" types=$types" },
         ) {
             val params = linkedMapOf(
@@ -300,6 +302,7 @@ class AddonClient(rawBaseUrl: String) {
                 "types" to types,
                 "limit" to limit.toString(),
             )
+            if (sf.isNotEmpty()) params["sf"] = sf
             runCatching { body(endpoint(listOf("search", "browse"), params)) }
         }
     }

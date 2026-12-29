@@ -130,6 +130,11 @@
     <string name="provider_square_cover_colours_subtitle">The square cover gets the same background as the full-screen cover. Off uses the still cover\'s own colours.</string>
     <string name="provider_apple_page_palette">Apple Music page colours</string>
     <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Appix\'s native colours.</string>
+    <string name="apple_catalogue_storefront">Apple Music catalogue country</string>
+    <string name="apple_catalogue_storefront_subtitle">Browse this country\'s Home, New, Radio, Explore and genres. Songs play from your Apple Music account.</string>
+    <string name="apple_catalogue_storefront_default">Account country</string>
+    <string name="apple_catalogue_storefront_search">Search countries</string>
+    <string name="apple_catalogue_storefront_failed">Could not load the country list.</string>
     <string name="apple_new_tab">New</string>
     <string name="apple_library_empty">No Music</string>
     <string name="apple_library_empty_playlists">No playlists in your Apple Music library</string>

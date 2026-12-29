@@ -1,12 +1,31 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import com.music.bitchord.data.settings.BottomBarLook
 import com.music.bitchord.data.settings.BottomBarTone
 import androidx.compose.material.icons.rounded.Contrast
@@ -370,7 +389,119 @@ private fun PlayerLookSettings(search: SettingsSearch) {
                 },
             )
         }
+        val catalogueStorefront by AppSettings.appleCatalogueStorefront.collectAsStateWithLifecycle()
+        var showStorefrontPicker by rememberSaveable { mutableStateOf(false) }
+        val storefrontTitle = stringResource(R.string.apple_catalogue_storefront)
+        row(storefrontTitle, "storefront", "country", "catalogue", "region", "apple music") {
+            SettingsRow(
+                icon = Icons.Rounded.Language,
+                title = storefrontTitle,
+                subtitle = stringResource(R.string.apple_catalogue_storefront_subtitle),
+                enabled = looksReady,
+                value = catalogueStorefront.uppercase().ifBlank {
+                    stringResource(R.string.apple_catalogue_storefront_default)
+                },
+                onClick = { if (looksReady) showStorefrontPicker = true },
+            )
+        }
+        if (showStorefrontPicker) {
+            AppleCatalogueStorefrontDialog(
+                current = catalogueStorefront,
+                onPick = {
+                    AppSettings.setAppleCatalogueStorefront(it)
+                    showStorefrontPicker = false
+                },
+                onDismiss = { showStorefrontPicker = false },
+            )
+        }
     }
+}
+
+@Composable
+private fun AppleCatalogueStorefrontDialog(
+    current: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var storefronts by remember { mutableStateOf<List<com.music.bitchord.data.apple.AppleStorefront>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle()
+        if (handle == null) {
+            loading = false
+            failed = true
+            return@LaunchedEffect
+        }
+        val result = com.music.bitchord.data.apple.AppleCatalogue.storefronts(handle.baseUrl)
+        result.onSuccess {
+            storefronts = it.storefronts
+            loading = false
+        }.onFailure {
+            loading = false
+            failed = true
+        }
+    }
+    val visible = if (query.isBlank()) storefronts else storefronts.filter {
+        it.name.contains(query.trim(), ignoreCase = true) ||
+            it.id.equals(query.trim(), ignoreCase = true)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.apple_catalogue_storefront)) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 500.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.apple_catalogue_storefront_search)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.size(8.dp))
+                when {
+                    loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    failed -> Text(
+                        stringResource(R.string.apple_catalogue_storefront_failed),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onPick("") }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = current.isBlank(), onClick = { onPick("") })
+                                Text(stringResource(R.string.apple_catalogue_storefront_default))
+                            }
+                        }
+                        items(visible, key = { it.id }) { sf ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onPick(sf.id) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = current == sf.id, onClick = { onPick(sf.id) })
+                                Column(Modifier.weight(1f)) {
+                                    Text(sf.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        sf.id.uppercase(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        },
+    )
 }
 
 /** The last group of the Appearance page, under Performance and Language, on the user's word. */
