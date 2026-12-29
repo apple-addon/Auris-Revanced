@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Semua tempat Apple TV+ terisi. Coba lagi saat ada film yang selesai.</string>
     <string name="video_account_out">Film sedang tidak tersedia. Musik Anda tidak terpengaruh.</string>
     <string name="connection_broken">Koneksi terputus. Coba lagi.</string>
+    <string name="apple_busy">Apple Music sedang sibuk. Akan dicoba lagi sebentar lagi.</string>
     <string name="play_station">Putar stasiun</string>
     <string name="playlist_no_songs_yet">Belum ada lagu di playlist ini. Tambahkan dari menu lagu mana pun.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

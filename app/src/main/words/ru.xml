@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Все места Apple TV+ заняты. Попробуйте, когда какой-нибудь фильм закончится.</string>
     <string name="video_account_out">Фильмы сейчас недоступны. На музыку это не влияет.</string>
     <string name="connection_broken">Соединение прервалось. Повторите попытку.</string>
+    <string name="apple_busy">Apple Music сейчас занят. Скоро повторим попытку.</string>
     <string name="play_station">Включить станцию</string>
     <string name="playlist_no_songs_yet">В этом плейлисте пока нет песен. Добавьте их из меню любой песни.</string>
     <string name="sound_bt_codec">Кодек Bluetooth</string>

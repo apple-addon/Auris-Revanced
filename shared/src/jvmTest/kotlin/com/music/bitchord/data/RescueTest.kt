@@ -51,4 +51,60 @@ class RescueTest {
         assertEquals("slow", client.newCall(request).execute().use { it.body.string() })
         assertEquals(1, server.requestCount)
     }
+
+    /** The first request is never answered; the [broken] after it find no line; then the server is there again. */
+    private fun gone(server: MockWebServer, broken: Int) {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                val turn = asked.getAndIncrement()
+                return when {
+                    turn == 0 -> MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+                    turn <= broken -> MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                    else -> MockResponse().setBody("back")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aLineThatComesBackLaterIsFoundAgain() = MockWebServer().use { server ->
+        gone(server, broken = 3)
+        val (client, request) = on(server)
+        val begun = System.nanoTime()
+        client.newCall(request).execute().use { assertEquals("back", it.body.string()) }
+        assertTrue((System.nanoTime() - begun) / 1_000_000 < 3_000)
+    }
+
+    @Test
+    fun aLineThatStaysGoneIsToldSoon() = MockWebServer().use { server ->
+        gone(server, broken = 1_000)
+        val url = server.url("/x")
+        Rescue.watch(url.host)
+        val client = Rescue.over(OkHttpClient(), hedgeAfterMs = 100, giveUpMs = 400)
+        val begun = System.nanoTime()
+        assertTrue(runCatching { client.newCall(Request.Builder().url(url).build()).execute() }.exceptionOrNull() is java.io.IOException)
+        assertTrue((System.nanoTime() - begun) / 1_000_000 < 3_000)
+    }
+
+    @Test
+    fun thePhonesWordThatTheLineIsBackIsActedOnAtOnce() = MockWebServer().use { server ->
+        gone(server, broken = 0)
+        val url = server.url("/x")
+        Rescue.watch(url.host)
+        val client = Rescue.over(OkHttpClient(), hedgeAfterMs = 20_000)
+        Thread { Thread.sleep(300); Rescue.lineBack() }.start()
+        val begun = System.nanoTime()
+        client.newCall(Request.Builder().url(url).build()).execute().use { assertEquals("back", it.body.string()) }
+        assertTrue((System.nanoTime() - begun) / 1_000_000 < 5_000)
+    }
+
+    @Test
+    fun whoHasConnectionsOfItsOwnIsToldAndOnesFailureHidesNobodys() {
+        var told = 0
+        Rescue.onLineBack { error("closed") }
+        Rescue.onLineBack { told++ }
+        Rescue.lineBack()
+        assertEquals(1, told)
+    }
 }

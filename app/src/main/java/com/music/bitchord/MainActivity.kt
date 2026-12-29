@@ -825,6 +825,8 @@ private fun BitChordApp(
             }
         onDispose { com.music.bitchord.ui.components.AddSourceLink.target = null }
     }
+    // A page that could not be read asks again at once when the line is back.
+    com.music.bitchord.ui.components.TriesAgain.lineBack = AppSettings.networkRecovered
     /**
      * Whether the player's sheet is up. The player is always a full-screen
      * take-over raised over the page, on every window size — the library
@@ -2489,7 +2491,13 @@ private fun BitChordApp(
                 val link = com.music.bitchord.data.apple.parseSharedAppleLink(request.url)
                 if (link is com.music.bitchord.data.apple.SharedAppleLink.OneSong) {
                     // One song, named on purpose: it plays, as a YouTube link's does.
-                    val song = viewModel.appleSong(link.id)
+                    val before = session.currentMediaItem?.mediaId
+                    val song = viewModel.appleSong(
+                        link.id,
+                        link.albumId,
+                        onWait = { Toast.makeText(context, context.word(R.string.apple_busy), Toast.LENGTH_SHORT).show() },
+                        stillWanted = { session.currentMediaItem?.mediaId == before },
+                    )
                     when {
                         song != null -> playRadio(song, QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.albumId ?: song.videoId))
                         link.albumId != null -> viewModel.openDetail(
@@ -3288,6 +3296,15 @@ private fun BitChordApp(
             albumId = current.albumId ?: extra.albumId,
             albumName = current.albumName ?: extra.albumName,
         )
+    }
+    // Its title and artist lead to these two pages: ready while the player is looked at.
+    LaunchedEffect(playerSong?.albumId, playerSong?.artistId, playerShowing) {
+        if (!playerShowing) return@LaunchedEffect
+        listOfNotNull(playerSong?.albumId, playerSong?.artistId).forEach { id ->
+            viewModel.readPageAhead(
+                com.music.bitchord.data.model.ShelfItem(title = "", subtitle = "", thumbnailUrl = null, videoId = null, browseId = id),
+            )
+        }
     }
     // A row out of Spotify's catalogue has no YouTube id of its own, and the
     // rating is written against the recording behind it. Resolving the row

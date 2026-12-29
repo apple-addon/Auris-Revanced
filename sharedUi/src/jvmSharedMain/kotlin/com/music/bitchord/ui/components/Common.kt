@@ -1309,6 +1309,7 @@ fun MessageState(
             textAlign = TextAlign.Center,
         )
         val retry = actionLabel != null && onAction != null
+        if (retry && addSource == null && TriesAgain.isPassing(message)) TryAgainByItself(message, onAction!!)
         if (retry || addSource != null) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

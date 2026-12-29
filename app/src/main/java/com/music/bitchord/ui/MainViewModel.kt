@@ -2040,10 +2040,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return live.song(handle, station)
     }
 
-    /** The song a shared link names, or null when the addon cannot look one up. */
-    suspend fun appleSong(songId: String): Song? {
-        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
-        return com.music.bitchord.data.apple.AppleCatalogue.song(handle.baseUrl, songId).getOrNull()?.song(handle.configId)
+    /**
+     * The song a shared link names, or null when the addon cannot look one up.
+     *
+     * Too busy at that moment, Apple is asked again for as long as somebody waits for the song, and its album is, which often is
+     * at hand; [onWait] is told once. [stillWanted] says whether the listener has turned to something else meanwhile.
+     */
+    suspend fun appleSong(
+        songId: String,
+        albumId: String? = null,
+        onWait: () -> Unit = {},
+        stillWanted: () -> Boolean = { true },
+    ): Song? {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val handle = src.handle() ?: return null
+        SHARED_SONG_WAITS_MS.forEachIndexed { turn, wait ->
+            val answer = com.music.bitchord.data.apple.AppleCatalogue.song(handle.baseUrl, songId)
+            answer.getOrNull()?.let { return it.song(handle.configId) }
+            if (albumId != null) {
+                val album = src.keptCatalogDetail(handle, "albums", albumId) ?: src.catalogDetail(handle, "albums", albumId).getOrNull()
+                album?.tracks?.firstOrNull { it.id == songId }?.let { return it.song(handle.configId) }
+            }
+            val failure = answer.exceptionOrNull()
+            if (failure is com.music.bitchord.data.apple.AppleMissingException || !stillWanted()) return null
+            if (wait == 0L) return null
+            if (turn == 0) onWait()
+            val asked = (failure as? com.music.bitchord.data.apple.AppleBusyException)?.retryAfterS ?: 0L
+            delay(maxOf(wait, asked.coerceAtMost(15L) * 1000L))
+            if (!stillWanted()) return null
+        }
+        return null
     }
 
     /** Songs looked up for their album and artist, by Apple's number. */
@@ -4515,6 +4541,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startLiveCataloguePipeline()
         startAppleTypingTopPipeline()
         startSearchCoversAhead()
+        startSearchAddressesAhead()
         loadHome()
         if (_signedIn.value) {
             viewModelScope.launch {
@@ -5983,6 +6010,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Where the first songs a search shows are played from: a tap then asks for the sound itself, see [SongAddresses]. */
+    private fun startSearchAddressesAhead() = viewModelScope.launch {
+        combine(_searchTop, _results) { top, results ->
+            (top.rows + (results as? UiState.Success)?.data.orEmpty())
+                .mapNotNull { it.songOrNull() }.distinctBy { it.videoId }.take(SEARCH_ADDRESSES)
+        }.distinctUntilChanged { old, new -> old.map { it.videoId } == new.map { it.videoId } }.collectLatest { songs ->
+            if (songs.isNotEmpty()) com.music.bitchord.playback.SongAddresses.ahead(songs)
+        }
+    }
+
     /** Apple and Spotify search-as-you-type; only the latest term may publish. */
     @OptIn(FlowPreview::class)
     private fun startLiveCataloguePipeline() = viewModelScope.launch {
@@ -6161,6 +6198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         const val APPLE_TYPING_TOP_DEBOUNCE_MS = 40L
         private const val SEARCH_TALL_ROWS = 10
         private const val SEARCH_TALL_AFTER_MS = 300L
+        private const val SEARCH_ADDRESSES = 12
 
         /** Apple's "All" page without the two kinds only its web page has. */
         const val APPLE_ALL_FAST_TYPES = "songs,albums,playlists,artists,music-videos,stations,curators"
@@ -7716,7 +7754,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val pageAheadTurn = kotlinx.coroutines.sync.Semaphore(1)
+    private val pageAheadTurn = kotlinx.coroutines.sync.Semaphore(2)
 
     @Volatile
     private var pageAheadRestsUntil = 0L
@@ -7745,7 +7783,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             delay(PAGE_AHEAD_AFTER_MS / 2)
             val listener = listenerKey().orEmpty()
-            if (ReadyPages.of(listener, id) != null) return@withContext
+            if (ReadyPages.of(listener, id) != null) return@withContext clipListsAhead(id)
             val handle = src.handle() ?: return@withContext
             val key = id.substringAfterLast(':')
             if (library && keepLibraryReady(listener, id, handle, kind, key)) return@withContext
@@ -7762,9 +7800,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val kept = src.keptCatalogDetail(handle, kind, key)?.takeIf(::whole)
                 if (kept != null) {
                     keepReady(listener, id, handle, kept)
+                    rememberLook(id, kept.meta)
                 } else if (SystemClock.elapsedRealtime() > pageAheadRestsUntil) {
                     src.catalogDetail(handle, kind, key)
-                        .onSuccess { if (whole(it)) keepReady(listener, id, handle, it) }
+                        .onSuccess {
+                            if (whole(it)) keepReady(listener, id, handle, it)
+                            rememberLook(id, it.meta)
+                        }
                         .onFailure {
                             if (it !is com.music.bitchord.data.apple.AppleMissingException) {
                                 pageAheadRestsUntil = SystemClock.elapsedRealtime() + PAGE_AHEAD_REST_MS
@@ -7773,7 +7815,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     delay(PAGE_AHEAD_PAUSE_MS)
                 }
             }
+            // The card of a chart does not name its page's tall picture, only the page does: it came 0.25 s into the
+            // movement, over the card's own at full size (S24, 2026-12-29).
+            CoversAhead.tallOf(getApplication(), id)
+            clipListsAhead(id)
         }
+    }
+
+    /** The lists of the moving cover the page of [id] opens with, so that it moves soon after it stands. */
+    private fun clipListsAhead(id: String) {
+        val look = com.music.bitchord.data.apple.ReleaseLooks.of(id) ?: return
+        if (!AppSettings.animatedCanvas.value) return
+        val clips = com.music.bitchord.data.canvas.CanvasCache
+        look.motionTallUrl?.let { return clips.prefetchOpening(it, clips.PLAYER_CLIP_PX, listsOnly = true) }
+        clips.prefetchOpening(look.motionUrl ?: return, clips.headerPx ?: return, listsOnly = true)
     }
 
     /** The saved copy of a page of the listener's library, in memory for as long as it is the last one. False: there is none. */
@@ -8250,6 +8305,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
     }
 
+    /** What a page's own answer says about its header, for the next time its card is tapped. */
+    private fun rememberLook(browseId: String, meta: com.music.bitchord.data.apple.ApplePageMeta?) {
+        val looks = com.music.bitchord.data.apple.ReleaseLooks
+        if (meta == null || !looks.isRelease(browseId)) return
+        looks.remember(
+            browseId,
+            looks.look(
+                hero = meta.heroArtworkURL,
+                heroIsEditorial = meta.heroIsEditorial,
+                pageColour = meta.pageBackgroundColor,
+                motion = meta.motionArtworkURL,
+                motionTall = meta.motionTallURL,
+                motionPreview = meta.motionPreviewURL,
+                motionTallPreview = meta.motionTallPreviewURL,
+            ).copy(answered = true),
+        )
+    }
+
     /** Publishes the rows and shelves of an open Apple page. */
     private fun setApplePage(
         browseId: String,
@@ -8261,20 +8334,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         songsRoomId: String? = null,
     ) {
         appleMeta?.artistArt?.let { com.music.bitchord.data.canvas.AppleArtistArtRepository.offer(browseId, it) }
-        if (appleMeta != null && com.music.bitchord.data.apple.ReleaseLooks.isRelease(browseId)) {
-            com.music.bitchord.data.apple.ReleaseLooks.remember(
-                browseId,
-                com.music.bitchord.data.apple.ReleaseLooks.look(
-                    hero = appleMeta.heroArtworkURL,
-                    heroIsEditorial = appleMeta.heroIsEditorial,
-                    pageColour = appleMeta.pageBackgroundColor,
-                    motion = appleMeta.motionArtworkURL,
-                    motionTall = appleMeta.motionTallURL,
-                    motionPreview = appleMeta.motionPreviewURL,
-                    motionTallPreview = appleMeta.motionTallPreviewURL,
-                ).copy(answered = true),
-            )
-        }
+        rememberLook(browseId, appleMeta)
         // Apple stars a loved track on every page it appears on.
         if (songs is UiState.Success && songs.data.isNotEmpty()) refreshAppleFavourites()
         _detailStack.value = _detailStack.value.map {
@@ -9786,6 +9846,8 @@ private const val LYRICS_LENGTH_WAIT_MS = 1_200L
 
 /** Coming back sooner than this reads nothing new from the addon's cache anyway. */
 /** Back in front after this long re-reads the tabs: 3 h, like the live reads (was 2 min until 2026-12-13). */
+/** The waits between the tries for a shared song; after the last there is no other. */
+private val SHARED_SONG_WAITS_MS = longArrayOf(2_000L, 4_000L, 8_000L, 0L)
 private const val FOREGROUND_REFRESH_GAP_MS = 3 * 60 * 60 * 1000L
 
 /** The "not available in your plan" page, for videos and for radio. */

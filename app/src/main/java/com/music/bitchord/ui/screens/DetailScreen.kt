@@ -3024,9 +3024,10 @@ private fun AppleReleaseHeader(
                     // epoxy_layout_collection_page_header. The still art
                     // stays underneath until the first frame lands, so a
                     // slow decode is a still cover rather than a hole.
-                    canvas?.takeIf { com.music.bitchord.ui.motion.pageLanded(page.browseId) }?.let { clip ->
+                    canvas?.let { clip ->
                         HeaderClip(
                             clip = clip,
+                            landed = com.music.bitchord.ui.motion.pageLanded(page.browseId),
                             isPlaying = headerVisible,
                             modifier = Modifier.matchParentSize(),
                         )
@@ -4395,7 +4396,9 @@ private fun UberReleaseBackdrop(
             // The uber layout's TextureView covers the 3:4 editorial image,
             // not the whole page: see
             // epoxy_layout_collection_page_uber_header.
-            motion?.takeIf { com.music.bitchord.ui.motion.pageLanded(trackKey) }?.let { clip ->
+            val landed = com.music.bitchord.ui.motion.pageLanded(trackKey)
+            if (motion != null && !landed) ClipOpening(motion.url, com.music.bitchord.data.canvas.CanvasCache.PLAYER_CLIP_PX)
+            motion?.takeIf { landed }?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = playing,
@@ -4601,9 +4604,10 @@ private fun PageBackground(
             // settles the header into the page still sits over it. It follows
             // the header's visibility rather than the page's: paused once
             // scrolled away and resumed when it comes back.
-            canvas?.takeIf { com.music.bitchord.ui.motion.pageLanded(page.browseId) }?.let { clip ->
+            canvas?.let { clip ->
                 HeaderClip(
                     clip = clip,
+                    landed = com.music.bitchord.ui.motion.pageLanded(page.browseId),
                     isPlaying = headerVisible,
                     modifier = Modifier.matchParentSize(),
                 )
@@ -5978,6 +5982,7 @@ private fun List<Song>.playtime(): String? {
 @androidx.compose.runtime.Composable
 private fun HeaderClip(
     clip: com.music.bitchord.data.canvas.CanvasArtwork,
+    landed: Boolean,
     isPlaying: Boolean,
     modifier: Modifier,
 ) {
@@ -5985,6 +5990,8 @@ private fun HeaderClip(
         val px = with(androidx.compose.ui.platform.LocalDensity.current) {
             maxOf(maxWidth, maxHeight).roundToPx()
         }
+        com.music.bitchord.data.canvas.CanvasCache.headerPx = headerClipPx(px)
+        if (!landed) return@BoxWithConstraints ClipOpening(clip.url, headerClipPx(px))
         androidx.compose.runtime.key(clip.url, clip.fallbackUrl) {
             com.music.bitchord.ui.player.AndroidCanvasArtworkPlayer(
                 canvas = clip,
@@ -5996,6 +6003,15 @@ private fun HeaderClip(
     }
 }
 
+
+/** Fetches the beginning of a header's clip while its page is still opening: it moves as soon as the page stands. */
+@Composable
+private fun ClipOpening(url: String, maxVideoPx: Int) {
+    androidx.compose.runtime.DisposableEffect(url, maxVideoPx) {
+        com.music.bitchord.data.canvas.CanvasCache.prefetchOpening(url, maxVideoPx)
+        onDispose { com.music.bitchord.data.canvas.CanvasCache.handOver(url) }
+    }
+}
 
 /** The list clips' size rule (ApplePageHeader.listClipPx), so renditions match. */
 private fun headerClipPx(px: Int): Int = (px * 5 / 4).coerceIn(360, 1080)

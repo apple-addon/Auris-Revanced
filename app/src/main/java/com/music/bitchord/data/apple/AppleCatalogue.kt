@@ -4,6 +4,7 @@ import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonManifest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -1388,7 +1389,7 @@ object AppleCatalogue {
         if (System.currentTimeMillis() - file.lastModified() !in 0 until maxAgeMs) {
             return@withContext null
         }
-        runCatching { json.decodeFromString(serializer, file.readText()) }.getOrNull()
+        runCatching { json.decodeFromString(serializer, withWholePictures(file.readText())) }.getOrNull()
     }
 
     /** [editorialPage] as it was last read, for a first frame. */
@@ -1447,6 +1448,7 @@ object AppleCatalogue {
                     }
                     if (response.code == 404) throw AppleMissingException()
                     if (response.code == 402) Refusal.inBody(text)?.let { throw AppleException(it.words) }
+                    if (response.code in 502..504) throw AppleAwayException(response.code)
                     if (!response.isSuccessful) {
                         throw AppleException("Apple Music request failed (${response.code})")
                     }
@@ -1475,13 +1477,19 @@ object AppleCatalogue {
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
             val text = try {
-                fetchText(endpoint(baseUrl, segments, params))
+                val url = endpoint(baseUrl, segments, params)
+                try {
+                    fetchText(url)
+                } catch (failure: AppleException) {
+                    delay(failure.worthAMoment() ?: throw failure)
+                    fetchText(url)
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 // This caller has moved on. It stops here; it is not handed a
                 // "failed" answer it might draw.
                 throw CancellationRethrow(cancelled)
             }
-            json.decodeFromString(serializer, text).also {
+            json.decodeFromString(serializer, withWholePictures(text)).also {
                 if (keepAs != null) keep(baseUrl, keepAs, text)
             }
         }.onFailure { failure ->
@@ -1675,6 +1683,16 @@ object AppleCatalogue {
         java.net.URLEncoder.encode(this, "UTF-8")
 }
 
+/** A picture's address whose size is filled in and whose kind is not, ".../900x900bb.{f}". */
+private val OPEN_KIND = Regex("""(/\d+x\d+[A-Za-z.-]{0,12})\.\{f\}""")
+
+/**
+ * [answer] with every picture's address complete. The whole Charts page came with that placeholder left in: Apple refuses such
+ * an address, and all its covers stayed grey (2026-12-29). An address with its size open too is a template and stays one.
+ */
+internal fun withWholePictures(answer: String): String =
+    if ("{f}" in answer) OPEN_KIND.replace(answer, "$1.jpg") else answer
+
 /** A failure that came from the Apple side rather than from the app. */
 open class AppleException(message: String) : Exception(message)
 
@@ -1683,6 +1701,16 @@ class AppleMissingException : AppleException("Apple Music request failed (404)")
 
 /** What was sent is larger than the server takes. */
 class AppleTooLargeException : AppleException("Too large (413)")
+
+/** Our server is just being restarted, or Apple's did not answer it: the next request comes through. */
+class AppleAwayException(code: Int) : AppleException("Apple Music request failed ($code)")
+
+/** How long a request waits before it is sent once more by itself, or null when the page had better say so. */
+internal fun AppleException.worthAMoment(): Long? = when (this) {
+    is AppleAwayException -> 700L
+    is AppleBusyException -> (retryAfterS * 1000L).takeIf { it in 0L..2_000L }?.coerceAtLeast(500L)
+    else -> null
+}
 
 /** Apple is taking no more searches for a moment; asking again after [retryAfterS] works. */
 class AppleBusyException(val retryAfterS: Long) :

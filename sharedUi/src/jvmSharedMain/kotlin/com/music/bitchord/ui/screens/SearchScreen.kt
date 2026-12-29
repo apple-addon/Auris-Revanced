@@ -1499,6 +1499,11 @@ private fun RecentSearchEntityContent(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/** The same thing as a card, whose page is made ready while it is on the screen. */
+private fun BrowseItem.asCard() = ShelfItem(
+    title = title, subtitle = subtitle, thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId,
+)
+
 @Composable
 private fun BrowseRow(
     item: BrowseItem,
@@ -1525,7 +1530,7 @@ private fun BrowseRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = remember(item) { item.asCard() })
             .contextClick(onLongPress)
             .padding(horizontal = PAGE_GUTTER, vertical = SEARCH_ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,

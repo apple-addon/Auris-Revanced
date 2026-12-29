@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Apple TV+の席は今すべて埋まっています。映画が終わったらお試しください。</string>
     <string name="video_account_out">映画は現在利用できません。音楽には影響ありません。</string>
     <string name="connection_broken">接続が切れました。もう一度お試しください。</string>
+    <string name="apple_busy">Apple Musicが混み合っています。まもなく再試行します。</string>
     <string name="play_station">ステーションを再生</string>
     <string name="playlist_no_songs_yet">まだ曲がありません。曲のメニューから追加してください。</string>
     <string name="sound_bt_codec">Bluetoothコーデック</string>

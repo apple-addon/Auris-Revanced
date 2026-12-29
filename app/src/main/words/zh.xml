@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">所有 Apple TV+ 名额都已占用。请在有影片结束后重试。</string>
     <string name="video_account_out">影片目前不可用，你的音乐不受影响。</string>
     <string name="connection_broken">连接已中断，请重试。</string>
+    <string name="apple_busy">Apple Music 正忙，稍后会自动重试。</string>
     <string name="play_station">播放电台</string>
     <string name="playlist_no_songs_yet">此播放列表还没有歌曲。可从任意歌曲的菜单添加。</string>
     <string name="sound_bt_codec">蓝牙编解码器</string>

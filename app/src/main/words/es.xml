@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Todas las plazas de Apple TV+ están ocupadas. Inténtalo cuando acabe una película.</string>
     <string name="video_account_out">Las películas no están disponibles ahora. Tu música no se ve afectada.</string>
     <string name="connection_broken">Se cortó la conexión. Inténtalo de nuevo.</string>
+    <string name="apple_busy">Apple Music está ocupado. Se volverá a intentar enseguida.</string>
     <string name="play_station">Reproducir emisora</string>
     <string name="playlist_no_songs_yet">Aún no hay canciones en esta lista. Añade una desde el menú de cualquier canción.</string>
     <string name="sound_bt_codec">Códec Bluetooth</string>

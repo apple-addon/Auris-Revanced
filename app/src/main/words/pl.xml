@@ -1882,6 +1882,7 @@
     <string name="video_all_busy">Wszystkie miejsca Apple TV+ są zajęte. Spróbuj, gdy jakiś film się skończy.</string>
     <string name="video_account_out">Filmy są teraz niedostępne. Twoja muzyka działa normalnie.</string>
     <string name="connection_broken">Połączenie zostało przerwane. Spróbuj ponownie.</string>
+    <string name="apple_busy">Apple Music jest teraz zajęty. Za chwilę spróbujemy ponownie.</string>
     <string name="play_station">Odtwórz stację</string>
     <string name="playlist_no_songs_yet">W tej playliście nie ma jeszcze utworów. Dodaj je z menu dowolnego utworu.</string>
     <string name="sound_bt_codec">Kodek Bluetooth</string>

@@ -1357,6 +1357,12 @@ object AppSettings {
     private val networkValidatedEvents = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val networkRecovered: kotlinx.coroutines.flow.SharedFlow<Unit> = networkValidatedEvents
 
+    /** Requests waiting on an old connection first, then whoever listens. */
+    private fun lineIsBack() {
+        com.music.bitchord.data.Rescue.lineBack()
+        networkValidatedEvents.tryEmit(Unit)
+    }
+
     @Volatile private var lastValidatedNetwork: Network? = null
 
     /** The ceiling that applies to a stream started right now. */
@@ -1436,7 +1442,7 @@ object AppSettings {
                 val wasOffline = com.music.bitchord.data.NetworkPolicy.offline
                 com.music.bitchord.data.NetworkPolicy.offline = offline
                 // Said after the door is open, so what reloads on it gets through.
-                if (wasOffline && !offline) networkValidatedEvents.tryEmit(Unit)
+                if (wasOffline && !offline) lineIsBack()
             }
         }
     }
@@ -2050,7 +2056,7 @@ object AppSettings {
                         val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                         if (validated && lastValidatedNetwork != network) {
                             lastValidatedNetwork = network
-                            networkValidatedEvents.tryEmit(Unit)
+                            lineIsBack()
                         }
                         android.util.Log.i(
                             networkTag,

@@ -526,8 +526,10 @@ internal object AppleSources {
      * far, from its typing suggestions: on screen in about 0.3 s while the
      * full search follows.
      */
-    suspend fun typing(handle: Handle, query: String): Result<Typing> =
-        AppleCatalogue.suggest(handle.baseUrl, query).map { response ->
+    suspend fun typing(handle: Handle, query: String): Result<Typing> {
+        val key = handle.baseUrl + " " + query.lowercase()
+        typed.of(key)?.let { return Result.success(it) }
+        return AppleCatalogue.suggest(handle.baseUrl, query).map { response ->
             Typing(
                 // For words Apple does not know it only sends back what was
                 // typed: no prediction.
@@ -536,7 +538,11 @@ internal object AppleSources {
                     .orEmpty(),
                 top = response.topResults.explicitFirst().mapNotNull { item -> topRow(item, handle) },
             )
-        }
+        }.onSuccess { if (it.predictions.isNotEmpty() || it.top.isNotEmpty()) typed.keep(key, it) }
+    }
+
+    /** What the last words brought: a letter taken back, or typed again, shows its list at once. */
+    private val typed = Lately<Typing>(most = 80, forMs = 10 * 60_000L)
 
     /** See [typing]. */
     data class Typing(val predictions: List<String>, val top: List<SearchResult>)

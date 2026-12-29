@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Tüm Apple TV+ yerleri dolu. Bir film bitince tekrar deneyin.</string>
     <string name="video_account_out">Filmler şu anda kullanılamıyor. Müziğiniz etkilenmez.</string>
     <string name="connection_broken">Bağlantı koptu. Tekrar deneyin.</string>
+    <string name="apple_busy">Apple Music şu anda meşgul. Birazdan yeniden denenecek.</string>
     <string name="play_station">İstasyonu çal</string>
     <string name="playlist_no_songs_yet">Bu listede henüz şarkı yok. Herhangi bir şarkının menüsünden ekleyin.</string>
     <string name="sound_bt_codec">Bluetooth codec</string>

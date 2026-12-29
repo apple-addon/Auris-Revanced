@@ -87,17 +87,22 @@ object CanvasCache {
     private val prefetchGate = kotlinx.coroutines.sync.Semaphore(2)
     private val prefetched = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
-    /** Caches the opening of [url] (an HLS master) at the rendition a [maxVideoPx] list clip plays. */
-    fun prefetchOpening(url: String, maxVideoPx: Int) {
+    /**
+     * Caches the opening of [url] (an HLS master) at the rendition a [maxVideoPx] list clip plays. [listsOnly]: its two lists
+     * and the header, some 20 KB, which are three trips to Apple one after the other, 1.5 s behind another phone's hotspot
+     * (S24, 2026-12-29); for a card that is only looked at.
+     */
+    fun prefetchOpening(url: String, maxVideoPx: Int, listsOnly: Boolean = false) {
         if (!this::cache.isInitialized || url.isBlank()) return
         if (!url.substringBefore('?').endsWith(".m3u8")) return
-        if (!prefetched.add("$maxVideoPx|$url")) return
+        val name = if (listsOnly) "lists|$maxVideoPx|$url" else "$maxVideoPx|$url"
+        if (!prefetched.add(name)) return
         if (prefetched.size > 512) prefetched.clear()
         val queuedAt = android.os.SystemClock.elapsedRealtime()
         prefetchScope.launch {
             prefetchGate.withPermit {
                 val startedAt = android.os.SystemClock.elapsedRealtime()
-                runCatching { cacheOpening(url, maxVideoPx) }
+                runCatching { cacheOpening(url, maxVideoPx, listsOnly) }
                     .onSuccess {
                         android.util.Log.d(
                             "CanvasCache",
@@ -106,7 +111,7 @@ object CanvasCache {
                         )
                     }
                     .onFailure {
-                        prefetched.remove("$maxVideoPx|$url")
+                        prefetched.remove(name)
                         android.util.Log.d("CanvasCache", "prefetch failed ${url.takeLast(24)}: ${it.message}")
                     }
             }
@@ -128,21 +133,44 @@ object CanvasCache {
         }
     }
 
-    private fun cacheRange(url: String, position: Long, length: Long) {
+    private fun cacheRange(url: String, position: Long, length: Long, clip: String? = null) {
         val spec = androidx.media3.datasource.DataSpec.Builder()
             .setUri(url)
             .setPosition(position)
             .setLength(length)
             .build()
         val upstream = source() as? CacheDataSource ?: return
-        androidx.media3.datasource.cache.CacheWriter(upstream, spec, null, null).cache()
+        val writer = androidx.media3.datasource.cache.CacheWriter(upstream, spec, null, null)
+        if (clip == null) return writer.cache()
+        writers[clip] = writer
+        try {
+            writer.cache()
+        } finally {
+            writers.remove(clip, writer)
+        }
     }
 
-    private fun cacheOpening(url: String, maxVideoPx: Int) {
+    /** The first pieces on their way, by clip. */
+    private val writers = java.util.concurrent.ConcurrentHashMap<String, androidx.media3.datasource.cache.CacheWriter>()
+
+    /** The player takes over from here: what has come stays, and it reads on itself. Side by side they fetched it twice. */
+    fun handOver(url: String) {
+        writers[url]?.cancel()
+    }
+
+    /** The size the last page's square header asked its clip for, so that a card's lists are the ones its page needs. */
+    @Volatile
+    var headerPx: Int? = null
+
+    private fun cacheOpening(url: String, maxVideoPx: Int, listsOnly: Boolean) {
         val master = readText(url)
-        val variant = listClipRendition(master, maxVideoPx) ?: return
+        val variant = listClipRendition(master, maxVideoPx, ClipWeight.now()) ?: return
         val variantUrl = java.net.URI(url).resolve(variant).toString()
         val playlist = readText(variantUrl).lines()
+        // The lighter one's list too, for a line that turns out to be too slow.
+        if (listsOnly && maxVideoPx == PLAYER_CLIP_PX && ClipWeight.now() == 0) {
+            listClipRendition(master, maxVideoPx, 1)?.takeIf { it != variant }?.let { runCatching { readText(java.net.URI(url).resolve(it).toString()) } }
+        }
         // EXT-X-MAP: the init, then the first segment; both byte ranges.
         val map = playlist.firstOrNull { it.startsWith("#EXT-X-MAP:") }
         if (map != null) {
@@ -157,7 +185,7 @@ object CanvasCache {
             }
         }
         val first = playlist.indexOfFirst { it.startsWith("#EXTINF") }
-        if (first < 0) return
+        if (first < 0 || listsOnly) return
         var range: MatchResult? = null
         var uri: String? = null
         for (line in playlist.drop(first + 1)) {
@@ -171,9 +199,9 @@ object CanvasCache {
         val segment = uri ?: return
         val segmentUrl = java.net.URI(variantUrl).resolve(segment).toString()
         if (range != null) {
-            cacheRange(segmentUrl, range.groupValues[2].toLong(), range.groupValues[1].toLong())
+            cacheRange(segmentUrl, range.groupValues[2].toLong(), range.groupValues[1].toLong(), url)
         } else {
-            cacheRange(segmentUrl, 0, androidx.media3.common.C.LENGTH_UNSET.toLong())
+            cacheRange(segmentUrl, 0, androidx.media3.common.C.LENGTH_UNSET.toLong(), url)
         }
     }
 
@@ -183,7 +211,7 @@ object CanvasCache {
      * selects the same way (forced highest, under the same size and bitrate
      * caps, H.264 preferred), so this is the playlist it will open.
      */
-    fun listClipRendition(master: String, maxVideoPx: Int): String? {
+    fun listClipRendition(master: String, maxVideoPx: Int, weight: Int = 0): String? {
         val lines = master.lines()
         var best: Pair<Long, String>? = null
         for ((i, line) in lines.withIndex()) {
@@ -201,9 +229,38 @@ object CanvasCache {
             if (maxVideoPx != PLAYER_CLIP_PX &&
                 (w > maxVideoPx || h > maxVideoPx || bandwidth > LIST_CLIP_MAX_BITRATE)
             ) continue
+            if (maxVideoPx == PLAYER_CLIP_PX && bandwidth > ClipWeight.most(weight)) continue
             if (best == null || bandwidth > best.first) best = bandwidth to next
         }
         return best?.second
+    }
+
+    /** Every piece of the best rendition of [url], one after the other. False: not all of it came. */
+    suspend fun fetchWhole(url: String): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val variant = java.net.URI(url).resolve(listClipRendition(readText(url), PLAYER_CLIP_PX) ?: return@withContext false).toString()
+            var range: MatchResult? = null
+            for (line in readText(variant).lines()) {
+                if (line.startsWith("#EXT-X-BYTERANGE:")) {
+                    range = Regex("#EXT-X-BYTERANGE:(\\d+)@(\\d+)").find(line)
+                } else if (line.isNotBlank() && !line.startsWith("#")) {
+                    val at = range?.groupValues
+                    val spec = androidx.media3.datasource.DataSpec.Builder().setUri(java.net.URI(variant).resolve(line.trim()).toString())
+                        .setPosition(at?.get(2)?.toLong() ?: 0L)
+                        .setLength(at?.get(1)?.toLong() ?: androidx.media3.common.C.LENGTH_UNSET.toLong())
+                        .build()
+                    val writer = androidx.media3.datasource.cache.CacheWriter(source() as? CacheDataSource ?: return@withContext false, spec, null, null)
+                    kotlinx.coroutines.coroutineScope {
+                        // The cover has gone: a write that blocks hears of it only this way.
+                        val gone = launch { try { kotlinx.coroutines.awaitCancellation() } finally { writer.cancel() } }
+                        writer.cache()
+                        gone.cancel()
+                    }
+                    range = null
+                }
+            }
+            true
+        }.getOrDefault(false)
     }
 
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =

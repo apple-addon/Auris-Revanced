@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">ที่ของ Apple TV+ เต็มหมดแล้ว ลองใหม่เมื่อมีเรื่องจบ</string>
     <string name="video_account_out">ตอนนี้ดูภาพยนตร์ไม่ได้ เพลงของคุณไม่ได้รับผล</string>
     <string name="connection_broken">การเชื่อมต่อขาด ลองอีกครั้ง</string>
+    <string name="apple_busy">Apple Music กำลังไม่ว่าง จะลองอีกครั้งในไม่ช้า</string>
     <string name="play_station">เล่นสถานี</string>
     <string name="playlist_no_songs_yet">ยังไม่มีเพลงในเพลย์ลิสต์นี้ เพิ่มจากเมนูของเพลงใดก็ได้</string>
     <string name="sound_bt_codec">ตัวแปลงสัญญาณบลูทูธ</string>

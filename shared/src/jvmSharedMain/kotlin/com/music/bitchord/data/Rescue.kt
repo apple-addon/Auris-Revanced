@@ -13,6 +13,7 @@ import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Requests that do not sit on a dead connection.
@@ -28,6 +29,13 @@ import java.util.concurrent.TimeUnit
  * wins. Once an answer has begun, silence for [BODY_STALL_S] ends it, and the
  * caller's own retry carries on from the byte it had reached.
  *
+ * A line that is gone for longer lets no new connection through either. The
+ * first one then said nothing for its whole 30 s, and a page opened in that
+ * time stood on grey lines long after the line was back (2026-12-29). So new
+ * connections are tried again while the first is silent, at once when the
+ * phone says that the line is back, and after [GIVE_UP_MS] of nothing but
+ * failures the caller is told, whose page then asks again by itself.
+ *
  * Only for hosts named here: asking twice is harmless on the Apple addon,
  * whereas other music hosts count requests against the listener.
  */
@@ -35,6 +43,8 @@ object Rescue {
     private const val HEDGE_AFTER_MS = 2_500L
     private const val BODY_STALL_S = 8L
     private const val CONNECT_S = 6L
+    private const val GIVE_UP_MS = 8_000L
+    private const val SPARES_MOST = 8
 
     private val hosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
@@ -43,19 +53,39 @@ object Rescue {
         hosts.add(host.lowercase())
     }
 
+    /** Counts how often the line came back; every request under way looks at it. */
+    private val linesBack = AtomicInteger()
+
+    /** The phone has its line back: whoever still waits on an old connection asks on a new one now. */
+    fun lineBack() {
+        linesBack.incrementAndGet()
+        // Connections nobody uses at the moment belong to the line that is gone: the next request would go out on one of them.
+        pools.forEach { runCatching { it.evictAll() } }
+        others.forEach { runCatching(it) }
+    }
+
+    private val pools: MutableSet<ConnectionPool> = ConcurrentHashMap.newKeySet()
+    private val others = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** [act] is called when the line is back, by whoever has connections of its own. */
+    fun onLineBack(act: () -> Unit) {
+        others.add(act)
+    }
+
     /** [base], with watched hosts rescued and everything else untouched. */
-    fun over(base: OkHttpClient, hedgeAfterMs: Long = HEDGE_AFTER_MS): OkHttpClient {
+    fun over(base: OkHttpClient, hedgeAfterMs: Long = HEDGE_AFTER_MS, giveUpMs: Long = GIVE_UP_MS): OkHttpClient {
         val first = base.newBuilder()
             .connectTimeout(CONNECT_S, TimeUnit.SECONDS)
             // Its own: these are queued calls, and the shared dispatcher's
             // limit per host would put a page behind a song being read ahead.
             .dispatcher(Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 64 })
             .build()
+        pools.add(first.connectionPool)
         val spare = first.newBuilder()
             .connectionPool(ConnectionPool(2, 1, TimeUnit.MINUTES))
             .build()
         return base.newBuilder()
-            .apply { interceptors().add(0, Interceptor { chain -> answer(chain, first, spare, hedgeAfterMs) }) }
+            .apply { interceptors().add(0, Interceptor { chain -> answer(chain, first, spare, hedgeAfterMs, giveUpMs) }) }
             .build()
     }
 
@@ -66,11 +96,14 @@ object Rescue {
         first: OkHttpClient,
         spare: OkHttpClient,
         hedgeAfterMs: Long,
+        giveUpMs: Long,
     ): Response {
         val request = chain.request()
         if (request.method != "GET" || request.url.host.lowercase() !in hosts) return chain.proceed(request)
         val race = Race()
         try {
+            val begun = System.nanoTime()
+            var lines = linesBack.get()
             race.start(first, request)
             // Someone is typing and watching: both are asked again sooner. The
             // addon answers a repeated search from the one under way, so it
@@ -89,6 +122,17 @@ object Rescue {
             val hedgeAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(patience)
             var hedged = false
             var failure: IOException? = null
+            // New connections that did not get through while the first is silent, and when the next one is tried.
+            var broken = 0
+            var spares = 0
+            var spareAt = Long.MAX_VALUE
+            fun ask() {
+                spares++
+                spareAt = Long.MAX_VALUE
+                // A connection left from an earlier rescue may be stuck too.
+                spare.connectionPool.evictAll()
+                race.start(spare, request)
+            }
             while (true) {
                 if (chain.call().isCanceled()) throw IOException("Canceled")
                 val attempt = race.next()
@@ -99,14 +143,25 @@ object Rescue {
                     if (hedged && attempt.call !== race.original) race.dropOn(first.connectionPool)
                     return race.won(attempt)
                 }
-                if (attempt != null) failure = failure ?: attempt.failure
-                if (!hedged && (attempt != null || System.nanoTime() >= hedgeAt)) {
+                val now = System.nanoTime()
+                if (attempt != null) {
+                    failure = failure ?: attempt.failure
+                    if (attempt.call !== race.original) {
+                        broken++
+                        spareAt = now + TimeUnit.MILLISECONDS.toNanos(hedgeAfterMs * 2 / 5)
+                    }
+                }
+                val back = linesBack.get() != lines
+                if (back) lines = linesBack.get()
+                if (!hedged && (attempt != null || back || now >= hedgeAt)) {
                     hedged = true
-                    // A connection left from an earlier rescue may be stuck too.
-                    spare.connectionPool.evictAll()
-                    race.start(spare, request)
+                    ask()
                 } else if (attempt != null && race.running == 0) {
                     throw failure ?: IOException("No answer")
+                } else if (broken >= 2 && now - begun >= TimeUnit.MILLISECONDS.toNanos(giveUpMs)) {
+                    throw failure ?: IOException("No answer")
+                } else if ((back || now >= spareAt) && spares < SPARES_MOST) {
+                    ask()
                 }
             }
         } catch (interrupted: InterruptedException) {

@@ -2227,6 +2227,7 @@
     <string name="video_all_busy">इस समय Apple TV+ की सभी जगहें भरी हैं। कोई फ़िल्म खत्म होने पर फिर से कोशिश करें।</string>
     <string name="video_account_out">फ़िल्में अभी उपलब्ध नहीं हैं। आपके संगीत पर इसका कोई असर नहीं है।</string>
     <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
+    <string name="apple_busy">Apple Music अभी व्यस्त है। थोड़ी देर में फिर कोशिश होगी।</string>
     <string name="play_station">स्टेशन चलाएँ</string>
     <string name="playlist_no_songs_yet">इस प्लेलिस्ट में अभी कोई गाना नहीं है। किसी भी गाने के मेन्यू से जोड़ें।</string>
     <string name="sound_bt_codec">Bluetooth कोडेक</string>

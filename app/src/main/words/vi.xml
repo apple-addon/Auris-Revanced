@@ -1879,6 +1879,7 @@
     <string name="video_all_busy">Mọi chỗ Apple TV+ đều đã kín. Thử lại khi có phim kết thúc.</string>
     <string name="video_account_out">Hiện không xem được phim. Nhạc của bạn không bị ảnh hưởng.</string>
     <string name="connection_broken">Kết nối bị ngắt. Thử lại.</string>
+    <string name="apple_busy">Apple Music đang bận. Sẽ thử lại ngay.</string>
     <string name="play_station">Phát đài</string>
     <string name="playlist_no_songs_yet">Danh sách phát này chưa có bài nào. Thêm từ menu của bất kỳ bài nào.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

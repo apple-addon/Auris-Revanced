@@ -2080,6 +2080,7 @@
     <string name="video_all_busy">All Apple TV+ places are taken right now. Try again when a film has ended.</string>
     <string name="video_account_out">Films are not available right now. Your music is not affected.</string>
     <string name="connection_broken">The connection broke off. Try again.</string>
+    <string name="apple_busy">Apple Music is busy. Trying again shortly.</string>
     <string name="play_station">Play station</string>
     <string name="playlist_no_songs_yet">No songs in this playlist yet. Add one from the menu of any song.</string>
     <string name="sound_bt_codec">Bluetooth codec</string>

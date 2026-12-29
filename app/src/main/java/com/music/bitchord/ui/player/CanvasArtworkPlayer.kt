@@ -66,6 +66,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasCache
+import com.music.bitchord.data.canvas.ClipWeight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -83,6 +84,9 @@ private const val TAG = "CanvasArtworkPlayer"
  * coming back does not sit there as a hole for the length of a glance.
  */
 private const val REPAINT_TIMEOUT_MS = 700L
+
+/** How often a clip is looked at that may be standing still. */
+private const val STANDS_STEP_MS = 100L
 
 /**
  * The least size of the frame a held copy leaves for the flying cover. The
@@ -427,6 +431,9 @@ internal fun AndroidCanvasArtworkPlayer(
     val currentPausedForTransition by rememberUpdatedState(pausedForTransition)
     val reportAspect by rememberUpdatedState(onAspectRatioChanged)
     val teardown = remember { Teardown() }
+    // How heavy a rendition the line carries, and whether this copy has gone round once: see [ClipWeight].
+    var weight by remember { mutableIntStateOf(if (maxVideoPx == null) ClipWeight.now() else 0) }
+    var rounds by remember { mutableIntStateOf(0) }
 
     val player = remember {
         ExoPlayer.Builder(context)
@@ -483,6 +490,7 @@ internal fun AndroidCanvasArtworkPlayer(
                             setMaxVideoBitrate(CanvasCache.LIST_CLIP_MAX_BITRATE)
                         } else {
                             setForceHighestSupportedBitrate(true)
+                            setMaxVideoBitrate(ClipWeight.most(weight))
                         }
                     }
                     .build()
@@ -491,6 +499,28 @@ internal fun AndroidCanvasArtworkPlayer(
 
     LaunchedEffect(playbackSpeed) {
         player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 2f))
+    }
+
+    if (maxVideoPx == null) {
+        // Standing although it should move: on with a lighter rendition.
+        LaunchedEffect(player, weight) {
+            var stood = 0L
+            while (weight < ClipWeight.LIGHTEST) {
+                delay(STANDS_STEP_MS)
+                stood = if (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING) stood + STANDS_STEP_MS else 0L
+                if (stood < ClipWeight.STANDS_MS) continue
+                weight = ClipWeight.tooHeavy(weight)
+                player.trackSelectionParameters =
+                    player.trackSelectionParameters.buildUpon().setMaxVideoBitrate(ClipWeight.most(weight)).build()
+            }
+        }
+        // The light one is all here, the line is free for the best one: it takes over once it is all here too.
+        LaunchedEffect(player, weight > 0 && rounds > 0, url) {
+            if (weight == 0 || rounds == 0 || !CanvasCache.fetchWhole(url)) return@LaunchedEffect
+            weight = 0
+            player.trackSelectionParameters =
+                player.trackSelectionParameters.buildUpon().setMaxVideoBitrate(ClipWeight.most(0)).build()
+        }
     }
 
     // One picture wherever the clip is: see [ClipSync].
@@ -513,6 +543,7 @@ internal fun AndroidCanvasArtworkPlayer(
                 reason: Int,
             ) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) seekTick++
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) rounds++
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
