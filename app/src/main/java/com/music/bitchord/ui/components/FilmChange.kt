@@ -97,6 +97,12 @@ internal enum class TakeOver {
 private const val LEAD_MS = 650L
 private const val GIVE_UP_MS = 15_000L
 
+/**
+ * [to], or a millisecond beside it for a player that stands [there] already: it takes a seek to its own place for done and
+ * draws nothing, and the size waited for that frame until it gave up (another sound first, another size after it).
+ */
+internal fun placeToGo(to: Long, there: Long): Long = if (to != there) to else if (to > 0L) to - 1L else 1L
+
 /** What a film's player is kept under. */
 internal fun filmKey(playback: AppleTvPlayback, title: String): String =
     listOf(playback.manifestURL, playback.licenseURL, playback.type, title, playback.drm).joinToString("|")
@@ -120,6 +126,7 @@ internal class FilmInWaiting(
     /** How long this phone takes from being sent somewhere to the frame there, by the last time. */
     private var takes = 420L
     private var sentAt = 0L
+    private var goneAt = SystemClock.elapsedRealtime()
     /** What is in force here: the picture that is wanted, and the sound and the subtitles the film had then. */
     private var chosen: List<Any?>? = null
     private fun asked(): List<Any?> = listOf(
@@ -159,10 +166,11 @@ internal class FilmInWaiting(
     }
 
     private fun go(to: Long) {
-        at = to
+        at = placeToGo(to, next.currentPosition)
         drawn = false
         sentAt = SystemClock.elapsedRealtime()
-        next.seekTo(to)
+        goneAt = sentAt
+        next.seekTo(at)
     }
 
     private fun lead() = (takes * 5 / 4 + 60).coerceIn(260L, 1_600L)
@@ -171,10 +179,13 @@ internal class FilmInWaiting(
         // The viewer may choose another sound first and another size after it: the one in waiting follows both.
         val asked = asked()
         if (chosen != asked && next.currentTracks.groups.isNotEmpty() && old.currentTracks.groups.isNotEmpty()) {
+            val first = chosen == null
             chosen = asked
             next.playbackParameters = old.playbackParameters
-            if (next.choose(old, wish)) go(at)
+            if (next.choose(old, wish)) go(if (first || !old.isPlaying) at else moment(maxOf(lead(), 800L)))
         }
+        // Ready, and yet no word of a frame: it is sent again instead of waited for.
+        if (!drawn && next.playbackState == Player.STATE_READY && SystemClock.elapsedRealtime() - goneAt > NO_FRAME_MS) go(moment(maxOf(lead(), 800L)))
         if (chosen != asked || !drawn || next.playbackState != Player.STATE_READY) return false
         if (sentAt > 0L) {
             takes = SystemClock.elapsedRealtime() - sentAt
@@ -233,7 +244,7 @@ internal class FilmInWaiting(
                 }
             }
         }
-        failed?.let { Marks.say("video: the one behind failed, ${it.errorCodeName}") }
+        Marks.say("video: not changed after ${SystemClock.elapsedRealtime() - began} ms, ${failed?.errorCodeName ?: "drawn $drawn, state ${next.playbackState}, $tries tries"}")
         return false
     }
 
@@ -255,6 +266,7 @@ internal class FilmInWaiting(
     private companion object {
         const val PIECE_NEAR_MS = 700L
         const val FAR_MS = 3_000L
+        const val NO_FRAME_MS = 1_200L
         const val ENOUGH_MS = 1_200L
         const val FILM_FIRST_MS = 5_000L
     }

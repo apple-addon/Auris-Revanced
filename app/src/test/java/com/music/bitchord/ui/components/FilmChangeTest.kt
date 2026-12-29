@@ -27,4 +27,11 @@ class FilmChangeTest {
         assertEquals(true, FilmLoad.goesOn(usual = true, bufferedUs = 20_000_000, aheadUs = Long.MAX_VALUE))
         assertEquals("one in waiting stops at its few seconds", false, FilmLoad.goesOn(usual = true, bufferedUs = 9_000_000, aheadUs = FilmLoad.WAITING_US))
     }
+
+    @Test
+    fun `a player that stands there already is sent a millisecond beside, or it draws nothing`() {
+        assertEquals(5_000L, placeToGo(to = 5_000, there = 4_000))
+        assertEquals(4_999L, placeToGo(to = 5_000, there = 5_000))
+        assertEquals("the beginning of a film", 1L, placeToGo(to = 0, there = 0))
+    }
 }
