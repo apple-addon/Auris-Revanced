@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Xóa những gì đã lưu trên máy chủ</string>
     <string name="ui_acc_your_place_has_been_stopped">Chỗ của bạn đã bị dừng</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Chỗ của bạn bị dừng vì liên kết được dùng ở nhiều nơi. Hãy viết cho chúng tôi.</string>
-    <string name="ui_acc_plan_plays_in_india">Gói của bạn được trả ở Ấn Độ và phát ở Ấn Độ. Nếu dùng VPN, hãy tắt đi.</string>
+    <string name="ui_acc_not_right_now">Hiện không thể phát mục này. Nếu vẫn tiếp diễn, hãy viết cho chúng tôi.</string>
     <string name="ui_acc_apple_subscription_ended">Gói Apple Music của bạn đã hết hạn. Gia hạn với Apple, vài phút sau bài hát sẽ phát lại.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Chạm lần nữa để xóa vĩnh viễn</string>
     <string name="ui_acc_ask_me_later">Hỏi sau</string>

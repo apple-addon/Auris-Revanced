@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">מחיקת מה ששמור בשרת</string>
     <string name="ui_acc_your_place_has_been_stopped">המקום שלכם נעצר</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">המקום שלכם נעצר כי הקישור שימש במקומות רבים. כתבו לנו.</string>
-    <string name="ui_acc_plan_plays_in_india">התוכנית שולמה בהודו ומנגנת בהודו. אם אתם משתמשים ב-VPN, כבו אותו.</string>
+    <string name="ui_acc_not_right_now">אי אפשר לנגן את זה כרגע. אם זה נמשך, כתבו לנו.</string>
     <string name="ui_acc_apple_subscription_ended">המינוי ל-Apple Music הסתיים. חדשו אותו אצל Apple, והשירים יתנגנו שוב כעבור כמה דקות.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">הקישו שוב כדי למחוק לצמיתות</string>
     <string name="ui_acc_ask_me_later">לשאול אחר כך</string>

@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Hapus yang tersimpan di server</string>
     <string name="ui_acc_your_place_has_been_stopped">Tempat Anda dihentikan</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Tempat Anda dihentikan karena tautan dipakai di banyak lokasi. Silakan tulis kepada kami.</string>
-    <string name="ui_acc_plan_plays_in_india">Paket Anda dibayar di India dan diputar di India. Jika memakai VPN, matikan.</string>
+    <string name="ui_acc_not_right_now">Ini tidak bisa diputar saat ini. Jika terus terjadi, tulis kepada kami.</string>
     <string name="ui_acc_apple_subscription_ended">Langganan Apple Music Anda berakhir. Perpanjang di Apple, dan lagu diputar lagi beberapa menit kemudian.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Ketuk lagi untuk menghapus selamanya</string>
     <string name="ui_acc_ask_me_later">Tanya nanti</string>

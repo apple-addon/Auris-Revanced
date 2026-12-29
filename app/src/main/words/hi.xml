@@ -2200,7 +2200,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">सर्वर पर सेव की गई चीज़ें मिटाएँ</string>
     <string name="ui_acc_your_place_has_been_stopped">आपकी जगह रोक दी गई है</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">आपकी जगह रोक दी गई है क्योंकि आपका लिंक कई जगहों पर इस्तेमाल हुआ। कृपया हमें लिखें।</string>
-    <string name="ui_acc_plan_plays_in_india">आपका प्लान भारत में लिया गया था और भारत में ही चलता है। अगर आप VPN इस्तेमाल करते हैं, तो उसे बंद करें।</string>
+    <string name="ui_acc_not_right_now">यह अभी नहीं चल सकता। अगर ऐसा होता रहे तो हमें लिखें।</string>
     <string name="ui_acc_apple_subscription_ended">आपका Apple Music सब्सक्रिप्शन ख़त्म हो गया है। Apple के साथ उसे रिन्यू करें, कुछ मिनट बाद आपके गाने फिर चलेंगे।</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">हमेशा के लिए मिटाने को फिर टैप करें</string>
     <string name="ui_acc_ask_me_later">बाद में पूछें</string>

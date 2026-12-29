@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Gespeichertes auf dem Server löschen</string>
     <string name="ui_acc_your_place_has_been_stopped">Dein Platz wurde angehalten</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Dein Platz wurde angehalten, weil dein Link an vielen Orten benutzt wurde. Bitte schreib uns.</string>
-    <string name="ui_acc_plan_plays_in_india">Dein Plan wurde in Indien bezahlt und spielt in Indien. Schalte ein VPN aus, falls du eins nutzt.</string>
+    <string name="ui_acc_not_right_now">Das kann gerade nicht abgespielt werden. Schreib uns bitte, wenn es so bleibt.</string>
     <string name="ui_acc_apple_subscription_ended">Dein Apple Music-Abo ist abgelaufen. Verlängere es bei Apple, dann spielen deine Songs nach ein paar Minuten wieder.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Tippe noch einmal, um sie endgültig zu löschen</string>
     <string name="ui_acc_ask_me_later">Später fragen</string>

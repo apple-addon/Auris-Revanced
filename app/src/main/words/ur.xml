@@ -1965,7 +1965,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">سرور پر محفوظ چیزیں مٹائیں</string>
     <string name="ui_acc_your_place_has_been_stopped">آپ کی جگہ روک دی گئی ہے</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">آپ کی جگہ روک دی گئی ہے کیونکہ آپ کا لنک کئی جگہوں پر استعمال ہوا۔ براہ کرم ہمیں لکھیں۔</string>
-    <string name="ui_acc_plan_plays_in_india">آپ کا پلان بھارت میں لیا گیا تھا اور بھارت میں ہی چلتا ہے۔ اگر آپ VPN استعمال کرتے ہیں تو اسے بند کر دیں۔</string>
+    <string name="ui_acc_not_right_now">یہ ابھی نہیں چل سکتا۔ اگر ایسا ہوتا رہے تو ہمیں لکھیں۔</string>
     <string name="ui_acc_apple_subscription_ended">آپ کی Apple Music سبسکرپشن ختم ہو گئی ہے۔ Apple کے ساتھ اس کی تجدید کریں، چند منٹ بعد آپ کے گانے پھر چلیں گے۔</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">ہمیشہ کے لیے مٹانے کو دوبارہ ٹیپ کریں</string>
     <string name="ui_acc_ask_me_later">بعد میں پوچھیں</string>

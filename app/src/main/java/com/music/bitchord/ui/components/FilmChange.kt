@@ -120,7 +120,15 @@ internal class FilmInWaiting(
     /** How long this phone takes from being sent somewhere to the frame there, by the last time. */
     private var takes = 420L
     private var sentAt = 0L
-    private var chosen: FilmWish? = null
+    /** What is in force here: the picture that is wanted, and the sound and the subtitles the film had then. */
+    private var chosen: List<Any?>? = null
+    private fun asked(): List<Any?> = listOf(
+        wish,
+        old.currentTracks.sounds("").firstOrNull { it.selected }?.let { it.name to it.format },
+        old.currentTracks.words().firstOrNull { (group, i) -> group.isTrackSelected(i) }?.let { (group, i) -> group.getTrackFormat(i).run { label to language } },
+        C.TRACK_TYPE_TEXT in old.trackSelectionParameters.disabledTrackTypes,
+        old.playbackParameters.speed,
+    )
     private var over = false
     var failed: PlaybackException? = null
         private set
@@ -160,11 +168,14 @@ internal class FilmInWaiting(
     private fun lead() = (takes * 5 / 4 + 60).coerceIn(260L, 1_600L)
 
     private fun ready(): Boolean {
-        if (chosen != wish && next.currentTracks.groups.isNotEmpty()) {
-            chosen = wish
+        // The viewer may choose another sound first and another size after it: the one in waiting follows both.
+        val asked = asked()
+        if (chosen != asked && next.currentTracks.groups.isNotEmpty() && old.currentTracks.groups.isNotEmpty()) {
+            chosen = asked
+            next.playbackParameters = old.playbackParameters
             if (next.choose(old, wish)) go(at)
         }
-        if (chosen != wish || !drawn || next.playbackState != Player.STATE_READY) return false
+        if (chosen != asked || !drawn || next.playbackState != Player.STATE_READY) return false
         if (sentAt > 0L) {
             takes = SystemClock.elapsedRealtime() - sentAt
             sentAt = 0L

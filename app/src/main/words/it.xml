@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Elimina ciò che è sul server</string>
     <string name="ui_acc_your_place_has_been_stopped">Il tuo posto è stato fermato</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Il tuo posto è stato fermato perché il link è stato usato in molti luoghi. Scrivici.</string>
-    <string name="ui_acc_plan_plays_in_india">Il tuo piano è stato pagato in India e suona in India. Se usi una VPN, spegnila.</string>
+    <string name="ui_acc_not_right_now">Al momento non è possibile riprodurlo. Se continua, scrivici.</string>
     <string name="ui_acc_apple_subscription_ended">Il tuo abbonamento Apple Music è finito. Rinnovalo con Apple e i brani ripartono dopo qualche minuto.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Tocca di nuovo per eliminarli per sempre</string>
     <string name="ui_acc_ask_me_later">Chiedi più tardi</string>

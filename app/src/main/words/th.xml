@@ -1852,7 +1852,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">ลบสิ่งที่บันทึกบนเซิร์ฟเวอร์</string>
     <string name="ui_acc_your_place_has_been_stopped">ที่ของคุณถูกหยุดแล้ว</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">ที่ของคุณถูกหยุดเพราะลิงก์ถูกใช้หลายแห่ง โปรดเขียนถึงเรา</string>
-    <string name="ui_acc_plan_plays_in_india">แพ็กเกจนี้จ่ายในอินเดียและเล่นได้ในอินเดีย หากใช้ VPN ให้ปิด</string>
+    <string name="ui_acc_not_right_now">เล่นไม่ได้ในขณะนี้ หากยังเป็นอยู่ โปรดเขียนถึงเรา</string>
     <string name="ui_acc_apple_subscription_ended">การสมัคร Apple Music ของคุณสิ้นสุดแล้ว ต่ออายุกับ Apple แล้วเพลงจะเล่นได้ในไม่กี่นาที</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">แตะอีกครั้งเพื่อลบถาวร</string>
     <string name="ui_acc_ask_me_later">ถามทีหลัง</string>
