@@ -7739,6 +7739,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             delay(PAGE_AHEAD_AFTER_MS / 2)
             CoversAhead.tallOf(getApplication(), id)
+            // A playlist drawn as its songs' covers wears the first one's colour: black for 0.6 s while it was fetched.
+            item.mosaicArtworkUrls.firstOrNull()?.let {
+                com.music.bitchord.ui.theme.readArtworkColourAhead(getApplication<Application>(), it)
+            }
             delay(PAGE_AHEAD_AFTER_MS / 2)
             val listener = listenerKey().orEmpty()
             if (ReadyPages.of(listener, id) != null) return@withContext

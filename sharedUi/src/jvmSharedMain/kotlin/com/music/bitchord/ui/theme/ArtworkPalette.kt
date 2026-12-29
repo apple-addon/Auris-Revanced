@@ -23,6 +23,7 @@ import com.music.bitchord.ui.graphics.Swatch
 import com.music.bitchord.ui.graphics.forPixelAccess
 import com.music.bitchord.ui.graphics.paletteSwatches
 import com.music.bitchord.ui.graphics.toImageBitmap
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -173,40 +174,45 @@ private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
 
     LaunchedEffect(imageUrl, artPx) {
         if (imageUrl == null || seed != null) return@LaunchedEffect
-        val lock = seedLocks.getOrPut(imageUrl) { Mutex() }
-        try {
-            lock.withLock {
-                // A concurrent caller may have populated the cache while we waited.
-                seedCache[imageUrl]?.let { cached ->
-                    seed = cached
-                    return@withLock
-                }
-                val loader = SingletonImageLoader.get(context)
-                suspend fun read(url: String?, download: Boolean) = loader.execute(
-                    ImageRequest.Builder(context)
-                        .data(url)
-                        .size(PALETTE_PX)
-                        .forPixelAccess()
-                        .apply { if (!download) networkCachePolicy(CachePolicy.DISABLED) }
-                        .build(),
-                ) as? SuccessResult
-                // Any size the phone already holds will do: the picture is
-                // read at PALETTE_PX, and a download is what takes the time.
-                val asked = imageUrl.artworkAt(artPx)
-                val result = listOf(asked, imageUrl.artworkAt(ROW_ART_PX), imageUrl.artworkAt(CARD_ART_PX))
-                    .distinct()
-                    .firstNotNullOfOrNull { read(it, download = false) }
-                    ?: read(asked, download = true)
-                val bitmap = result?.image?.toImageBitmap() ?: return@withLock
-                val found = withContext(Dispatchers.Default) { seedOf(bitmap) } ?: return@withLock
-                seedCache[imageUrl] = found
-                seed = found
-            }
-        } finally {
-            seedLocks.remove(imageUrl, lock)
-        }
+        readArtworkSeed(context, imageUrl, artPx)?.let { seed = it }
     }
     return seed
+}
+
+/** The colour of the cover at [imageUrl], from memory or read now. On the main thread, as [seedCache] is. */
+private suspend fun readArtworkSeed(context: PlatformContext, imageUrl: String, artPx: Int): Seed? {
+    val lock = seedLocks.getOrPut(imageUrl) { Mutex() }
+    try {
+        return lock.withLock {
+            // A concurrent caller may have populated the cache while we waited.
+            seedCache[imageUrl]?.let { return@withLock it }
+            val loader = SingletonImageLoader.get(context)
+            suspend fun read(url: String?, download: Boolean) = loader.execute(
+                ImageRequest.Builder(context)
+                    .data(url)
+                    .size(PALETTE_PX)
+                    .forPixelAccess()
+                    .apply { if (!download) networkCachePolicy(CachePolicy.DISABLED) }
+                    .build(),
+            ) as? SuccessResult
+            // Any size the phone already holds will do: the picture is
+            // read at PALETTE_PX, and a download is what takes the time.
+            val asked = imageUrl.artworkAt(artPx)
+            val result = listOf(asked, imageUrl.artworkAt(ROW_ART_PX), imageUrl.artworkAt(CARD_ART_PX))
+                .distinct()
+                .firstNotNullOfOrNull { read(it, download = false) }
+                ?: read(asked, download = true)
+            val bitmap = result?.image?.toImageBitmap() ?: return@withLock null
+            withContext(Dispatchers.Default) { seedOf(bitmap) }?.also { seedCache[imageUrl] = it }
+        }
+    } finally {
+        seedLocks.remove(imageUrl, lock)
+    }
+}
+
+/** Reads a cover's colour before the page that wears it is opened: it has it in its first frame then. */
+suspend fun readArtworkColourAhead(context: PlatformContext, imageUrl: String) {
+    withContext(Dispatchers.Main) { readArtworkSeed(context, imageUrl, CARD_ART_PX) }
 }
 
 /**
