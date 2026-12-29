@@ -712,7 +712,18 @@ fun DetailScreen(
         com.music.bitchord.ui.components.PageColourMemory.get(colourContext, colourKey)
             ?.takeIf { applePagePalette }
     }
-    val colourSettled = !awaitingAppleWash && page.songs !is UiState.Loading
+    // A page whose songs are here from the first frame has not read its cover yet: it went from the colour it wore last to
+    // black and back (S24, 2026-12-29).
+    var colourWaited by remember(page.browseId) { mutableStateOf(false) }
+    LaunchedEffect(page.browseId) {
+        delay(COLOUR_IS_LATE_MS)
+        colourWaited = true
+    }
+    val colourSettled = pageColourSettled(
+        answered = !awaitingAppleWash && page.songs !is UiState.Loading,
+        read = !applePagePalette || targetPalette.background != MaterialTheme.colorScheme.background,
+        waited = colourWaited,
+    )
     // A page nobody opened before, waiting for Apple's colour: the cover it was
     // opened from gives nearly the same one, through the same formula, instead
     // of the theme's black for as long as the answer takes (2026-12-23, user).
@@ -4269,6 +4280,14 @@ private fun TallPicture(imageUrl: String, page: String, card: String?, onDrawn: 
         }
     }
 }
+
+/**
+ * Whether a page's own colour is the last word: Apple has [answered], and it is [read] and not still the empty page's. One that
+ * is not read after a while is the empty page's in truth.
+ */
+internal fun pageColourSettled(answered: Boolean, read: Boolean, waited: Boolean): Boolean = answered && (read || waited)
+
+private const val COLOUR_IS_LATE_MS = 1_500L
 
 /** A little longer than a picture's own fade (120 ms, BitChordApplication): only then may the one under it go. */
 private const val PICTURE_COMES_MS = 160L
