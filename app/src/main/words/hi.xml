@@ -2232,6 +2232,7 @@
     <string name="song_slow">“%1$s” अभी शुरू नहीं हुआ। फिर कोशिश हो रही है।</string>
     <string name="song_skipped">“%1$s” नहीं चल सका। अगला गाना चल रहा है।</string>
     <string name="song_stopped">“%1$s” नहीं चल सका। फिर कोशिश के लिए चलाएँ दबाएँ।</string>
+    <string name="video_slow_line">कनेक्शन धीमा है। छोटी तस्वीर खोली जा रही है।</string>
     <string name="play_station">स्टेशन चलाएँ</string>
     <string name="playlist_no_songs_yet">इस प्लेलिस्ट में अभी कोई गाना नहीं है। किसी भी गाने के मेन्यू से जोड़ें।</string>
     <string name="sound_bt_codec">Bluetooth कोडेक</string>

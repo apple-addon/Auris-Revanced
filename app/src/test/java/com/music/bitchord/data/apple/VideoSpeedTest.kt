@@ -24,17 +24,15 @@ class VideoSpeedTest {
     }
 
     @Test
-    fun `a film's largest pictures only on a line that carried so much last time`() {
-        assertEquals("nothing known yet", false, VideoLine.tooSlowForLargest(now = 0))
+    fun `a film is asked for as large as the line carried last time`() {
+        assertEquals("nothing known yet", 0, VideoLine.lightFor(now = 0))
         VideoLine.measured(60_000_000, now = 0)
-        assertEquals(false, VideoLine.tooSlowForLargest(now = 1))
-        VideoLine.tooHeavy(24_000_000, now = 2)
-        assertEquals(true, VideoLine.tooSlowForLargest(now = 3))
-        assertEquals(12_000_000, VideoLine.startsAt(best, now = 3))
-        // Stood still again: never taken for faster than known.
-        VideoLine.tooHeavy(60_000_000, now = 4)
-        assertEquals(12_000_000, VideoLine.startsAt(best, now = 5))
-        assertEquals("and forgotten after a while", false, VideoLine.tooSlowForLargest(now = 4 + 10 * 60_000L))
+        assertEquals(0, VideoLine.lightFor(now = 1))
+        VideoLine.measured(6_000_000, now = 2)
+        assertEquals(1, VideoLine.lightFor(now = 3))
+        VideoLine.measured(700_000, now = 4)
+        assertEquals(2, VideoLine.lightFor(now = 5))
+        assertEquals("and forgotten after a while", 0, VideoLine.lightFor(now = 4 + 10 * 60_000L))
     }
 
     @Test

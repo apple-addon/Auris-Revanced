@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.components
 
-import com.music.bitchord.ui.uiText
-import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,15 +37,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.music.bitchord.R
 import com.music.bitchord.data.apple.AppleTvEpisode
 import com.music.bitchord.data.apple.AppleTvPlayback
 import com.music.bitchord.data.apple.AppleTvShow
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.ui.uiText
+import com.music.bitchord.words.stringResource
 
 /**
  * An Apple TV series' page, laid out as a film's ([AppleMovieSheet]): the
@@ -304,7 +309,7 @@ fun AppleTvPlayerDialog(
     onDismiss: () -> Unit,
     /** Ask for the title again at SD; false when there is nothing lower. */
     onLicenceRefused: (() -> Boolean)? = null,
-    onTooHeavy: ((Long) -> Boolean)? = null,
+    onTooHeavy: ((Long) -> Unit)? = null,
     onChangeFormat: ((String, Long) -> Unit)? = null,
     /** The same title once more, after room was made for it among the devices that play. */
     onAgain: () -> Unit = {},
@@ -342,6 +347,15 @@ fun AppleTvPlayerDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(color = Color.White)
+                    if (com.music.bitchord.data.apple.VideoLine.lighter.collectAsStateWithLifecycle().value) {
+                        Text(
+                            stringResource(R.string.video_slow_line),
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 112.dp),
+                        )
+                    }
                 }
 
                 is UiState.Error -> if (!turnAsked()) TvDialogMessage(
@@ -370,7 +384,7 @@ private fun TvVideoPlayer(
     onDismiss: () -> Unit,
     onClose: () -> Unit,
     onLicenceRefused: (() -> Boolean)?,
-    onTooHeavy: ((Long) -> Boolean)?,
+    onTooHeavy: ((Long) -> Unit)?,
     onChangeFormat: ((String, Long) -> Unit)?,
 ) {
     val title = playback.title.ifBlank { "Apple TV" }

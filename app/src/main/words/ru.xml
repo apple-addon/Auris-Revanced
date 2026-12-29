@@ -1884,6 +1884,7 @@
     <string name="song_slow">«%1$s» пока не начинается. Пробуем ещё раз.</string>
     <string name="song_skipped">Не удалось воспроизвести «%1$s». Включаем следующую песню.</string>
     <string name="song_stopped">Не удалось воспроизвести «%1$s». Нажмите «Воспроизвести», чтобы попробовать ещё раз.</string>
+    <string name="video_slow_line">Медленное соединение. Открывается картинка поменьше.</string>
     <string name="play_station">Включить станцию</string>
     <string name="playlist_no_songs_yet">В этом плейлисте пока нет песен. Добавьте их из меню любой песни.</string>
     <string name="sound_bt_codec">Кодек Bluetooth</string>

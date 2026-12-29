@@ -71,9 +71,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
-import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -152,7 +150,6 @@ import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.atomic.AtomicLong
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NerdStats
@@ -4789,37 +4786,6 @@ class PlaybackService : MediaLibraryService() {
             /** Media3 and the coroutine machinery both wrap; nothing nests deeper than this. */
             const val CAUSE_DEPTH = 8
         }
-    }
-
-    /** Counts every byte a player reads, cache or network, progressive or DASH. */
-    private class CountingBandwidthMeter(private val delegate: BandwidthMeter) : BandwidthMeter by delegate {
-        val bytes = AtomicLong()
-
-        private val counter = object : TransferListener {
-            override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
-                delegate.transferListener?.onTransferInitializing(source, dataSpec, isNetwork)
-            }
-
-            override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
-                delegate.transferListener?.onTransferStart(source, dataSpec, isNetwork)
-            }
-
-            override fun onBytesTransferred(
-                source: DataSource,
-                dataSpec: DataSpec,
-                isNetwork: Boolean,
-                bytesTransferred: Int,
-            ) {
-                bytes.addAndGet(bytesTransferred.toLong())
-                delegate.transferListener?.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
-            }
-
-            override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
-                delegate.transferListener?.onTransferEnd(source, dataSpec, isNetwork)
-            }
-        }
-
-        override fun getTransferListener(): TransferListener = counter
     }
 
     /**

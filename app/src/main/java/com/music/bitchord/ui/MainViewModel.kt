@@ -1110,6 +1110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var lastTvRequest: Triple<String, String, Int>? = null
     private var lastTvStart: Pair<String?, Long> = null to 0L
+    private var lastTvLight = 0
 
     /**
      * Opened at the best version this phone can play and be licensed for:
@@ -1123,11 +1124,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         step: Int = 0,
         format: String? = null,
         startPositionMs: Long = 0L,
+        /** For a slow line, see [AppleTvPlayback.light]. */
+        light: Int = 0,
     ) {
         if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
-        if (step == 0 && format == null && !contentId.all(Char::isDigit) && com.music.bitchord.data.apple.VideoLine.tooSlowForLargest()) {
-            return loadAppleTvPlayback(kind, contentId, step = 1, startPositionMs = startPositionMs)
+        // The line is known to be too slow for the best picture: not that one first.
+        val known = com.music.bitchord.data.apple.VideoLine.lightFor()
+        if (light == 0 && step == 0 && format == null && known > 0 && !contentId.all(Char::isDigit)) {
+            return loadAppleTvPlayback(kind, contentId, startPositionMs = startPositionMs, light = known)
         }
+        lastTvLight = light
+        com.music.bitchord.data.apple.VideoLine.lighter.value = light > 0
         lastTvRequest = Triple(kind, contentId, step)
         lastTvStart = format to startPositionMs
         com.music.bitchord.perf.Marks.say("video: asked for")
@@ -1136,11 +1143,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val protected = !contentId.all(Char::isDigit)
         // The addon gives raw keys first (drm=auto): the picture is limited only by the decoder, also on a
         // phone without Widevine L1. Should it fall back to Widevine, wvHeight is what Apple licenses to this one.
-        val (maxHeight, wanted) = when (step) {
+        val (largest, wanted) = when (step) {
             0 -> caps.maxHeight(false) to caps.caps
             1 -> minOf(1080, caps.maxHeight(false)) to ""
             else -> 540 to ""
         }
+        // The same kind of picture, smaller. The answer up to 1080p is a ladder of six (3 to 17 Mbit/s for F1), the one up
+        // to 540p one of 0.5 to 2.6; the 4K one begins at 14.
+        val maxHeight = minOf(largest, if (light == 0) largest else if (light == 1) 1080 else 540)
         val wvHeight = minOf(maxHeight, caps.maxHeight(protected))
         _appleMusicVideo.value = null
         _appleTvPlayback.value = UiState.Loading
@@ -1156,7 +1166,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Raw keys first, at full quality from the first start; Widevine
                 // only if the addon cannot give them (then within wvHeight).
                 .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto", wvHeight = wvHeight)
-                .map { it.copy(startPositionMs = startPositionMs) }
+                .map { it.copy(startPositionMs = startPositionMs, light = light) }
                 .also { com.music.bitchord.perf.Marks.say("video: answer") }
                 .fold(
                     onSuccess = { playback ->
@@ -1178,7 +1188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The title that was just refused because of other devices, once more as it was asked for. */
     fun reloadAppleTvPlayback() {
         val (kind, id, step) = lastTvRequest ?: return
-        loadAppleTvPlayback(kind, id, step, lastTvStart.first, lastTvStart.second)
+        loadAppleTvPlayback(kind, id, step, lastTvStart.first, lastTvStart.second, lastTvLight)
     }
 
     fun dismissAppleTvPlayback() {
@@ -1197,12 +1207,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The line did not carry the film's lightest picture: a smaller one, from the same moment. */
-    fun lighterAppleTvPlayback(positionMs: Long): Boolean {
-        val (kind, id, step) = lastTvRequest ?: return false
+    fun lighterAppleTvPlayback(positionMs: Long) {
+        val (kind, id, step) = lastTvRequest ?: return
         // Music films bring a whole ladder of pictures; the player steps down in it by itself.
-        if (step >= 2 || id.all(Char::isDigit)) return false
-        loadAppleTvPlayback(kind, id, step + 1, startPositionMs = positionMs)
-        return true
+        if (step >= 2 || lastTvLight >= 2 || id.all(Char::isDigit)) return
+        // A phone that gets 1080p at most has stood on that ladder already: from there it is the small one.
+        val ladder = lastTvLight == 0 && com.music.bitchord.data.apple.VideoCapabilities.maxHeight(false) > 1080 &&
+            !com.music.bitchord.data.apple.VideoLine.carriesLessThan(com.music.bitchord.data.apple.LineWatch.LADDER_NEEDS)
+        loadAppleTvPlayback(kind, id, step, startPositionMs = positionMs, light = if (ladder) 1 else 2)
     }
 
     fun retryAppleTvPlaybackInSd(): Boolean {

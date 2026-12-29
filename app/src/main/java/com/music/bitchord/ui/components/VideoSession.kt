@@ -66,6 +66,10 @@ object VideoSession {
     }
 
     /** The player for [key], built by [build] the first time it is asked for. */
+    /** Counts what the video that is open reads. */
+    @Volatile
+    internal var meter: com.music.bitchord.playback.CountingBandwidthMeter? = null
+
     fun obtain(
         key: String,
         title: String,

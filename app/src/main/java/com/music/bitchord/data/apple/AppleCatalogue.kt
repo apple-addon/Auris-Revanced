@@ -1975,6 +1975,8 @@ data class AppleTvPlayback(
     @kotlinx.serialization.SerialName("masterPlaylist") val masterPlaylist: String = "",
     /** Where to start: kept across a format switch. Never sent by the addon. */
     @kotlinx.serialization.Transient val startPositionMs: Long = 0L,
+    /** Asked for smaller than the phone could show, for a slow line: 0 not at all, 1 up to 1080p, 2 up to 540p. */
+    @kotlinx.serialization.Transient val light: Int = 0,
 ) {
     /** Whether the app can hand this descriptor to a player. */
     val isPlayable: Boolean

@@ -159,19 +159,12 @@ private const val KEY_VIDEO_LABEL = "video_quality_label"
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
 
-/** A film that has waited this long is asked for lighter; a start or a jump takes 1 to 3 s. */
-private const val STANDS_STILL_MS = 8_000L
-
-/** A list whose lightest picture is lighter than this has a ladder: the player steps down in it by itself. */
-private const val HEAVY_BITS = 3_000_000L
-
-/** The bits a second of the lightest picture in the list; null while it is unknown, or the viewer chose one of several. */
-private fun Player.lightestPicture(): Long? {
-    val group = currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ?: return null
-    val playable = (0 until group.length).filter { group.isTrackSupported(it) }
-    if (playable.size > 1 && playable.count { group.isTrackSelected(it) } == 1) return null
-    return playable.map { group.getTrackFormat(it).bitrate.toLong() }.filter { it > 0 }.minOrNull()
-}
+/** What the lightest picture in the list needs of the line, in bits a second; null while the list is not there. */
+private fun Player.lightestNeeds(): Long? = currentTracks.groups
+    .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+    ?.let { group -> (0 until group.length).filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it) } }
+    ?.mapNotNull { com.music.bitchord.data.apple.LineWatch.needs(it.averageBitrate, it.peakBitrate) }
+    ?.minOrNull()
 private const val MIN_WINDOW_BRIGHTNESS = 0.02f
 
 /** One choosable track inside a Media3 track group. */
@@ -203,8 +196,8 @@ fun AppleHlsVideoPlayer(
      * if the title is being reopened at a lower quality instead.
      */
     onLicenceRefused: (() -> Boolean)? = null,
-    /** The line does not carry the lightest picture there is; true if the title is being reopened lighter from there. */
-    onTooHeavy: ((Long) -> Boolean)? = null,
+    /** The line does not carry the lightest picture there is: the title is reopened lighter from this position. */
+    onTooHeavy: ((Long) -> Unit)? = null,
     /** Reopen the title in another picture format, from this position. */
     onChangeFormat: ((String, Long) -> Unit)? = null,
     /** Opens the videos that go with this one; a music video only. */
@@ -224,7 +217,8 @@ fun AppleHlsVideoPlayer(
             val begins = com.music.bitchord.data.apple.HlsStart(
                 carries,
                 androidx.media3.common.util.Util.getCurrentDisplayModeSize(appContext).let { it.x to it.y },
-                rememberedQuality(appContext, carries),
+                // Asked for lighter than usual: the best the line carries, not the best the viewer likes.
+                if (playback.light > 0) null else rememberedQuality(appContext, carries),
             )
             com.music.bitchord.perf.Marks.say("video: player")
             ExoPlayer.Builder(appContext)
@@ -255,7 +249,7 @@ fun AppleHlsVideoPlayer(
             // a fast-link guess instead: the first segment is the real
             // quality, and a slow link still steps down after it.
             .setBandwidthMeter(
-                androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+                com.music.bitchord.playback.CountingBandwidthMeter(androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
                     .setInitialBitrateEstimate(carries)
                     .build()
                     .apply {
@@ -263,7 +257,7 @@ fun AppleHlsVideoPlayer(
                             // Small answers (lists, headers) say how long the way is, not how much it carries.
                             if (ms > 0 && bytes > 256 * 1024) com.music.bitchord.data.apple.VideoLine.measured(estimate)
                         }
-                    },
+                    }).also { VideoSession.meter = it },
             )
             // Start once half a second is buffered rather than Media3's
             // 2.5 s: the picture is the same rung either way, it only stops
@@ -383,19 +377,23 @@ fun AppleHlsVideoPlayer(
         }
     }
 
+    var qualityPicked by remember(player) { mutableStateOf(false) }
     if (onTooHeavy != null) {
         LaunchedEffect(player) {
-            var stands = 0L
-            val most = if (com.music.bitchord.perf.Marks.asked("AppixStands")) 500L else STANDS_STILL_MS
+            val watch = com.music.bitchord.data.apple.LineWatch(com.music.bitchord.perf.Marks.asked("AppixStands"))
             while (isActive) {
                 delay(500)
-                val waits = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady &&
-                    com.music.bitchord.data.settings.AppSettings.networkUp.value
-                stands = if (waits) stands + 500 else 0L
-                if (stands < most) continue
-                val lightest = player.lightestPicture()?.takeIf { it >= HEAVY_BITS } ?: continue
-                com.music.bitchord.perf.Marks.say("video: stands, ${lightest / 1000} kbit/s is too heavy")
-                com.music.bitchord.data.apple.VideoLine.tooHeavy(lightest)
+                val meter = VideoSession.meter ?: continue
+                val brings = watch.look(
+                    waits = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && !qualityPicked &&
+                        com.music.bitchord.data.settings.AppSettings.networkUp.value,
+                    now = android.os.SystemClock.elapsedRealtime(),
+                    bytes = meter.bytes.get(),
+                    asked = meter.asked.get(),
+                    needs = player.lightestNeeds(),
+                ) ?: continue
+                com.music.bitchord.perf.Marks.say("video: stands, the line brings ${brings / 1000} kbit/s")
+                com.music.bitchord.data.apple.VideoLine.measured(brings.coerceAtLeast(1L))
                 onTooHeavy(player.currentPosition.coerceAtLeast(0L))
                 break
             }
@@ -514,7 +512,7 @@ fun AppleHlsVideoPlayer(
     LaunchedEffect(tracks) {
         val height = brightnessPrefs.getInt(KEY_VIDEO_HEIGHT, 0)
         val item = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
-        if (height <= 0 || item.isEmpty() || item == qualityKeptFor) return@LaunchedEffect
+        if (height <= 0 || item.isEmpty() || item == qualityKeptFor || playback.light > 0) return@LaunchedEffect
         val options = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
             .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
         if (options.isEmpty()) return@LaunchedEffect
@@ -891,6 +889,7 @@ fun AppleHlsVideoPlayer(
                 },
                 onFit = { fit = it; menu = null; showFlash(it.label) },
                 onQuality = { choice ->
+                    qualityPicked = choice != null
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
                         if (choice == null) {
                             clearOverridesOfType(C.TRACK_TYPE_VIDEO)

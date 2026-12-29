@@ -1884,6 +1884,7 @@
     <string name="song_slow">“%1$s” belum mulai. Mencoba lagi.</string>
     <string name="song_skipped">“%1$s” tidak dapat diputar. Memutar lagu berikutnya.</string>
     <string name="song_stopped">“%1$s” tidak dapat diputar. Tekan Putar untuk mencoba lagi.</string>
+    <string name="video_slow_line">Koneksi lambat. Membuka gambar yang lebih kecil.</string>
     <string name="play_station">Putar stasiun</string>
     <string name="playlist_no_songs_yet">Belum ada lagu di playlist ini. Tambahkan dari menu lagu mana pun.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

@@ -1884,6 +1884,7 @@
     <string name="song_slow">“%1$s”还没有开始，正在重试。</string>
     <string name="song_skipped">无法播放“%1$s”，将播放下一首。</string>
     <string name="song_stopped">无法播放“%1$s”，按播放键重试。</string>
+    <string name="video_slow_line">连接较慢，正在打开较小的画面。</string>
     <string name="play_station">播放电台</string>
     <string name="playlist_no_songs_yet">此播放列表还没有歌曲。可从任意歌曲的菜单添加。</string>
     <string name="sound_bt_codec">蓝牙编解码器</string>

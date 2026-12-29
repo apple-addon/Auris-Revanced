@@ -1884,6 +1884,7 @@
     <string name="song_slow">“%1$s” non è ancora partito. Nuovo tentativo.</string>
     <string name="song_skipped">Impossibile riprodurre “%1$s”. Si passa al brano successivo.</string>
     <string name="song_stopped">Impossibile riprodurre “%1$s”. Premi Riproduci per riprovare.</string>
+    <string name="video_slow_line">Connessione lenta. Apertura di un’immagine più piccola.</string>
     <string name="play_station">Avvia stazione</string>
     <string name="playlist_no_songs_yet">Ancora nessun brano in questa playlist. Aggiungine uno dal menu di un brano.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

@@ -114,16 +114,23 @@ internal class VideoLine(
             if (bitsPerSecond > 0) speed = bitsPerSecond to now
         }
 
-        /** A picture of [bitsPerSecond] was the lightest there was, and the line did not carry it. */
-        fun tooHeavy(bitsPerSecond: Long, now: Long = android.os.SystemClock.elapsedRealtime()) =
-            measured(minOf(bitsPerSecond / 2, startsAt(Long.MAX_VALUE, now)), now)
-
         /**
-         * Whether a film's largest pictures are too much for the line, as far as the last video told. The answer for them
-         * holds nothing lighter to step down to (14 Mbit/s and more): on a slow line the film stood there black.
+         * How much smaller than its best a film is asked for, see [AppleTvPlayback.light], as far as the last video told.
+         * The answer for the largest pictures holds nothing lighter to step down to: on a slow line the film stood there
+         * black.
          */
-        fun tooSlowForLargest(now: Long = android.os.SystemClock.elapsedRealtime()): Boolean =
-            startsAt(Long.MAX_VALUE, now) < 14_000_000L
+        fun lightFor(now: Long = android.os.SystemClock.elapsedRealtime()): Int = when {
+            carriesLessThan(LineWatch.LADDER_NEEDS, now) -> 2
+            carriesLessThan(LineWatch.LARGEST_NEED, now) -> 1
+            else -> 0
+        }
+
+        /** A film is being opened smaller because of the line: said on the screen while it is on its way. */
+        val lighter = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+        /** Known to carry less than [bitsPerSecond]; false while nothing is known. */
+        fun carriesLessThan(bitsPerSecond: Long, now: Long = android.os.SystemClock.elapsedRealtime()): Boolean =
+            startsAt(Long.MAX_VALUE, now) < bitsPerSecond
 
         /** On another line it says nothing. */
         fun forgetSpeed() {

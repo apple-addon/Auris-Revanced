@@ -1884,6 +1884,7 @@
     <string name="song_slow">「%1$s」がまだ始まりません。もう一度試しています。</string>
     <string name="song_skipped">「%1$s」を再生できませんでした。次の曲を再生します。</string>
     <string name="song_stopped">「%1$s」を再生できませんでした。再生を押すともう一度試します。</string>
+    <string name="video_slow_line">接続が遅いため、小さい画質で開いています。</string>
     <string name="play_station">ステーションを再生</string>
     <string name="playlist_no_songs_yet">まだ曲がありません。曲のメニューから追加してください。</string>
     <string name="sound_bt_codec">Bluetoothコーデック</string>

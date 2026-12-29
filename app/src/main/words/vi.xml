@@ -1884,6 +1884,7 @@
     <string name="song_slow">“%1$s” chưa bắt đầu. Đang thử lại.</string>
     <string name="song_skipped">Không phát được “%1$s”. Đang phát bài tiếp theo.</string>
     <string name="song_stopped">Không phát được “%1$s”. Nhấn Phát để thử lại.</string>
+    <string name="video_slow_line">Kết nối chậm. Đang mở hình nhỏ hơn.</string>
     <string name="play_station">Phát đài</string>
     <string name="playlist_no_songs_yet">Danh sách phát này chưa có bài nào. Thêm từ menu của bất kỳ bài nào.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

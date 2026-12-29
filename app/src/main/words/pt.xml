@@ -1887,6 +1887,7 @@
     <string name="song_slow">“%1$s” ainda não começou. Tentando de novo.</string>
     <string name="song_skipped">Não foi possível tocar “%1$s”. Tocando a próxima música.</string>
     <string name="song_stopped">Não foi possível tocar “%1$s”. Toque em Reproduzir para tentar de novo.</string>
+    <string name="video_slow_line">Conexão lenta. Abrindo uma imagem menor.</string>
     <string name="play_station">Tocar estação</string>
     <string name="playlist_no_songs_yet">Ainda não há músicas nesta playlist. Adicione pelo menu de qualquer música.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
