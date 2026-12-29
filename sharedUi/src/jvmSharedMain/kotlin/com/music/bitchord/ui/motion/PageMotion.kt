@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -268,12 +270,15 @@ fun Modifier.pageZoom(
     leaving: () -> Boolean = { false },
     /** For a page that opens over everything by itself: its colour, which hides what is under it first. */
     floor: Color = Color.Unspecified,
+    /** Its own colour, for the frame left around it while it is smaller: a light line stood around a dark page that opened. */
+    edge: () -> Color = { Color.Unspecified },
     place: () -> Float,
 ): Modifier {
     val fade = remember { PageFade() }
     return letsTouchesThrough { PageZoom.letsThrough(place(), leaving()) }
         .then(if (floor.isSpecified) Modifier.pageFloor(fade, floor, place) else Modifier)
-        .zoomed(tier, fade, pull, place)
+        .pageEdge(tier, fade, edge, pull, place)
+        .zoomed(tier, fade, pull, { edge().isSpecified }, place)
 }
 
 private fun Modifier.pageFloor(fade: PageFade, colour: Color, place: () -> Float): Modifier = drawBehind {
@@ -281,10 +286,25 @@ private fun Modifier.pageFloor(fade: PageFade, colour: Color, place: () -> Float
     if (at != 0f) fade.floor(at).let { if (it > 0f) drawRect(colour, alpha = it) }
 }
 
+/** The page's colour from its edges to the screen's, as solid as the page: only the frame, or both would add up. */
+private fun Modifier.pageEdge(tier: PageTier, fade: PageFade, colour: () -> Color, pull: () -> Float, place: () -> Float): Modifier = drawBehind {
+    val at = place()
+    // Under the finger the page is to look like a page, with the app's own colour around it.
+    if (at <= 0f || pull() > 0f) return@drawBehind
+    val own = colour()
+    val solid = if (own.isSpecified) fade.strength(at) else 0f
+    if (solid <= 0f) return@drawBehind
+    val left = (1f - PageZoom.scale(at, tier)) / 2f
+    clipRect(size.width * left, size.height * left, size.width * (1f - left), size.height * (1f - left), ClipOp.Difference) {
+        drawRect(own, alpha = solid)
+    }
+}
+
 private fun Modifier.zoomed(
     tier: PageTier,
     fade: PageFade,
     pull: () -> Float,
+    framed: () -> Boolean,
     place: () -> Float,
 ): Modifier = graphicsLayer {
     val at = place()
@@ -302,7 +322,7 @@ private fun Modifier.zoomed(
     if (solid <= 0f) return@graphicsLayer
     compositingStrategy = CompositingStrategy.Offscreen
     val corner = max(
-        if (at > 0f && tier == PageTier.FLAGSHIP) PageZoom.OPEN_CORNER * at else 0f,
+        if (at > 0f && tier == PageTier.FLAGSHIP && !framed()) PageZoom.OPEN_CORNER * at else 0f,
         PageZoom.PULL_CORNER * pulled,
     )
     if (corner > 0f) {

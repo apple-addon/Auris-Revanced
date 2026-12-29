@@ -104,4 +104,15 @@ class CoverFlightTest {
         assertFalse(sameShape(box(20f, 900f, 640f, 850f), head), "a tall card on Home")
         assertFalse(sameShape(box(20f, 900f, 640f, 360f), head), "a wide one")
     }
+
+    @Test
+    fun onTheWayBackThePagesWordsAreGoneBeforeTheOneBehindCanBeRead() {
+        val behind = PageFade()
+        for (step in 0..100) {
+            val moved = step / 100f
+            val seen = behind.strength(moved - 1f)
+            val words = smooth(WORDS_GO, 0.98f, 1f - moved)
+            assertTrue(minOf(seen, words) <= 0.16f, "both at $moved: $seen and $words")
+        }
+    }
 }

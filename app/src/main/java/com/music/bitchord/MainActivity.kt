@@ -4935,6 +4935,7 @@ private fun BitChordApp(
                                     pageTier,
                                     pull = { if (reducePlayerMotion) 0f else pageBack.pull(key) },
                                     leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
+                                    edge = { com.music.bitchord.ui.components.PagePalettes.ownFill(key) },
                                 ) { place.value }
                                 .ignoresEarlyTaps { place.value }
                                 .drawBehind {
