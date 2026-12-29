@@ -10645,8 +10645,32 @@ class PlaybackService : MediaLibraryService() {
      * only refuses the implicit restart after death.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ButtonStart.asks(intent)?.let(buttonStart::pressed)
         super.onStartCommand(intent, flags, startId)
         return START_NOT_STICKY
+    }
+
+    private val buttonStart by lazy {
+        ButtonStart.of(
+            service = this,
+            // As Media3 decides whether to be in the foreground.
+            plays = { player?.run { playWhenReady && (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) } == true },
+        ) {
+            // The channel Media3 makes with its first notification; there may not have been one yet.
+            getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(
+                android.app.NotificationChannel(CHANNEL_ID, word(R.string.playback_channel_name), android.app.NotificationManager.IMPORTANCE_LOW),
+            )
+            startForeground(
+                BUTTON_NOTIFICATION_ID,
+                androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification_logo)
+                    .setContentTitle(word(R.string.app_name))
+                    .setSilent(true)
+                    .setCategory(androidx.core.app.NotificationCompat.CATEGORY_TRANSPORT)
+                    .build(),
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        }
     }
 
     /**
@@ -10674,6 +10698,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        buttonStart.gone()
         runCatching { unregisterReceiver(volumeLevelReceiver) }
         outputTweaks.release()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(discordIdleObserver)
@@ -12587,6 +12612,9 @@ class PlaybackService : MediaLibraryService() {
         const val STREAM_INFO_BYTES = 34
 
         const val CHANNEL_ID = "bitchord_playback"
+
+        /** Shown for a moment when a button started the service and Media3 shows nothing yet: [ButtonStart]. */
+        const val BUTTON_NOTIFICATION_ID = 0x8176
         const val SESSION_ID = "BitChordPlayback"
 
         /** How often played-seconds are sampled off the player. */
