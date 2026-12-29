@@ -60,8 +60,14 @@ object VideoCapabilities {
     private fun decoder(mime: String) = decoders.firstOrNull { info ->
         usable(info) &&
             info.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
-            (android.os.Build.VERSION.SDK_INT < 29 || info.isHardwareAccelerated)
+            counts(mime, android.os.Build.VERSION.SDK_INT < 29 || info.isHardwareAccelerated)
     }
+
+    /**
+     * Pictures of a film are for hardware only. Sound decoders are software on practically every phone, Dolby's too:
+     * asking hardware of them kept every film in stereo on phones that play Dolby Atmos.
+     */
+    internal fun counts(mime: String, hardware: Boolean): Boolean = hardware || mime.startsWith("audio/")
 
     private fun hasAnyProfile(mime: String, vararg profiles: Int): Boolean = decoders.any { info ->
         usable(info) &&

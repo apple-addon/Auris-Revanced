@@ -159,6 +159,28 @@ private const val KEY_VIDEO_LABEL = "video_quality_label"
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
 
+/** A title that fails is tried again by itself at most this often. */
+private const val TRY_AGAIN_MS = 60_000L
+
+/** Whether it was the sound that failed, and Dolby's. */
+private fun PlaybackException.isDolbySound(): Boolean {
+    val format = (this as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat ?: return false
+    return format.sampleMimeType in setOf(
+        androidx.media3.common.MimeTypes.AUDIO_E_AC3_JOC, androidx.media3.common.MimeTypes.AUDIO_E_AC3, androidx.media3.common.MimeTypes.AUDIO_AC3,
+    )
+}
+
+/** The same language in stereo; false when there is none. */
+private fun ExoPlayer.toStereo(): Boolean {
+    val sounds = currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+    val language = sounds.firstOrNull { it.isSelected }?.getTrackFormat(0)?.language
+    val plain = sounds.firstOrNull { !it.isSelected && it.getTrackFormat(0).run { channelCount == 2 && this.language == language } } ?: return false
+    trackSelectionParameters = trackSelectionParameters.buildUpon()
+        .setOverrideForType(TrackSelectionOverride(plain.mediaTrackGroup, 0))
+        .build()
+    return true
+}
+
 /**
  * To [target]: exactly, within what is loaded already; further away to the beginning of the nearest piece (4 to 6 s
  * long). To the exact second everything from the beginning of its piece had to be fetched and decoded first, in 4K 1 to
@@ -357,11 +379,25 @@ fun AppleHlsVideoPlayer(
     }
 
     DisposableEffect(player) {
+        var triedAgainAt = -TRY_AGAIN_MS
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val drm = error.errorCode in PlaybackException.ERROR_CODE_DRM_UNSPECIFIED..PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
                 // Kept back for a while, not refused at this quality: a lower one would get the same answer.
                 if (drm && error.videoKeyHeld() == null && onLicenceRefused?.invoke() == true) return
+                // Dolby sound the phone names and cannot play after all: on in stereo.
+                if (error.isDolbySound() && player.toStereo()) {
+                    com.music.bitchord.perf.Marks.say("video: on in stereo, ${error.errorCodeName}")
+                    return player.prepare()
+                }
+                // Anything that is neither a refusal nor the server's answer is tried once more before it is said.
+                val now = android.os.SystemClock.elapsedRealtime()
+                val answered = error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..2999
+                if (!drm && !answered && now - triedAgainAt > TRY_AGAIN_MS) {
+                    triedAgainAt = now
+                    com.music.bitchord.perf.Marks.say("video: once more, ${error.errorCodeName}")
+                    return player.prepare()
+                }
                 playbackError = error.plainWords(R.string.ui_this_title_could_not_be_played)
             }
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }
