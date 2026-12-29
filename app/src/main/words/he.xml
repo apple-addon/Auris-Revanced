@@ -1880,6 +1880,9 @@
     <string name="video_account_out">הסרטים לא זמינים כרגע. המוזיקה שלכם לא מושפעת.</string>
     <string name="connection_broken">החיבור נקטע. נסו שוב.</string>
     <string name="apple_busy">Apple Music עמוס כרגע. ננסה שוב בעוד רגע.</string>
+    <string name="song_slow">”%1$s“ עוד לא התחיל. מנסים שוב.</string>
+    <string name="song_skipped">לא ניתן לנגן את ”%1$s“. עוברים לשיר הבא.</string>
+    <string name="song_stopped">לא ניתן לנגן את ”%1$s“. לחצו על נגן כדי לנסות שוב.</string>
     <string name="play_station">ניגון התחנה</string>
     <string name="playlist_no_songs_yet">אין עדיין שירים בפלייליסט הזה. הוסיפו מהתפריט של כל שיר.</string>
     <string name="sound_bt_codec">קודק Bluetooth</string>

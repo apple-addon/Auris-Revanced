@@ -2203,9 +2203,14 @@ class PlaybackService : MediaLibraryService() {
         liveReleaseJob?.cancel()
         liveReleaseJob = null
         val live = player ?: return
+        if (playWhenReady) restsUnplayed = false
         if (playWhenReady && heldForReason) {
             heldForReason = false
-            if (live.playbackState == Player.STATE_IDLE) live.prepare()
+            if (live.playbackState == Player.STATE_IDLE) {
+                // The place a broadcast broke off at has left its window.
+                if (isLiveStation(live)) live.seekToDefaultPosition()
+                live.prepare()
+            }
         }
         if (!isLiveStation(live)) return
         if (playWhenReady) {
@@ -2346,7 +2351,7 @@ class PlaybackService : MediaLibraryService() {
         crossfade,
         onUserIntent = { partySync?.onLocalIntent() },
         onPressedPlay = ::turnPressed,
-        stoppedByOthers = { com.music.bitchord.data.account.Turn.isStopped },
+        stoppedByOthers = { restsUnplayed || com.music.bitchord.data.account.Turn.isStopped },
         onRemote = { reportTurn() },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
@@ -4954,7 +4959,7 @@ class PlaybackService : MediaLibraryService() {
             )
             scope.launch(TrackLog.about(mediaId)) {
                 withContext(Dispatchers.Main) {
-                    skipPastUnplayable(mediaId, "offline — not downloaded")
+                    skipPastUnplayable(mediaId, "offline — not downloaded", say = false)
                 }
             }
             return
@@ -5127,8 +5132,9 @@ class PlaybackService : MediaLibraryService() {
                 // the outside that is indistinguishable from a hung app — which
                 // is what the report describes and what "it was stuck on my
                 // phone too" means. Moving on is the only honest answer.
-                skipReason(verdict, error, neverStarted, attempts)?.let { reason ->
-                    withContext(Dispatchers.Main) { skipPastUnplayable(mediaId, reason) }
+                val reason = skipReason(verdict, error, neverStarted, attempts)
+                withContext(Dispatchers.Main) {
+                    if (reason == null || !skipPastUnplayable(mediaId, reason)) restAt(mediaId)
                 }
                 return@launch
             }
@@ -5139,6 +5145,7 @@ class PlaybackService : MediaLibraryService() {
                 // First failure only: a downloaded track that was playing as
                 // a stream gets its file before the same dead URL is retried.
                 if (attempts == 1 && fallbackOnlineStreamToFile(player, mediaId, position)) return@withContext
+                if (attempts == 1 && neverStarted) saySlowStart(mediaId)
                 // Claimed before the seek, so the transition it may fire is
                 // recognised as this retry rather than read as a fresh start and
                 // handed a fresh attempt budget.
@@ -5499,8 +5506,7 @@ class PlaybackService : MediaLibraryService() {
      * fails identically — so without a limit a dropped connection would quietly
      * walk to the end of the queue, spending a full attempt budget per track,
      * and hand back a queue the listener no longer recognises. Stopping instead
-     * leaves the error on the player, which is what puts a message on screen,
-     * and leaves the queue where it was. The count only resets when something
+     * says so (see [restAt]) and leaves the queue where it was. The count only resets when something
      * actually plays, so a working track anywhere in a bad patch restores the
      * full allowance. Verdicts are exempt: they are a statement about one track
      * rather than a guess, and their skipping is behaviour that already works.
@@ -5544,19 +5550,64 @@ class PlaybackService : MediaLibraryService() {
      * `rememberPlayerState` in
      * [PlayerConnection][com.music.bitchord.playback.PlayerConnection].
      */
-    private fun skipPastUnplayable(mediaId: String, reason: String) {
-        val exoPlayer = player ?: return
-        if (exoPlayer.currentMediaItem?.mediaId != mediaId) return
+    private fun skipPastUnplayable(mediaId: String, reason: String, say: Boolean = true): Boolean {
+        val exoPlayer = player ?: return true
+        val item = exoPlayer.currentMediaItem?.takeIf { it.mediaId == mediaId } ?: return true
         if (!exoPlayer.hasNextMediaItem()) {
             TrackLog.w("BitChord", "$reason — and nothing after it in the queue", about = mediaId)
-            return
+            return false
         }
         TrackLog.w("BitChord", "$reason — skipping to the next track", about = mediaId)
+        if (say && exoPlayer.playWhenReady) saySong(R.string.song_skipped, item)
         exoPlayer.seekToNextMediaItem()
         // No play() here: an error does not clear playWhenReady, so prepare()
         // resumes exactly as far as the listener had asked for. Calling play()
         // would un-pause a queue they had paused.
         exoPlayer.prepare()
+        return true
+    }
+
+    /**
+     * Every try is spent and there is nothing to go on to: the song stays, paused, with the words, and Play asks
+     * for it anew. Until 2026-12-29 it stood there "playing" with a turning mark, and nothing said why.
+     */
+    private fun restAt(mediaId: String) {
+        val exoPlayer = player ?: return
+        val item = exoPlayer.currentMediaItem?.takeIf { it.mediaId == mediaId } ?: return
+        if (exoPlayer.playbackState != Player.STATE_IDLE) return
+        recoveries.remove(mediaId)
+        consecutiveErrorSkips = 0
+        heldForReason = true
+        if (!exoPlayer.playWhenReady) return
+        restsUnplayed = true
+        partySync?.stepOut("the song could not be played")
+        exoPlayer.playWhenReady = false
+        saySong(R.string.song_stopped, item)
+    }
+
+    /** The first try failed and the second takes its time as well: said once, and only when it is not there by then. */
+    private fun saySlowStart(mediaId: String) {
+        scope.launch(Dispatchers.Main) {
+            delay(SLOW_START_WORDS_MS)
+            val exoPlayer = player ?: return@launch
+            val item = exoPlayer.currentMediaItem?.takeIf { it.mediaId == mediaId } ?: return@launch
+            if (exoPlayer.playWhenReady && audibleMediaId != mediaId && !NetworkWait.active.value) {
+                saySong(R.string.song_slow, item)
+            }
+        }
+    }
+
+    private var songWords: Toast? = null
+
+    /** One at a time: several songs in a row must not leave a line of words behind them. */
+    private fun saySong(words: Int, item: MediaItem) {
+        val title = item.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+        songWords?.cancel()
+        songWords = Toast.makeText(
+            applicationContext,
+            if (title != null) word(words, title) else word(R.string.ui_s_track_unplayable),
+            Toast.LENGTH_LONG,
+        ).also { it.show() }
     }
 
     /** Whether a song after this one is on the phone, in the order they are played. */
@@ -5682,6 +5733,9 @@ class PlaybackService : MediaLibraryService() {
 
     /** The player stopped on a song that cannot play until the listener puts something right. */
     private var heldForReason = false
+
+    /** Paused by [restAt], not by the listener: Next and a tapped row want to hear the other song. */
+    private var restsUnplayed = false
 
     private fun noSourceReason(error: Throwable?): String? {
         var cause = error
@@ -11141,8 +11195,8 @@ class PlaybackService : MediaLibraryService() {
         /**
          * Stopped from another device, or refused beside three that play, next and back want to hear
          * the other song (the owner's words, 2026-12-26: "that user can play next song … it should show
-         * the same prompt"). So they play, and the server's answer brings the question. A phone somebody
-         * paused stays paused.
+         * the same prompt"). So they play, and the server's answer brings the question. The same after a song
+         * that could not be played ([restAt]). A phone somebody paused stays paused.
          */
         private fun playAfterSkip() {
             if (!getPlayWhenReady() && stoppedByOthers()) play()
@@ -12986,6 +13040,9 @@ class PlaybackService : MediaLibraryService() {
          * before the same track is asked for again.
          */
         const val RECOVERY_DELAY_MS = 350L
+
+        /** How long the second try has before the listener is told that the song is slow. */
+        const val SLOW_START_WORDS_MS = 1_500L
 
         /** Avoid hammering the radio endpoint while an empty AutoPlay queue heals. */
         const val AUTOPLAY_EMPTY_REFRESH_DELAY_MS = 2_000L

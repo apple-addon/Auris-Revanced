@@ -2081,6 +2081,9 @@
     <string name="video_account_out">Films are not available right now. Your music is not affected.</string>
     <string name="connection_broken">The connection broke off. Try again.</string>
     <string name="apple_busy">Apple Music is busy. Trying again shortly.</string>
+    <string name="song_slow">“%1$s” has not started yet. Trying again.</string>
+    <string name="song_skipped">“%1$s” could not be played. Playing the next song.</string>
+    <string name="song_stopped">“%1$s” could not be played. Press Play to try again.</string>
     <string name="play_station">Play station</string>
     <string name="playlist_no_songs_yet">No songs in this playlist yet. Add one from the menu of any song.</string>
     <string name="sound_bt_codec">Bluetooth codec</string>

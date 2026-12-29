@@ -19,7 +19,12 @@ import okhttp3.Response
  * only after our server had said where the video is: several ways there and back before the first list
  * (2026-12-26). [ready] opens them while that answer is still under way.
  */
-internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Boolean) {
+internal class VideoLine(
+    base: OkHttpClient,
+    /** Where the last videos lay, kept over a restart of the app; null while there is nowhere to keep it. */
+    private val kept: () -> android.content.SharedPreferences? = { null },
+    private val isOurs: (HttpUrl) -> Boolean,
+) {
     val client: OkHttpClient = base.newBuilder()
         .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES))
         .addInterceptor { chain ->
@@ -31,7 +36,16 @@ internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Bo
 
     /** Where the last videos' pieces lay, the newest first: Apple has a few names for them and keeps to them. */
     @Volatile
-    private var pieces: List<HttpUrl> = emptyList()
+    private var seen: List<HttpUrl>? = null
+
+    private var pieces: List<HttpUrl>
+        get() = seen ?: kept()?.getString(PIECES, null).orEmpty().split(' ').mapNotNull { it.toHttpUrlOrNull() }
+            .take(MOST).also { seen = it }
+        set(names) {
+            seen = names
+            kept()?.edit()?.putString(PIECES, names.joinToString(" "))?.apply()
+        }
+
     private val under = ConcurrentHashMap.newKeySet<String>()
 
     private fun remember(url: HttpUrl) {
@@ -61,6 +75,7 @@ internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Bo
 
     companion object {
         private const val MOST = 2
+        private const val PIECES = "pieces"
 
         /**
          * Every music video's pieces come from here (2026-12-28, three titles). Remembered names live only as long
@@ -69,6 +84,42 @@ internal class VideoLine(base: OkHttpClient, private val isOurs: (HttpUrl) -> Bo
          */
         private val MUSIC_VIDEO_PIECES = listOfNotNull("https://mvod.itunes.apple.com/".toHttpUrlOrNull())
 
-        val shared: VideoLine by lazy { VideoLine(Http.client) { OwnNames.has(it.host) } }
+        /** Set as the app starts; asked for only when a video is. */
+        @Volatile
+        var place: android.content.Context? = null
+
+        val shared: VideoLine by lazy {
+            VideoLine(
+                Http.client,
+                kept = { place?.getSharedPreferences("video_line", android.content.Context.MODE_PRIVATE) },
+            ) { OwnNames.has(it.host) }
+        }
+
+        /** A page with a film or a series on it is opened: the ways there are open by the time Play is pressed. */
+        fun pageOpened(link: String) = shared.ready(link)
+
+        private const val SPEED_STANDS_MS = 10 * 60_000L
+
+        @Volatile
+        private var speed: Pair<Long, Long>? = null
+
+        /** What the line carried for the last video, in bits a second. */
+        fun measured(bitsPerSecond: Long, now: Long = android.os.SystemClock.elapsedRealtime()) {
+            if (bitsPerSecond > 0) speed = bitsPerSecond to now
+        }
+
+        /** On another line it says nothing. */
+        fun forgetSpeed() {
+            speed = null
+        }
+
+        /**
+         * What the next video begins with: [best], unless the last one was just carried slower than that. On a slow
+         * line every film began with its heaviest picture, waited for it, and stepped down only then.
+         */
+        fun startsAt(best: Long, now: Long = android.os.SystemClock.elapsedRealtime()): Long =
+            speed?.takeIf { now - it.second < SPEED_STANDS_MS }?.first?.coerceIn(SLOWEST, best) ?: best
+
+        private const val SLOWEST = 1_500_000L
     }
 }

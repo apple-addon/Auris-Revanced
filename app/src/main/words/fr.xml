@@ -1880,6 +1880,9 @@
     <string name="video_account_out">Les films ne sont pas disponibles pour le moment. Votre musique n’est pas touchée.</string>
     <string name="connection_broken">La connexion a été coupée. Réessayez.</string>
     <string name="apple_busy">Apple Music est très sollicité. Nouvel essai dans un instant.</string>
+    <string name="song_slow">« %1$s » ne démarre pas encore. Nouvel essai.</string>
+    <string name="song_skipped">Impossible de lire « %1$s ». Lecture du morceau suivant.</string>
+    <string name="song_stopped">Impossible de lire « %1$s ». Appuyez sur Lecture pour réessayer.</string>
     <string name="play_station">Lancer la station</string>
     <string name="playlist_no_songs_yet">Pas encore de morceaux dans cette playlist. Ajoutez-en depuis le menu d’un morceau.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>

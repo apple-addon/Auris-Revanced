@@ -232,8 +232,16 @@ fun AppleHlsVideoPlayer(
             // quality, and a slow link still steps down after it.
             .setBandwidthMeter(
                 androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(INITIAL_BITRATE_ESTIMATE)
-                    .build(),
+                    .setInitialBitrateEstimate(
+                        com.music.bitchord.data.apple.VideoLine.startsAt(INITIAL_BITRATE_ESTIMATE),
+                    )
+                    .build()
+                    .apply {
+                        addEventListener(android.os.Handler(android.os.Looper.getMainLooper())) { ms, bytes, estimate ->
+                            // Small answers (lists, headers) say how long the way is, not how much it carries.
+                            if (ms > 0 && bytes > 256 * 1024) com.music.bitchord.data.apple.VideoLine.measured(estimate)
+                        }
+                    },
             )
             // Start once half a second is buffered rather than Media3's
             // 2.5 s: the picture is the same rung either way, it only stops

@@ -469,8 +469,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             )
             .build()
             .also { client ->
+                com.music.bitchord.data.apple.VideoLine.place = this@BitChordApplication
                 com.music.bitchord.data.Rescue.onLineBack(com.music.bitchord.data.canvas.ClipWeight::forget)
                 // Covers on their way over a line that is gone are asked for again now, not after 10 s ([CoverRetry]).
+                com.music.bitchord.data.Rescue.onLineBack(com.music.bitchord.data.apple.VideoLine::forgetSpeed)
                 com.music.bitchord.data.Rescue.onLineBack {
                     client.dispatcher.cancelAll()
                     client.connectionPool.evictAll()

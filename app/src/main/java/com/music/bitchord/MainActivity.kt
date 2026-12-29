@@ -8018,6 +8018,7 @@ private fun RootOverlays(
             value = null
             val id = tvMovieId ?: return@produceState
             val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@produceState
+            com.music.bitchord.data.apple.VideoLine.pageOpened(handle.baseUrl)
             value = com.music.bitchord.data.apple.AppleCatalogue.keptTvMovie(handle.baseUrl, id)
             com.music.bitchord.data.apple.AppleCatalogue.tvMovie(handle.baseUrl, id).onSuccess { value = it }
         }

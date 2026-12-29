@@ -774,6 +774,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _appleTvShow.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
+            com.music.bitchord.data.apple.VideoLine.pageOpened(handle.baseUrl)
             val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvShow(handle.baseUrl, showId)
             if (_appleTvShow.value == null) return@launch // closed meanwhile
             if (kept != null) _appleTvShow.value = UiState.Success(kept)
@@ -1338,7 +1339,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val appleCredits: StateFlow<UiState<com.music.bitchord.data.apple.AppleCreditsResponse>> =
         _appleCredits.asStateFlow()
 
+    /** Credits do not change while somebody looks at them again. */
+    private val creditsRead = com.music.bitchord.data.apple.Lately<com.music.bitchord.data.apple.AppleCreditsResponse>(most = 40, forMs = 60 * 60_000L)
+
     fun loadAppleCredits(songId: String) {
+        creditsRead.of(songId)?.let {
+            _appleCredits.value = UiState.Success(it)
+            return
+        }
         _appleCredits.value = UiState.Loading
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
@@ -1351,6 +1359,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (credits.sections.isEmpty()) {
                         UiState.Error(appText("No credits published for this recording"))
                     } else {
+                        creditsRead.keep(songId, credits)
                         UiState.Success(credits)
                     }
                 },
