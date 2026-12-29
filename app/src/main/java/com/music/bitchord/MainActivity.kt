@@ -4750,8 +4750,11 @@ private fun BitChordApp(
                     GlassMotion.nav.moved()
                 }
                 val coverFlights = com.music.bitchord.ui.motion.rememberCoverFlights()
+                // One and the same for as long as the app stands: a new one each time would draw every card again.
+                val pagesAhead: suspend (com.music.bitchord.data.model.ShelfItem) -> Unit = remember(viewModel) { { viewModel.readPageAhead(it) } }
                 CompositionLocalProvider(
                     com.music.bitchord.ui.motion.LocalCoverFlights provides coverFlights,
+                    com.music.bitchord.ui.components.LocalPagesAhead provides pagesAhead,
                     LocalPageAnimationActive provides !pageHiddenByPlayer,
                     LocalDecorativeMotionEnabled provides
                         (LocalDecorativeMotionEnabled.current && !pageHiddenByPlayer),

@@ -7710,17 +7710,93 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val artist = id.startsWith(src.ARTIST_PREFIX)
                 val kept = src.keptCatalogDetail(handle, if (artist) "artists" else "albums", id.substringAfterLast(':')) ?: continue
                 if (kept.tracks.isEmpty() || artist && kept.related.isEmpty()) continue
-                ReadyPages.keep(
-                    listener, id,
-                    ReadyPages.Page(
-                        handle.configId, kept.tracks.map { it.song(handle.configId) },
-                        kept.related.mapNotNull { it.pageShelf(handle.configId) }, kept.meta, kept.tracksRoomId,
-                    ),
-                )
+                keepReady(listener, id, handle, kept)
                 delay(40)
             }
         }
     }
+
+    private val pageAheadTurn = kotlinx.coroutines.sync.Semaphore(1)
+
+    @Volatile
+    private var pageAheadRestsUntil = 0L
+
+    /**
+     * What one card on screen opens: its tall picture and its songs, before it is tapped. A playlist nobody had opened stood
+     * without songs for about a second, as long as Apple takes for its list (user's recording, 2026-12-29). Runs in the card's
+     * own scope: gone from the screen, it asks for nothing more. One page at a time, and a server that is busy is left alone.
+     */
+    suspend fun readPageAhead(item: ShelfItem) {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val id = item.browseId ?: return
+        val kind = when {
+            id.startsWith(src.ALBUM_PREFIX) || id.startsWith(src.LIB_ALBUM_PREFIX) -> "albums"
+            id.startsWith(src.CPAGE_PREFIX) || id.startsWith(src.PAGE_PREFIX) -> "playlists"
+            id.startsWith(src.ARTIST_PREFIX) -> "artists"
+            else -> return
+        }
+        val library = id.startsWith(src.LIB_ALBUM_PREFIX) || id.startsWith(src.PAGE_PREFIX)
+        withContext(Dispatchers.IO) {
+            delay(PAGE_AHEAD_AFTER_MS / 2)
+            CoversAhead.tallOf(getApplication(), id)
+            delay(PAGE_AHEAD_AFTER_MS / 2)
+            val listener = listenerKey().orEmpty()
+            if (ReadyPages.of(listener, id) != null) return@withContext
+            val handle = src.handle() ?: return@withContext
+            val key = id.substringAfterLast(':')
+            // From the phone alone: the library's first ones are fetched by [readLibraryAhead].
+            if (library) return@withContext keepLibraryReady(listener, id, handle, kind, key)
+            pageAheadTurn.withPermit {
+                if (ReadyPages.of(listener, id) != null) return@withPermit
+                fun whole(page: com.music.bitchord.data.apple.AppleRecommendationResponse) =
+                    page.tracks.isNotEmpty() && (kind != "artists" || page.related.isNotEmpty())
+                val kept = src.keptCatalogDetail(handle, kind, key)?.takeIf(::whole)
+                if (kept != null) {
+                    keepReady(listener, id, handle, kept)
+                } else if (SystemClock.elapsedRealtime() > pageAheadRestsUntil) {
+                    src.catalogDetail(handle, kind, key)
+                        .onSuccess { if (whole(it)) keepReady(listener, id, handle, it) }
+                        .onFailure {
+                            if (it !is com.music.bitchord.data.apple.AppleMissingException) {
+                                pageAheadRestsUntil = SystemClock.elapsedRealtime() + PAGE_AHEAD_REST_MS
+                            }
+                        }
+                    delay(PAGE_AHEAD_PAUSE_MS)
+                }
+            }
+        }
+    }
+
+    /** The saved copy of a page of the listener's library, in memory for as long as it is the last one. */
+    private suspend fun keepLibraryReady(
+        listener: String,
+        id: String,
+        handle: com.music.bitchord.data.apple.AppleSources.Handle,
+        kind: String,
+        key: String,
+    ) {
+        val src = com.music.bitchord.data.apple.AppleSources
+        // Before it is read: written in between, it is not the last one any more.
+        val stands = src.keptLibraryStamp(handle, kind, key)
+        val songs = src.keptLibraryTracks(handle, kind, key)?.takeIf { it.isNotEmpty() } ?: return
+        ReadyPages.keep(
+            listener, id,
+            ReadyPages.Page(handle.configId, songs.map { it.song(handle.configId) }, emptyList(), meta = null, songsRoomId = null, stands),
+        )
+    }
+
+    private fun keepReady(
+        listener: String,
+        id: String,
+        handle: com.music.bitchord.data.apple.AppleSources.Handle,
+        page: com.music.bitchord.data.apple.AppleRecommendationResponse,
+    ) = ReadyPages.keep(
+        listener, id,
+        ReadyPages.Page(
+            handle.configId, page.tracks.map { it.song(handle.configId) },
+            page.related.mapNotNull { it.pageShelf(handle.configId) }, page.meta, page.tracksRoomId,
+        ),
+    )
 
     private var libraryAheadJob: kotlinx.coroutines.Job? = null
 
@@ -7855,7 +7931,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val openedAt = SystemClock.elapsedRealtime()
         // Opened before since the app started: whole in the very first frame. The kept copy on disk
         // came one or two frames later and had the page built twice while it moved.
-        val ready = if (album || artist) ReadyPages.of(listenerKey().orEmpty(), browseId) else null
+        val ready = ReadyPages.of(listenerKey().orEmpty(), browseId)
         ready?.let {
             setApplePage(browseId, UiState.Success(it.songs), it.sections, appleMeta = it.meta, songsRoomId = it.songsRoomId)
         }
@@ -8091,12 +8167,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             motionTallPreviewUrl = if (look != null) look.motionTallPreviewUrl else item.motionTallPreviewUrl,
             appleCatalogue = true,
         )
+        val openedAt = SystemClock.elapsedRealtime()
+        // Read while its card was on screen, or opened before: whole in the very first frame.
+        val listener = listenerKey().orEmpty()
+        val ready = ReadyPages.of(listener, browseId)
+        ready?.let {
+            setApplePage(browseId, UiState.Success(it.songs), it.sections, appleMeta = it.meta, songsRoomId = it.songsRoomId)
+        }
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 setApplePage(browseId, UiState.Error(text(R.string.provider_apple_addon_needed)))
                 return@launch
             }
+            val showedReady = ready?.configId == handle.configId
+            if (ready != null && !showedReady) setApplePage(browseId, UiState.Loading)
             val kind = if (isAlbum) "albums" else "playlists"
             val id = browseId.removePrefix(
                 if (isAlbum) {
@@ -8107,7 +8192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             // The page as it was last opened, at once; the fresh answer
             // replaces it when it lands (or, if that fails, it stays).
-            val kept = com.music.bitchord.data.apple.AppleSources.keptCatalogDetail(handle, kind, id)
+            val kept = if (showedReady) null else com.music.bitchord.data.apple.AppleSources.keptCatalogDetail(handle, kind, id)
                 ?.takeIf { it.tracks.isNotEmpty() }
             if (kept != null) publishAppleCatalogueRow(browseId, isAlbum, handle, Result.success(kept))
             val detail = com.music.bitchord.data.apple.AppleSources.catalogDetail(
@@ -8115,7 +8200,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 kind = kind,
                 id = id,
             )
-            if (detail.isFailure && kept != null) return@launch
+            if (detail.isFailure && (kept != null || showedReady)) return@launch
+            // Not in the middle of the page's movement: see [untilPageRests].
+            untilPageRests(openedAt, filled = kept != null || showedReady)
+            detail.getOrNull()?.takeIf { it.tracks.isNotEmpty() }?.let { keepReady(listener, browseId, handle, it) }
             publishAppleCatalogueRow(browseId, isAlbum, handle, detail)
         }
     }

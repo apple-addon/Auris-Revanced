@@ -2158,7 +2158,7 @@ private fun AppleLibraryListRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (artist) 56.dp else 80.dp)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item)
             .padding(start = 16.dp, end = PAGE_GUTTER),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2419,6 +2419,7 @@ private fun AppleLibraryAlbumRow(
                     .longPressMenuClickable(
                         onClick = { onItemClick(item) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
+                        ahead = item,
                     ),
             ) {
                 Box(
@@ -2517,7 +2518,7 @@ private fun AppleLibraryPosterCard(
                 .aspectRatio(aspect)
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+                .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item),
         ) {
             AsyncImage(
                 model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
@@ -3009,7 +3010,7 @@ private fun AppleReleaseHeader(
                     // epoxy_layout_collection_page_header. The still art
                     // stays underneath until the first frame lands, so a
                     // slow decode is a still cover rather than a hole.
-                    canvas?.let { clip ->
+                    canvas?.takeIf { com.music.bitchord.ui.motion.pageLanded(page.browseId) }?.let { clip ->
                         HeaderClip(
                             clip = clip,
                             isPlaying = headerVisible,
@@ -3585,7 +3586,7 @@ private fun AppleEssentialAlbums(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .longPressMenuClickable(onClick = { onClick(item) }, onLongClick = onLongPress?.let { { it(item) } })
+                .longPressMenuClickable(onClick = { onClick(item) }, onLongClick = onLongPress?.let { { it(item) } }, ahead = item)
                 .padding(start = PAGE_GUTTER, end = 8.dp, top = 8.dp, bottom = 8.dp),
         ) {
             val cover = RoundedCornerShape(7.dp)
@@ -4114,7 +4115,8 @@ private fun ArtistHeader(
     artHeight: Dp,
     appleArt: AppleArtistArt?,
 ) {
-    Box(Modifier.fillMaxWidth()) {
+    // Over the picture, so it comes with it.
+    Box(Modifier.fillMaxWidth().flightName()) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
         val logoUrl = appleArt?.logoUrl
         // Whether the logo has actually been drawn. Until it has — a first fetch
@@ -4206,30 +4208,46 @@ private fun appleUpdatedLabel(value: String): String? {
  * for a tenth to a quarter of a second (2026-12-24).
  */
 @Composable
-private fun TallPicture(imageUrl: String, page: String, modifier: Modifier) {
+private fun TallPicture(imageUrl: String, page: String, card: String?, onDrawn: () -> Unit, modifier: Modifier) {
     var arrived by remember(page) { mutableStateOf<String?>(null) }
     var settled by remember(page) { mutableStateOf<String?>(null) }
     LaunchedEffect(arrived) {
         val picture = arrived ?: return@LaunchedEffect
-        if (settled != null) delay(PICTURE_COMES_MS)
+        if (settled != null || card != null) delay(PICTURE_COMES_MS)
         settled = picture
     }
     val context = LocalPlatformContext.current
+    // The card's own cover until then, which is on the phone: a page whose tall picture nobody had asked for yet stood
+    // for half a second in bare colour (user's recording, 2026-12-29).
+    if (settled == null && card != null) {
+        AsyncImage(
+            model = remember(card) { ImageRequest.Builder(context).data(card.artworkAt(CARD_ART_PX)).crossfade(false).build() },
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onState = { if (it is AsyncImagePainter.State.Success) onDrawn() },
+            modifier = modifier,
+        )
+    }
     // Each picture keeps its own place in the tree, so the old one is not loaded a second time to stay.
     listOfNotNull(settled?.takeIf { it != imageUrl }, imageUrl).forEach { url ->
         androidx.compose.runtime.key(url) {
             val overAnother = remember { settled != null }
             val came: (AsyncImagePainter.State) -> Unit = {
-                if (it is AsyncImagePainter.State.Success && url == imageUrl) arrived = url
+                // Or its small copy from memory, there in the first frame.
+                if (it is AsyncImagePainter.State.Success || it is AsyncImagePainter.State.Loading && it.painter != null) {
+                    onDrawn()
+                    if (url == imageUrl) arrived = url
+                }
             }
             // Usually on the phone already (CoversAhead.tall): it stands
-            // in, without a fade, while the full picture downloads.
+            // in while the full picture downloads, without a fade where nothing is under it.
             val small = com.music.bitchord.data.apple.ReleaseLooks.smallTall(url)
             if (small != null) {
                 AsyncImage(
                     model = remember(small) {
                         ImageRequest.Builder(context).data(small)
-                            .apply { if (!overAnother) crossfade(false) }
+                            .placeholderMemoryCacheKey(com.music.bitchord.ui.CoversAhead.tallKey(small))
+                            .apply { if (!overAnother && card == null) crossfade(false) }
                             .build()
                     },
                     contentDescription = null,
@@ -4299,6 +4317,9 @@ private fun UberReleaseBackdrop(
     }
     val density = LocalDensity.current
     val heightPx = with(density) { height.toPx() }
+    // The card's cover flies here and stays until something is drawn: see [CoverFlights].
+    var drawn by remember(trackKey) { mutableStateOf(false) }
+    val meshed = imageUrl == null
     Box(modifier.background(palette.wash).clipToBounds()) {
         // The image is part of the header, not a fixed wallpaper: it travels
         // up with the list and parks out of sight once the header has gone.
@@ -4311,7 +4332,7 @@ private fun UberReleaseBackdrop(
                 .offset {
                     IntOffset(0, listState.headerTop(heightPx).roundToInt())
                 }
-                .flightWideHead(),
+                .flightWideHead { drawn || meshed },
         ) {
             // Musicify's uber header is the 3:4 editorial image. A library
             // playlist may have no editorial image — only its square cover,
@@ -4323,7 +4344,7 @@ private fun UberReleaseBackdrop(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f)
-                TallPicture(imageUrl, trackKey, header)
+                TallPicture(imageUrl, trackKey, card = fallbackImageUrl, onDrawn = { drawn = true }, header)
             } else {
                 val mesh = rememberArtworkColors(fallbackImageUrl)
                 MeshGradientBackground(
@@ -4352,7 +4373,7 @@ private fun UberReleaseBackdrop(
             // The uber layout's TextureView covers the 3:4 editorial image,
             // not the whole page: see
             // epoxy_layout_collection_page_uber_header.
-            motion?.let { clip ->
+            motion?.takeIf { com.music.bitchord.ui.motion.pageLanded(trackKey) }?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = playing,
@@ -4459,6 +4480,8 @@ private fun PageBackground(
     // to a second.
     var settledArt by remember(page.browseId) { mutableStateOf<String?>(null) }
     var arrivedArt by remember(page.browseId) { mutableStateOf<String?>(null) }
+    // Any picture at all, the card's own too: the card's cover flies here and stays until then.
+    var drawn by remember(page.browseId) { mutableStateOf(false) }
     LaunchedEffect(arrivedArt) {
         val picture = arrivedArt ?: return@LaunchedEffect
         delay(PICTURE_COMES_MS)
@@ -4490,8 +4513,9 @@ private fun PageBackground(
                 .fillMaxWidth()
                 .height(artHeight)
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
-                .then(if (reflected) Modifier.recordHeaderPicture(picture) else Modifier)
-                .then(if (page.type == BrowseType.ARTIST) Modifier.flightWideHead() else Modifier),
+                // The flight outside: its picture is taken along, and the reflection is still made from it.
+                .then(if (page.type == BrowseType.ARTIST) Modifier.flightWideHead { drawn } else Modifier)
+                .then(if (reflected) Modifier.recordHeaderPicture(picture) else Modifier),
         ) {
             val before = settledArt?.takeIf { it != art }
             // A page nobody opened before: a small copy of the picture, a
@@ -4501,6 +4525,16 @@ private fun PageBackground(
                 // An artist's empty header is the page itself: a lighter block
                 // here ended in a hard edge where its reflection begins.
                 Box(Modifier.matchParentSize().background(if (reflected) palette.wash else palette.elevated))
+                if (page.type == BrowseType.ARTIST && settledArt == null) {
+                    AsyncImage(
+                        model = page.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = part,
+                        onState = { if (it is AsyncImagePainter.State.Success) drawn = true },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
             if (quick != null) {
                 AsyncImage(
@@ -4509,7 +4543,10 @@ private fun PageBackground(
                     contentScale = ContentScale.Crop,
                     alignment = part,
                     onState = {
-                        if (it is AsyncImagePainter.State.Success) com.music.bitchord.data.TransitionLog.note { "header preview in, from ${it.result.dataSource}" }
+                        if (it is AsyncImagePainter.State.Success) {
+                            com.music.bitchord.data.TransitionLog.note { "header preview in, from ${it.result.dataSource}" }
+                            drawn = true
+                        }
                     },
                     modifier = Modifier.matchParentSize(),
                 )
@@ -4532,6 +4569,7 @@ private fun PageBackground(
                     if (it is AsyncImagePainter.State.Success) {
                         com.music.bitchord.data.TransitionLog.note { "header picture in, from ${it.result.dataSource}" }
                         arrivedArt = art
+                        drawn = true
                     }
                 },
                 modifier = Modifier.matchParentSize(),
@@ -4541,7 +4579,7 @@ private fun PageBackground(
             // settles the header into the page still sits over it. It follows
             // the header's visibility rather than the page's: paused once
             // scrolled away and resumed when it comes back.
-            canvas?.let { clip ->
+            canvas?.takeIf { com.music.bitchord.ui.motion.pageLanded(page.browseId) }?.let { clip ->
                 HeaderClip(
                     clip = clip,
                     isPlaying = headerVisible,
@@ -4599,7 +4637,8 @@ private fun PageBackground(
                 Modifier
                     .fillMaxWidth()
                     .height(with(density) { headerEndPx.toDp() })
-                    .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+                    .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
+                    .flightRest(),
             ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Box(Modifier.matchParentSize().layout { measurable, constraints ->
@@ -5404,7 +5443,7 @@ private fun TopReleaseCard(
             .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
             .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
             .clip(shape)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -5490,7 +5529,7 @@ private fun ReleaseBesideSongs(
             .clip(shape)
             .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
             .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -5575,6 +5614,7 @@ private fun SectionCard(
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
+                ahead = item,
                 // Some Apple uploaded videos have no public URL. They remain
                 // visible, but an item with no destination is not a live button.
                 enabled = item.hasDestination,

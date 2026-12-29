@@ -392,6 +392,14 @@ object AppleCatalogue {
             kept(baseUrl, it, AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS)?.tracks
         }
 
+    /** Whether the copy [keptLibraryTracks] reads is still the one of this moment: every edit writes it anew. */
+    fun keptLibraryStamp(baseUrl: String, collection: String, collectionId: String): () -> Boolean {
+        val file = keptPageName("libtracks-$collection", collectionId)?.let { keptFile(baseUrl, it) }
+        val written = file?.lastModified() ?: 0L
+        val long = file?.length() ?: 0L
+        return { written > 0L && file?.lastModified() == written && file.length() == long }
+    }
+
     /**
      * Apple's album, playlist or artist page, as rows.
      */

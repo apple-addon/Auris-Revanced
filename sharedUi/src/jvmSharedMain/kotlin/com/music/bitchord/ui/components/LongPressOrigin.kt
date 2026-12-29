@@ -15,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -33,6 +35,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalGraphicsContext
 import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.rememberMotionMode
+import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.settings.MotionMode
 import kotlinx.coroutines.launch
 
@@ -145,6 +148,12 @@ object LongPressOrigin {
 }
 
 /**
+ * Makes the page a card opens ready while the card is on screen: its tall picture, its songs. It runs in the card's own
+ * scope and ends with it, so a card that only flew past in a fling asks for nothing.
+ */
+val LocalPagesAhead = staticCompositionLocalOf<(suspend (ShelfItem) -> Unit)?> { null }
+
+/**
  * [combinedClickable] that also tells [LongPressOrigin] what was held.
  *
  * Nothing is paid until a hold actually lands: the coordinates are kept by
@@ -159,7 +168,13 @@ fun Modifier.longPressMenuClickable(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     enabled: Boolean = true,
+    /** What it opens, for a card: made ready while the card is on screen, see [LocalPagesAhead]. */
+    ahead: ShelfItem? = null,
 ): Modifier {
+    if (ahead?.browseId != null) {
+        val ready = LocalPagesAhead.current
+        if (ready != null) LaunchedEffect(ahead.browseId) { ready(ahead) }
+    }
     val capture = remember { HoldCapture() }
     val graphicsContext = LocalGraphicsContext.current
     val copyWindow = rememberWindowPixelCopier()

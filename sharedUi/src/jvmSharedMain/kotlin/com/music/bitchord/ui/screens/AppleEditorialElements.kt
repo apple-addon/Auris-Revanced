@@ -258,6 +258,7 @@ private fun AppleRoomFeatureCard(
                 onClick = { onItemClick(item, shelfTitle) },
                 onLongClick = onItemLongPress?.let { { it(item) } },
                 enabled = item.hasDestination,
+                ahead = item,
             ),
     ) {
         Box(
@@ -341,6 +342,7 @@ private fun AppleRoomShelfCard(
             onClick = { onItemClick(item, shelfTitle) },
             onLongClick = onItemLongPress?.let { { it(item) } },
             enabled = item.hasDestination,
+            ahead = item,
         ),
     ) {
         Box(
@@ -614,6 +616,7 @@ private fun AppleEditorialHeroes(
                         onClick = { onItemClick(item, shelfTitle) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
                         enabled = item.hasDestination,
+                        ahead = item,
                     ),
             ) {
                 Column(Modifier.height(textBlock)) {
@@ -746,6 +749,7 @@ private fun AppleEditorialTrackPages(
                                 onClick = { onItemClick(item, shelfTitle) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
                                 enabled = item.hasDestination,
+                                ahead = item,
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -916,7 +920,7 @@ private fun AppleEpisodeRowBody(item: ShelfItem, onClick: () -> Unit, onMenu: ((
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .longPressMenuClickable(onClick = onClick, onLongClick = onMenu, enabled = item.hasDestination)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onMenu, enabled = item.hasDestination, ahead = item)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1042,6 +1046,7 @@ private fun AppleRadioExpandedPages(
                                 onClick = { onItemClick(item, shelfTitle) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
                                 enabled = item.hasDestination,
+                                ahead = item,
                             )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1163,6 +1168,7 @@ private fun AppleEditorialCard(
             onClick = { onItemClick(item, shelfTitle) },
             onLongClick = onItemLongPress?.let { { it(item) } },
             enabled = item.hasDestination,
+            ahead = item,
         ),
     ) {
         Box(
@@ -1269,6 +1275,7 @@ private fun AppleRadioLogoWall(
                                 onClick = { onItemClick(item, element.title) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
                                 enabled = item.hasDestination,
+                                ahead = item,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1326,6 +1333,7 @@ private fun AppleRadioOnAir(
                                 onClick = { onItemClick(item, element.title) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
                                 enabled = item.hasDestination,
+                                ahead = item,
                             ),
                 ) {
                     Box(

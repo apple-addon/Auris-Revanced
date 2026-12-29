@@ -319,6 +319,7 @@ private fun AppleSuperHeroShelf(
                         onClick = { onItemClick(item, shelf.title) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
                         enabled = item.hasDestination,
+                        ahead = item,
                     ),
             ) {
                 val note = item.description.ifBlank { item.subtitle }
@@ -653,6 +654,7 @@ private fun AppleShelfCarousel(
                             onClick = { onItemClick(item, shelf.title) },
                             onLongClick = onItemLongPress?.let { { it(item) } },
                             enabled = item.hasDestination,
+                            ahead = item,
                         ),
                 ) {
                     Box(
@@ -752,6 +754,7 @@ private fun AppleHeroCarousel(
                             onClick = { onItemClick(item, shelf.title) },
                             onLongClick = onItemLongPress?.let { { it(item) } },
                             enabled = item.hasDestination,
+                            ahead = item,
                         ),
                 ) {
                     val tallArt = item.heroArtworkUrl

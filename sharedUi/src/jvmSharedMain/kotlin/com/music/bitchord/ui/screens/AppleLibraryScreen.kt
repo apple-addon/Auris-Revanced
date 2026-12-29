@@ -290,7 +290,7 @@ private fun ApplePinCard(
     Column(
         modifier = Modifier
             .width(104.dp)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongClick),
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongClick, ahead = item),
     ) {
         Box(
             modifier = Modifier
@@ -389,6 +389,7 @@ private fun AppleTileRow(
                         onClick = { onItemClick(item) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
                         enabled = item.hasDestination,
+                        ahead = item,
                     ),
             ) {
                 // Recently Added animates the way Apple's own does: the

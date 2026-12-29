@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -68,6 +69,7 @@ import kotlin.math.sin
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -155,7 +157,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     /** How much lower that rest stands while the cover and its words are on their way: under them, as at the end. */
     internal fun restDrops(): Float {
         val flight = flight ?: return 0f
-        val head = head?.takeIf { !it.wide } ?: return 0f
+        val head = head ?: return 0f
         val to = flight.stood ?: head.rest() ?: return 0f
         if (to.width < 1f) return 0f
         val end = names.mapNotNull { (if (flight.returning) it.last else null) ?: it.rest() }.maxOfOrNull { it.bottom } ?: to.bottom
@@ -175,7 +177,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         // A head that comes late has nothing to fly to: the page stands already.
         if (place() < 0.8f || flight != null) return
         head?.takeIf { it.wide }?.rest()?.let { if (!opensOut(from.rect, it)) return }
-        flight = Flight(flights, this, from.rect, from.corner, returning = false).also {
+        flight = Flight(flights, this, from.rect, from.corner, wide = head?.wide == true, returning = false).also {
             it.take(from.cover)
             flights.under += it
         }
@@ -188,9 +190,15 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         val from = origin ?: return
         val head = head ?: return
         val now = head.now() ?: return
-        if (head.wide || !head.ready() || !mostlyIn(now, flights.layerAt?.let { Rect(it.positionInWindow(), it.size.toSize()) } ?: return)) return
-        flight = Flight(flights, this, from.rect, from.corner, returning = true).also {
+        val rest = head.rest() ?: return
+        // As it came: what did not open out of its card does not shrink into it either.
+        if (head.wide && !opensOut(from.rect, rest)) return
+        if (!head.ready() || !mostlyIn(now, flights.layerAt?.let { Rect(it.positionInWindow(), it.size.toSize()) } ?: return)) return
+        // Where they are seen now, not where they came to when the page opened: it may have been scrolled since.
+        names.forEach { it.last = it.now() }
+        flight = Flight(flights, this, from.rect, from.corner, wide = head.wide, returning = true).also {
             it.stood = now
+            it.fullWidth = rest.width
             flights.under += it
             // In this very frame, or the page's own cover is seen under the one that leaves it.
             it.takeHead()
@@ -199,27 +207,52 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     }
 }
 
-/** A cover under way between a card and the head of [page]. */
-internal class Flight(private val flights: CoverFlights, val page: FlightPage, var card: Rect, var cardCorner: Float, val returning: Boolean) {
+/**
+ * A cover under way between a card and the head of [page], [wide] if that is as wide as the page.
+ *
+ * It is one frame from the first moment to the last, and inside it the card's picture becomes the page's. They are often two
+ * pictures (a playlist's square cover has its name printed on it, its page a tall one without), and laid over each other, each at a
+ * size of its own, they were a double exposure; Back from a tall one had no flight at all (user's recording, 2026-12-29).
+ */
+internal class Flight(
+    private val flights: CoverFlights,
+    val page: FlightPage,
+    var card: Rect,
+    var cardCorner: Float,
+    private val wide: Boolean,
+    val returning: Boolean,
+) {
     var cover: FlightNode? = null
         private set
     var over = false
 
-    /** On the way back: where the head was seen when it left. */
+    /** On the way back: where the head was seen when it left, and its width on a page nobody pulls at. */
     var stood: Rect? = null
+    var fullWidth = 0f
 
-    /** Where the head was, should the page exchange it for a wide one while the cover is there or on its way. */
-    private var square: Rect? = null
-    private var headCorner = 0f
+    /** Where the head stood last before the page exchanged it for the other kind, and its words. */
+    private var first: Rect? = null
+    private var firstCorner = 0f
+    private var wordsWere: Map<FlightNode, Rect>? = null
 
-    /** From the page's square cover to a wide picture that came only with the page's answer. */
+    /** From the square cover a page opened with to the tall picture its answer brought. */
     val grows = Animatable(0f)
+
+    /** How far the head's own picture has come up over the card's: it may be here later than the page. */
+    val comes = Animatable(0f)
+
+    /** On the way back: all that the page gives was drawn here once, so it can go from there in one and the same picture. */
+    private var handed by mutableStateOf(false)
+    private var waits = 0
     val layers = ArrayList<GraphicsLayer>()
     private fun layer() = flights.graphics.createGraphicsLayer().also { layers += it }
     private val cardLayer = layer()
     private val headLayer = layer()
     private val whole = layer()
     private val nameLayers = HashMap<FlightNode, GraphicsLayer>()
+
+    /** Whether the page has the other kind of head by now. */
+    fun exchanged(): Boolean = !returning && page.head?.let { it.wide != wide } == true
 
     fun take(node: FlightNode) {
         cover = node
@@ -229,15 +262,8 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
     /** The head and the names are drawn here from now on, and not on the page. */
     fun takeHead() {
         val head = page.head ?: return
-        if (head.wide) return
         head.give(headLayer)
         page.names.forEach { name -> name.give(nameLayers.getOrPut(name) { layer() }) }
-    }
-
-    /** The page has a wide picture now, and shows its own words. */
-    fun leaveNames() {
-        page.names.forEach { it.takenBy = null }
-        nameLayers.clear()
     }
 
     /** The picture on the card, for a flight that began at the head: the page it is on may be built only now. */
@@ -258,54 +284,61 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
         val t = 1f - page.place().coerceIn(0f, 1f)
         val head = page.head
         val rest = stood ?: head?.rest()
-        if (head != null && rest != null && !head.wide) {
-            square = rest
-            headCorner = head.corner(rest.size)
+        val other = exchanged()
+        if (head != null && rest != null && !other) {
+            first = rest
+            firstCorner = head.corner(rest.size)
         }
-        val to = square ?: rest ?: return
-        var rect = lerp(card, to, t)
-        val wide = head?.takeIf { it.wide }?.rest()
-        val late = wide != null && square != null
-        if (wide != null) rect = lerp(rect, lerp(card, wide, t), if (late) grows.value else 1f)
-        val fade = when {
-            wide == null -> 0f
-            late -> grows.value
-            // The page's own picture is seen under it by now, and its words over that one.
-            else -> smooth(0.4f, 0.92f, t)
-        }
-        if (fade >= 1f || rect.width < 1f || rect.height < 1f) return
+        val began = first ?: rest ?: return
+        if (other && wordsWere == null) wordsWere = page.names.mapNotNull { name -> name.last?.let { name to it } }.toMap()
+        val to = if (other && rest != null) lerp(began, rest, grows.value) else began
+        val rect = lerp(card, to, t)
+        if (rect.width < 1f || rect.height < 1f) return
         val carded = cardLayer.size.width > 0
         val headed = headLayer.size.width > 0
         if (!carded && (!returning || !headed)) return
         val size = IntSize(ceil(rect.width).toInt(), ceil(rect.height).toInt())
-        // Not before its picture is there: until then it is an empty tile.
-        val headShows = if (wide != null || head?.ready() == false) 0f else smooth(0.3f, 0.8f, t)
+        val opensWide = if (other) !wide else wide
+        val shows = pictureShows(opensWide, t)
         whole.record(this, layoutDirection, size) {
             // Also what is not seen yet: Android empties the layers inside one that is drawn nowhere for a frame, and the
             // cover came up as its shadow alone, the row of buttons not at all.
-            fill(cardLayer, size)
-            headLayer.alpha = if (carded) headShows else 1f
-            fill(headLayer, size)
+            fill(cardLayer, size, hair = 2f)
+            // Not before its picture is there: until then it is an empty tile.
+            headLayer.alpha = if (!carded) 1f else if (returning) shows else shows * comes.value
+            fill(headLayer, size, hair = if (opensWide) 0f else 2f)
         }
-        val corner = lerp(cardCorner, if (wide != null) 0f else headCorner, t)
-        whole.setRoundRectOutline(Offset.Zero, size.toSize(), corner)
+        val headCorner = if (other && head != null && rest != null) lerp(firstCorner, head.corner(rest.size), grows.value) else firstCorner
+        whole.setRoundRectOutline(Offset.Zero, size.toSize(), lerp(cardCorner, headCorner, t))
         whole.clip = true
         // The page shows it for this one more frame, a little apart from here: seen twice, a title is a smear.
-        val stillThere = (if (carded) cover?.aloft else head?.aloft) == false
-        whole.alpha = if (stillThere) 0f else 1f - fade
-        whole.shadowElevation = if (wide != null) 0f else LIFT.dp.toPx() * sin(PI.toFloat() * t)
+        whole.alpha = if (if (returning) handed else cover?.aloft != false) 1f else 0f
+        whole.shadowElevation = LIFT.dp.toPx() * sin(PI.toFloat() * t)
         translate(rect.left - origin.x, rect.top - origin.y) { drawLayer(whole) }
 
         if (carded) cover?.aloft = true
+        if (returning && !handed) {
+            // The picture and the words are recorded in an order of their own: for one frame a page that went stood there
+            // without its title and its buttons (S22, 2026-12-29).
+            for (layer in nameLayers.values) if (layer.size.width > 0) clipRect(0f, 0f, 0f, 0f) { drawLayer(layer) }
+            if (headed && nameLayers.values.all { it.size.width > 0 } || ++waits > 3) {
+                handed = true
+                head?.aloft = true
+                nameLayers.keys.forEach { it.aloft = true }
+            }
+            return
+        }
         if (headed) head?.aloft = true
 
-        if (wide != null) return
         // One piece with the cover: at its distance and its size.
-        val by = rect.width / to.width
+        val away = rect.width / to.width
+        val by = if (returning && fullWidth > 0f) rect.width / fullWidth else away
         val named = if (returning) smooth(0.62f, 0.95f, t) else smooth(0.3f, 0.8f, t)
         for ((name, layer) in nameLayers) {
-            val at = (if (returning && name.last != null) name.last else name.rest()?.also { name.last = it }) ?: continue
+            val now = (if (returning && name.last != null) name.last else name.rest()?.also { name.last = it }) ?: continue
             if (layer.size.width == 0) continue
+            val was = wordsWere
+            val at = if (was == null) now else lerp(was[name] ?: now, now, grows.value)
             layer.alpha = named
             if (!name.aloft) {
                 // Seen on the page still. Not by its alpha: that is the layer's own, and the page's copy would go with it.
@@ -313,17 +346,17 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
                 name.aloft = true
                 continue
             }
-            translate(rect.left - origin.x + (at.left - to.left) * by, rect.top - origin.y + (at.top - to.top) * by) {
+            translate(rect.left - origin.x + (at.left - to.left) * away, rect.top - origin.y + (at.top - to.top) * away) {
                 scale(by, by, pivot = Offset.Zero) { drawLayer(layer) }
             }
         }
     }
 
-    /** [layer] over all of [size], cut where the shapes differ. A hair larger: the line round a small cover is not to grow with it. */
-    private fun DrawScope.fill(layer: GraphicsLayer, size: IntSize) {
+    /** [layer] over all of [size], cut where the shapes differ. A [hair] larger: the line round a small cover is not to grow with it. */
+    private fun DrawScope.fill(layer: GraphicsLayer, size: IntSize, hair: Float) {
         val own = layer.size
         if (own.width == 0 || own.height == 0) return
-        val by = max(size.width / own.width.toFloat(), size.height / own.height.toFloat()) * (1f + 2f / own.width)
+        val by = max(size.width / own.width.toFloat(), size.height / own.height.toFloat()) * (1f + hair / own.width)
         translate((size.width - own.width * by) / 2f, (size.height - own.height * by) / 2f) {
             scale(by, by, pivot = Offset.Zero) { drawLayer(layer) }
         }
@@ -331,6 +364,12 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
 }
 
 private const val LIFT = 14
+
+/**
+ * How much of the page's picture there is to see over the card's, [t] of the way to the page. Where the two differ in shape they
+ * change places near the card, in the quickest part of the movement and while they are small, there and back alike.
+ */
+internal fun pictureShows(wide: Boolean, t: Float): Float = if (wide) smooth(0.1f, 0.46f, t) else smooth(0.3f, 0.8f, t)
 
 /**
  * How far below its place the page's first row is to stand while the cover is at [now] and not yet at [to]: the head, which
@@ -477,14 +516,18 @@ private data class FlightElement(val part: FlightPart, val shape: Shape?, val wi
 
 private val ALWAYS = { true }
 
+/** The page's picture over the card's, once it is there; and a square head opening out into a tall one. */
+private const val COMES_MS = 120
+private const val GROWS_MS = 300
+
 /** A cover that may be tapped to open a page. `thumbnailBorder` is one: nothing else has to ask for it. */
 fun Modifier.flightCover(shape: Shape): Modifier = this then FlightElement(FlightPart.COVER, shape, false, ALWAYS)
 
 /** The cover at the head of a page, inside its clip. [ready] once its own picture is drawn: until then the card's stays. */
 fun Modifier.flightHead(shape: Shape, ready: () -> Boolean): Modifier = this then FlightElement(FlightPart.HEAD, shape, false, ready)
 
-/** A picture the width of the page. The card's cover opens out into it. */
-fun Modifier.flightWideHead(): Modifier = this then FlightElement(FlightPart.HEAD, null, true, ALWAYS)
+/** A picture the width of the page. The card's cover opens out into it. [ready] once any picture is drawn there. */
+fun Modifier.flightWideHead(ready: () -> Boolean = ALWAYS): Modifier = this then FlightElement(FlightPart.HEAD, null, true, ready)
 
 /** What belongs to the cover at the head of a page, its title, the line under it and the buttons: it comes with the cover. */
 fun Modifier.flightName(): Modifier = this then FlightElement(FlightPart.NAME, null, false, ALWAYS)
@@ -564,16 +607,26 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
             return@LaunchedEffect
         }
         flight.takeHead()
-        launch {
-            snapshotFlow { page.head?.wide == true }.first { it }
-            flight.leaveNames()
-        }.let { wide ->
-            snapshotFlow { place() == 0f }.first { it }
-            wide.cancel()
+        val pictures = launch {
+            snapshotFlow { page.head?.let { it to it.ready() } }.collectLatest { now ->
+                val (head, ready) = now ?: return@collectLatest
+                // The answer had the other kind of head: it opens out from where the first one is.
+                if (flight.exchanged() && head.takenBy == null) {
+                    flight.comes.snapTo(0f)
+                    flight.takeHead()
+                    this@LaunchedEffect.launch { flight.grows.animateTo(1f, tween(GROWS_MS, easing = FastOutSlowInEasing)) }
+                }
+                // Here from the start, it comes with the movement alone.
+                if (ready && 1f - place() < 0.1f) flight.comes.snapTo(1f)
+                else if (ready) flight.comes.animateTo(1f, tween(COMES_MS, easing = LinearEasing))
+            }
         }
+        snapshotFlow { place() == 0f }.first { it }
         // It stays until the page's own cover is there, whatever that waits for.
-        withTimeoutOrNull(4_000) { snapshotFlow { page.head?.let { it.wide || it.ready() } == true }.first { it } }
-        if (page.head?.wide == true) flight.grows.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+        withTimeoutOrNull(4_000) {
+            snapshotFlow { page.head?.ready() == true && flight.comes.value == 1f && (!flight.exchanged() || flight.grows.value == 1f) }.first { it }
+        }
+        pictures.cancel()
         page.flights.end(flight)
     }
 }

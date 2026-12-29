@@ -549,6 +549,7 @@ private fun EditorialGenreCard(
                 onClick = onClick,
                 onLongClick = onLongPress,
                 enabled = item.hasDestination,
+                ahead = item,
             ),
         horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
     ) {

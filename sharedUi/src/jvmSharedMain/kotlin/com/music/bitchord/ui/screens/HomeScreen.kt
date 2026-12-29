@@ -1444,7 +1444,7 @@ private fun HeroCard(
             .clip(RoundedCornerShape(18.dp))
             .thumbnailBorder(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item)
             .contextClick(onLongPress),
     ) {
         AsyncImage(
@@ -1713,7 +1713,7 @@ internal fun ShelfCard(
 ) {
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress, ahead = item)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {

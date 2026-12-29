@@ -83,4 +83,16 @@ class CoverFlightTest {
             }
         }
     }
+
+    @Test
+    fun `the page's picture takes over near the card and stands alone where the page is, there and back`() {
+        for (wide in listOf(true, false)) {
+            assertEquals(0f, pictureShows(wide, 0f), "the card's own on the card")
+            assertEquals(1f, pictureShows(wide, 1f), "the page's own on the page")
+            var last = 0f
+            for (step in 0..100) pictureShows(wide, step / 100f).let { assertTrue(it >= last); last = it }
+        }
+        // A tall page's picture is another one than the card's: nothing of the card's may be left at half the way.
+        assertEquals(1f, pictureShows(true, 0.5f))
+    }
 }

@@ -213,6 +213,7 @@ private fun RoomCard(
             onClick = onClick,
             onLongClick = onLongPress,
             enabled = item.hasDestination,
+            ahead = item,
         ),
     ) {
         Box(

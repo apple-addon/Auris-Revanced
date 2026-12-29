@@ -429,3 +429,18 @@ fun <T> heldWhileOpening(latest: T, of: Any?): T {
     }
     return if (there) latest else first
 }
+
+/**
+ * Whether the page has come to its place once. What is costly to begin and moves by itself, a video, waits for it: a player
+ * built in the middle of the movement holds it up.
+ */
+@Composable
+fun pageLanded(of: Any?): Boolean {
+    val rest = LocalPageRest.current ?: return true
+    var there by remember(of) { mutableStateOf(rest.place() == 0f) }
+    LaunchedEffect(of) {
+        snapshotFlow { rest.place() == 0f }.first { it }
+        there = true
+    }
+    return there
+}
