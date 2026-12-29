@@ -613,6 +613,8 @@ data class ShelfItem(
     val editorialType: String = "",
     /** What a tall card says instead of its title: who is in a playlist made for the listener. */
     val cardNote: String = "",
+    /** A song the listener's Apple account cannot play: its country does not have it. Drawn grey, as on an album page. */
+    val unavailable: Boolean = false,
     /** Apple's own feature-card copy and footer, without synthesising either. */
     val heroKind: String = "",
     val designTag: String = "",

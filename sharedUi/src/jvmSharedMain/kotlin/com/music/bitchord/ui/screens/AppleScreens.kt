@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -571,8 +572,10 @@ private fun AppleSongRow(
             .fillMaxWidth()
             .longPressMenuClickable(
                 onClick = { onItemClick(item, shelfTitle) },
-                onLongClick = onItemLongPress?.let { { it(item) } },
+                onLongClick = onItemLongPress?.takeUnless { item.unavailable }?.let { { it(item) } },
             )
+            // Apple's grey for a song the account's country does not have, as on an album page.
+            .then(if (item.unavailable) Modifier.alpha(0.3f) else Modifier)
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

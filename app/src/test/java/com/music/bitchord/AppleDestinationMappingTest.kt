@@ -22,6 +22,8 @@ class AppleDestinationMappingTest {
     fun setUp() {
         server = MockWebServer()
         server.start()
+        // The country is known: these tests are about the pages alone.
+        com.music.bitchord.data.settings.AppSettings.appleCatalogueLink.value = server.url("/").toString().hashCode()
         handle = AppleSources.Handle(
             configId = "apple-test",
             baseUrl = server.url("/").toString(),
@@ -31,6 +33,7 @@ class AppleDestinationMappingTest {
 
     @After
     fun tearDown() {
+        com.music.bitchord.data.settings.AppSettings.appleCatalogueLink.value = 0
         server.shutdown()
     }
 

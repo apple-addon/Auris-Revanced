@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -747,10 +748,12 @@ private fun AppleEditorialTrackPages(
                             .fillMaxWidth()
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item, shelfTitle) },
-                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                onLongClick = onItemLongPress?.takeUnless { item.unavailable }?.let { { it(item) } },
                                 enabled = item.hasDestination,
                                 ahead = item,
-                            ),
+                            )
+                            // Apple's grey for a song the account's country does not have, as on an album page.
+                            .then(if (item.unavailable) Modifier.alpha(0.3f) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
@@ -786,7 +789,7 @@ private fun AppleEditorialTrackPages(
                                         )
                                     }
                                 }
-                                if (onItemLongPress != null) {
+                                if (onItemLongPress != null && !item.unavailable) {
                                     androidx.compose.material3.IconButton(
                                         onClick = { onItemLongPress(item) },
                                         modifier = Modifier.size(36.dp),

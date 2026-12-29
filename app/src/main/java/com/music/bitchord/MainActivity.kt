@@ -2636,6 +2636,7 @@ private fun BitChordApp(
                 artist = InnertubeParser.artistFromSubtitle(item.subtitle),
                 albumName = item.albumName,
                 thumbnailUrl = item.thumbnailUrl,
+                unavailable = item.unavailable,
             )
             com.music.bitchord.data.canvas.CanvasRepository.rememberSongMotion(
                 song = song,
@@ -6144,6 +6145,8 @@ private fun RootPage(
         // address; a tap plays it, as in Apple's app. It has no page.
         val stationId = item.playableStationId()
         when {
+            item.unavailable ->
+                Toast.makeText(context, context.word(R.string.apple_song_not_in_country), Toast.LENGTH_SHORT).show()
             stationId != null -> {
                 // Editorial stations use the same playback contract as the
                 // Radio tab: live rows tune the stream; seeded rows play the
@@ -6928,7 +6931,9 @@ private fun RootPage(
                 val browseId = item.browseId
                 val song = pageActions.shelfSong(item)
                 val presentation = page.editorialDestination?.presentation ?: "new"
-                if (item.playableStationId() != null) {
+                if (item.unavailable) {
+                    Toast.makeText(context, context.word(R.string.apple_song_not_in_country), Toast.LENGTH_SHORT).show()
+                } else if (item.playableStationId() != null) {
                     // A station or an episode plays, wherever it is listed.
                     onHomeItemClick(item, page.title)
                 } else if (song != null) {
@@ -9132,6 +9137,12 @@ private fun RootOverlays(
             hazeState = hazeState,
             onDismiss = { sheets.showAppLanguage = false },
         )
+    }
+
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { com.music.bitchord.ui.components.CatalogueCountryPicker.open }) {
+        val picker = com.music.bitchord.ui.components.CatalogueCountryPicker
+        BackHandler(enabled = picker.open) { picker.open = false }
+        com.music.bitchord.ui.components.CatalogueCountryDialog(hazeState = hazeState, onDismiss = { picker.open = false })
     }
 
     com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showTranslationLanguage }) {

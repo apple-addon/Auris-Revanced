@@ -1849,7 +1849,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Supprimer ce qui est sur le serveur</string>
     <string name="ui_acc_your_place_has_been_stopped">Votre place a été suspendue</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Votre place a été suspendue car votre lien a servi à de nombreux endroits. Écrivez-nous.</string>
-    <string name="ui_acc_plan_plays_in_india">Votre formule a été payée en Inde et s’écoute en Inde. Si vous utilisez un VPN, coupez-le.</string>
+    <string name="ui_acc_not_right_now">Lecture impossible pour le moment. Écrivez-nous si cela continue.</string>
     <string name="ui_acc_apple_subscription_ended">Votre abonnement Apple Music est terminé. Renouvelez-le chez Apple, et vos morceaux repartent quelques minutes après.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Touchez encore pour les supprimer définitivement</string>
     <string name="ui_acc_ask_me_later">Me demander plus tard</string>
@@ -2103,7 +2103,8 @@
     </plurals>
     <string name="apple_catalogue_storefront">Pays du catalogue Apple Music</string>
     <string name="apple_catalogue_storefront_subtitle">Parcourez Accueil, Nouveautés, Radio, Explorer et les genres de ce pays. Les morceaux sont lus avec votre compte Apple Music.</string>
-    <string name="apple_catalogue_storefront_default">Pays du compte</string>
     <string name="apple_catalogue_storefront_search">Rechercher un pays</string>
     <string name="apple_catalogue_storefront_failed">Impossible de charger la liste des pays.</string>
+    <string name="apple_catalogue_storefront_none">Aucun pays trouvé</string>
+    <string name="apple_song_not_in_country">Ce morceau n\'est pas disponible dans le pays de votre compte Apple Music</string>
 </resources>

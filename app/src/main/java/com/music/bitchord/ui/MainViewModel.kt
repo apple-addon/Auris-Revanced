@@ -4722,6 +4722,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (wholeAppRest?.isActive != true) {
             wholeAppRest = viewModelScope.launch {
                 kotlinx.coroutines.supervisorScope {
+                    launch {
+                        com.music.bitchord.data.apple.AppleSources.handle()
+                            ?.let { com.music.bitchord.data.apple.CatalogueCountry.learn(it.baseUrl, again = true) }
+                    }
                     launch { fetchAppleBrowse(refresh = true) }
                     launch { fetchAppleRadio(refresh = true) }
                     loadAppleGenres()
@@ -4785,11 +4789,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     loadHome()
                 }
         }
+        // Travelled since the last start: which country this is, asked behind the first pages.
+        viewModelScope.launch {
+            delay(4_000)
+            com.music.bitchord.data.apple.AppleSources.handle()
+                ?.let { com.music.bitchord.data.apple.CatalogueCountry.learn(it.baseUrl, again = true) }
+        }
         // Another storefront is another catalogue: refresh it like the Home
         // reload / another Apple account (pages replace in place as they land)
         // and only refresh a detail page when one is open on screen.
         viewModelScope.launch {
-            AppSettings.appleCatalogueStorefront.drop(1).distinctUntilChanged().collect {
+            com.music.bitchord.data.apple.CatalogueCountry.changes.drop(1).collect {
                 searchCache.evictAll()
                 if (_detailStack.value.isNotEmpty()) refreshOpenApplePageLive()
                 if (_home.value is UiState.Success ||
@@ -4881,7 +4891,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The name [HomeFeedCache] keeps this page under; each chosen storefront has its own. */
     private fun homeCatalogue(): String {
-        val sf = AppSettings.appleCatalogueStorefront.value
+        val sf = com.music.bitchord.data.apple.CatalogueCountry.home
         return if (sf.isBlank()) MusicProvider.APPLE.name else "${MusicProvider.APPLE.name}@$sf"
     }
 
@@ -4901,6 +4911,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val kept = withContext(Dispatchers.IO) {
                 HomeFeedCache.load(getApplication(), catalogue, cacheOwner)
             } ?: return@launch
+            val elements = com.music.bitchord.data.apple.AppleSources.handle()
+                ?.let { com.music.bitchord.data.apple.AppleSources.keptHomeElements(it) }.orEmpty()
             if (!isCurrentHomeLoad(identity, generation)) return@launch
             // A fresh page is newer and must not be covered. Apple's valid
             // snapshot may still replace an early network error: stale content
@@ -4912,6 +4924,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val shelves = kept.shelves.withoutBlockedArtists()
             if (shelves.isEmpty()) return@launch
             homeCachedRaw = shelves
+            _appleHomeElements.value = elements
             _homeShowingCached.value = true
             publishHome()
         }

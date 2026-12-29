@@ -234,7 +234,7 @@ fun TranslationLanguageDialog(
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+internal fun SearchField(query: String, hint: String = stringResource(R.string.search_languages), onQueryChange: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -252,7 +252,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.search_languages),
+                    text = hint,
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 )
@@ -275,7 +275,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 
 /** Label over detail, checkmark on the right — a source row from [LyricsSourcesDialog], without the handle. */
 @Composable
-private fun LanguageChoiceRow(
+internal fun LanguageChoiceRow(
     label: String,
     detail: String,
     selected: Boolean,

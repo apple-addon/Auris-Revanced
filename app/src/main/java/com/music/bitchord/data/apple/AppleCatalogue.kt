@@ -134,7 +134,12 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleHome.serializer(),
+            keepAs = CatalogueCountry.KEPT_HOME.takeIf { CatalogueCountry.home.isNotBlank() },
         )
+
+    /** A chosen country's Home as it was last read, for a first frame. */
+    suspend fun keptCountryHome(baseUrl: String): AppleHome? =
+        if (CatalogueCountry.home.isBlank()) null else kept(baseUrl, CatalogueCountry.KEPT_HOME, AppleHome.serializer())
 
     /**
      * Apple's recommendations for the listener — the rows Home and Autoplay
@@ -891,7 +896,7 @@ object AppleCatalogue {
     ): Result<AppleSearchResponse> {
         val text = addonFor(baseUrl).browse(
             query, types, limit,
-            storefront = com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value,
+            storefront = CatalogueCountry.of(listOf("search")),
         ).getOrElse {
             return Result.failure(it)
         }
@@ -1367,14 +1372,8 @@ object AppleCatalogue {
     }
 
     /** Per addon, by a hash: the address carries the listener's own token. */
-    private fun keptFile(baseUrl: String, name: String): java.io.File? {
+    private fun keptFile(baseUrl: String, name: String, sf: String = CatalogueCountry.ofKept(name)): java.io.File? {
         val dir = keepDir ?: return null
-        val scoped = !name.startsWith("library-") &&
-            !name.startsWith("libtracks-") &&
-            !name.startsWith("tv-")
-        val sf = if (scoped) {
-            com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value
-        } else ""
         val identity = if (sf.isBlank()) baseUrl else "$baseUrl|sf=$sf"
         val digest = java.security.MessageDigest.getInstance("SHA-256")
             .digest(identity.toByteArray(Charsets.UTF_8))
@@ -1383,8 +1382,8 @@ object AppleCatalogue {
         return java.io.File(dir, "$name-$digest.json")
     }
 
-    private fun keep(baseUrl: String, name: String, text: String) {
-        val target = keptFile(baseUrl, name) ?: return
+    private fun keep(baseUrl: String, name: String, text: String, sf: String = CatalogueCountry.ofKept(name)) {
+        val target = keptFile(baseUrl, name, sf) ?: return
         runCatching {
             // A unique temp name and atomic replace: two writers for the same
             // target can no longer interleave on one .tmp or see a truncated
@@ -1495,6 +1494,9 @@ object AppleCatalogue {
         keepAs: String? = null,
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
+            if (segments.firstOrNull() in COUNTRY_PAGES) CatalogueCountry.learn(baseUrl)
+            // Taken before the request: a page that arrives after the country was changed is still the old one's.
+            val country = keepAs?.let(CatalogueCountry::ofKept).orEmpty()
             val text = try {
                 val url = endpoint(baseUrl, segments, params)
                 try {
@@ -1509,7 +1511,7 @@ object AppleCatalogue {
                 throw CancellationRethrow(cancelled)
             }
             json.decodeFromString(serializer, withWholePictures(text)).also {
-                if (keepAs != null) keep(baseUrl, keepAs, text)
+                if (keepAs != null) keep(baseUrl, keepAs, text, country)
             }
         }.onFailure { failure ->
             if (failure is CancellationRethrow) throw failure.cause
@@ -1695,7 +1697,7 @@ object AppleCatalogue {
         val builder = base.newBuilder()
         segments.forEach(builder::addPathSegment)
         params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
-        val sf = com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value
+        val sf = CatalogueCountry.of(segments)
         if (sf.isNotBlank() && "sf" !in params) builder.addQueryParameter("sf", sf)
         return builder.build().toString()
     }
@@ -1724,8 +1726,14 @@ data class AppleStorefront(
 @kotlinx.serialization.Serializable
 data class AppleStorefronts(
     @kotlinx.serialization.SerialName("storefronts") val storefronts: List<AppleStorefront> = emptyList(),
+    /** The Apple account's own country: what its songs play from. */
     @kotlinx.serialization.SerialName("playback") val playback: String = "",
+    /** The country this phone is in, by its internet address; "" where Apple Music has no catalogue. */
+    @kotlinx.serialization.SerialName("here") val here: String = "",
 )
+
+/** The pages another country changes. */
+private val COUNTRY_PAGES = setOf("browse", "catalog", "charts", "home", "radio", "search")
 
 /** A failure that came from the Apple side rather than from the app. */
 open class AppleException(message: String) : Exception(message)
@@ -2294,6 +2302,8 @@ data class AppleEditorialItem(
     @SerialName("albumName") val albumName: String = "",
     @SerialName("releaseDate") val releaseDate: String? = null,
     @SerialName("trackCount") val trackCount: Int? = null,
+    /** False for a song of another country that the Apple account's own country does not have. */
+    @SerialName("playable") val playable: Boolean = true,
 )
 
 @Serializable

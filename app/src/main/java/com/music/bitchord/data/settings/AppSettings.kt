@@ -910,11 +910,18 @@ object AppSettings {
     val zoomOutAlbumArt = MutableStateFlow(false)
 
     /**
-     * Which Apple storefront's pages to browse: "" follows the Apple account's
-     * own storefront; a two-letter code (for example "fr") browses that
-     * country's catalogue while songs still play from this account's storefront.
+     * Which Apple storefront's pages to browse, chosen by hand: a two-letter
+     * code (for example "fr"), or "" for the country the listener is in. See
+     * [com.music.bitchord.data.apple.CatalogueCountry].
      */
     val appleCatalogueStorefront = MutableStateFlow("")
+
+    /** The country the listener is in and the Apple account's own, as the addon last said; "" when not known. */
+    val appleCatalogueHere = MutableStateFlow("")
+    val appleAccountStorefront = MutableStateFlow("")
+
+    /** Which link said so: another link may be another account. */
+    val appleCatalogueLink = MutableStateFlow(0)
 
     /**
      * Whether the expanded player wears Apple Music's artwork-tinted theme.
@@ -1742,9 +1749,10 @@ object AppSettings {
         spotifyCanvasEnabled.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_ENABLED, true)
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         zoomOutAlbumArt.value = prefs.getBoolean(KEY_ZOOM_OUT_ALBUM_ART, false)
-        appleCatalogueStorefront.value = prefs.getString(KEY_APPLE_CATALOGUE_STOREFRONT, "")
-            ?.trim()?.lowercase()?.takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }
-            ?: ""
+        appleCatalogueStorefront.value = storefrontCode(prefs.getString(KEY_APPLE_CATALOGUE_STOREFRONT, ""))
+        appleCatalogueHere.value = storefrontCode(prefs.getString(KEY_APPLE_CATALOGUE_HERE, ""))
+        appleAccountStorefront.value = storefrontCode(prefs.getString(KEY_APPLE_ACCOUNT_STOREFRONT, ""))
+        appleCatalogueLink.value = prefs.getInt(KEY_APPLE_CATALOGUE_LINK, 0)
         applePlayerTheme.value = prefs.getBoolean(KEY_APPLE_PLAYER_THEME, true)
         applePagePalette.value = prefs.getBoolean(KEY_APPLE_PAGE_PALETTE, true)
         squareCoverClipColours.value = prefs.getBoolean(KEY_SQUARE_COVER_CLIP_COLOURS, true)
@@ -2700,10 +2708,22 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_ZOOM_OUT_ALBUM_ART, value).apply()
     }
 
+    private fun storefrontCode(value: String?): String =
+        value.orEmpty().trim().lowercase().takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }.orEmpty()
+
+    fun setAppleCatalogueHere(link: Int, here: String, account: String) {
+        appleAccountStorefront.value = storefrontCode(account)
+        appleCatalogueHere.value = storefrontCode(here)
+        appleCatalogueLink.value = link
+        prefs.edit()
+            .putString(KEY_APPLE_CATALOGUE_HERE, appleCatalogueHere.value)
+            .putString(KEY_APPLE_ACCOUNT_STOREFRONT, appleAccountStorefront.value)
+            .putInt(KEY_APPLE_CATALOGUE_LINK, link)
+            .apply()
+    }
+
     fun setAppleCatalogueStorefront(value: String) {
-        val sf = value.trim().lowercase()
-            .takeIf { it.length == 2 && it.all { ch -> ch in 'a'..'z' } }
-            ?: ""
+        val sf = storefrontCode(value)
         if (appleCatalogueStorefront.value == sf) return
         appleCatalogueStorefront.value = sf
         prefs.edit().putString(KEY_APPLE_CATALOGUE_STOREFRONT, sf).apply()
@@ -3732,6 +3752,9 @@ object AppSettings {
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_ZOOM_OUT_ALBUM_ART = "zoom_out_album_art"
     private const val KEY_APPLE_CATALOGUE_STOREFRONT = "apple_catalogue_storefront"
+    private const val KEY_APPLE_CATALOGUE_HERE = "apple_catalogue_here"
+    private const val KEY_APPLE_ACCOUNT_STOREFRONT = "apple_account_storefront"
+    private const val KEY_APPLE_CATALOGUE_LINK = "apple_catalogue_link"
     private const val KEY_APPLE_PLAYER_THEME = "apple_player_theme"
     private const val KEY_SQUARE_COVER_CLIP_COLOURS = "square_cover_clip_colours"
     private const val KEY_APPLE_PAGE_PALETTE = "apple_page_palette"

@@ -1849,7 +1849,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">删除服务器上保存的内容</string>
     <string name="ui_acc_your_place_has_been_stopped">你的名额已停用</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">你的链接在许多地方使用过，因此名额已停用。请写信给我们。</string>
-    <string name="ui_acc_plan_plays_in_india">你的套餐在印度付款，仅在印度播放。如果使用 VPN，请关闭。</string>
+    <string name="ui_acc_not_right_now">目前无法播放。如果持续如此，请联系我们。</string>
     <string name="ui_acc_apple_subscription_ended">你的 Apple Music 订阅已结束。在 Apple 续订后，几分钟内即可恢复播放。</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">再点一次即可永久删除</string>
     <string name="ui_acc_ask_me_later">以后再问</string>
@@ -2077,7 +2077,8 @@
     </plurals>
     <string name="apple_catalogue_storefront">Apple Music 目录国家/地区</string>
     <string name="apple_catalogue_storefront_subtitle">浏览该国家/地区的首页、最新、广播、探索和流派。歌曲通过你的 Apple Music 账户播放。</string>
-    <string name="apple_catalogue_storefront_default">账户国家/地区</string>
     <string name="apple_catalogue_storefront_search">搜索国家/地区</string>
     <string name="apple_catalogue_storefront_failed">无法加载国家/地区列表。</string>
+    <string name="apple_catalogue_storefront_none">未找到国家/地区</string>
+    <string name="apple_song_not_in_country">这首歌曲在你的 Apple Music 账户所在国家/地区不可用</string>
 </resources>

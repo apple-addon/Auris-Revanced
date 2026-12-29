@@ -132,9 +132,10 @@
     <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Appix\'s native colours.</string>
     <string name="apple_catalogue_storefront">Apple Music catalogue country</string>
     <string name="apple_catalogue_storefront_subtitle">Browse this country\'s Home, New, Radio, Explore and genres. Songs play from your Apple Music account.</string>
-    <string name="apple_catalogue_storefront_default">Account country</string>
     <string name="apple_catalogue_storefront_search">Search countries</string>
     <string name="apple_catalogue_storefront_failed">Could not load the country list.</string>
+    <string name="apple_catalogue_storefront_none">No country found</string>
+    <string name="apple_song_not_in_country">This song isn\'t available in your Apple Music account\'s country</string>
     <string name="apple_new_tab">New</string>
     <string name="apple_library_empty">No Music</string>
     <string name="apple_library_empty_playlists">No playlists in your Apple Music library</string>
@@ -2055,7 +2056,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Delete what is saved on the server</string>
     <string name="ui_acc_your_place_has_been_stopped">Your place has been stopped</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Your place has been stopped because your link was used in many places. Please write to us.</string>
-    <string name="ui_acc_plan_plays_in_india">Your plan was paid in India and plays in India. If you use a VPN, switch it off.</string>
+    <string name="ui_acc_not_right_now">This can\'t be played right now. Please write to us if it goes on.</string>
     <string name="ui_acc_apple_subscription_ended">Your Apple Music subscription has ended. Renew it with Apple, and your songs play again a few minutes later.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Tap again to delete them for good</string>
     <string name="ui_acc_ask_me_later">Ask me later</string>

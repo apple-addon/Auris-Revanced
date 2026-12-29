@@ -1849,7 +1849,7 @@
     <string name="ui_acc_delete_what_is_saved_on_the_server">Borrar lo guardado en el servidor</string>
     <string name="ui_acc_your_place_has_been_stopped">Tu plaza se ha detenido</string>
     <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Tu plaza se ha detenido porque tu enlace se usó en muchos lugares. Escríbenos.</string>
-    <string name="ui_acc_plan_plays_in_india">Tu plan se pagó en la India y suena en la India. Si usas una VPN, desactívala.</string>
+    <string name="ui_acc_not_right_now">Esto no se puede reproducir ahora. Escríbenos si sigue pasando.</string>
     <string name="ui_acc_apple_subscription_ended">Tu suscripción a Apple Music terminó. Renuévala con Apple y tus canciones sonarán otra vez a los pocos minutos.</string>
     <string name="ui_acc_tap_again_to_delete_them_for_good">Toca otra vez para borrarlas para siempre</string>
     <string name="ui_acc_ask_me_later">Preguntar después</string>
@@ -2105,7 +2105,8 @@
     </plurals>
     <string name="apple_catalogue_storefront">País del catálogo de Apple Music</string>
     <string name="apple_catalogue_storefront_subtitle">Explora Inicio, Novedades, Radio, Explorar y géneros de este país. Las canciones se reproducen con tu cuenta de Apple Music.</string>
-    <string name="apple_catalogue_storefront_default">País de la cuenta</string>
     <string name="apple_catalogue_storefront_search">Buscar países</string>
     <string name="apple_catalogue_storefront_failed">No se pudo cargar la lista de países.</string>
+    <string name="apple_catalogue_storefront_none">No se encontró ningún país</string>
+    <string name="apple_song_not_in_country">Esta canción no está disponible en el país de tu cuenta de Apple Music</string>
 </resources>

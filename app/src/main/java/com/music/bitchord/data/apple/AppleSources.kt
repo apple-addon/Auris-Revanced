@@ -165,17 +165,16 @@ internal object AppleSources {
                     roomId = shelf.roomId,
                 )
             }
-            val elements = if (home.elements.isNotEmpty()) {
-                AppleEditorialPage(
-                    page = home.page,
-                    heroes = home.heroes,
-                    elements = home.elements,
-                ).orderedElements(handle)
-            } else {
-                emptyList()
-            }
-            AppleHomeContent(shelves = shelves, elements = elements)
+            AppleHomeContent(shelves = shelves, elements = home.countryElements(handle))
         }
+
+    private fun AppleHome.countryElements(handle: Handle): List<AppleEditorialElement> =
+        if (elements.isEmpty()) emptyList()
+        else AppleEditorialPage(page = page, heroes = heroes, elements = elements).orderedElements(handle)
+
+    /** The layout of a chosen country's Home as last read: without it a start drew plain rows first and Apple's page after. */
+    suspend fun keptHomeElements(handle: Handle): List<AppleEditorialElement> =
+        AppleCatalogue.keptCountryHome(handle.baseUrl)?.countryElements(handle).orEmpty()
 
     suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
         homeContent(handle, refresh).map { it.shelves }
@@ -1278,6 +1277,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             thumbnailUrl = artworkURL,
             videoId = SourceRegistry.trackKey(handle.configId, id),
             browseId = null,
+            unavailable = !playable,
         ).also { if (atmos) com.music.bitchord.data.KnownAtmos.learn(id) }
         "album", "albums" -> ShelfItem(
             title = name,
