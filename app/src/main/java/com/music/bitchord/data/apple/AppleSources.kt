@@ -321,8 +321,9 @@ internal object AppleSources {
         maxHeight: Int = 540,
         caps: String = "",
         format: String? = null,
+        drm: String? = null,
     ): Result<AppleTvPlayback> =
-        AppleCatalogue.tvPlayback(handle.baseUrl, kind, contentId, maxHeight, caps, format)
+        AppleCatalogue.tvPlayback(handle.baseUrl, kind, contentId, maxHeight, caps, format, drm)
 
     /** Rename a library playlist and replace its description. */
     suspend fun updatePlaylist(

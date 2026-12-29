@@ -1143,7 +1143,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
             com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
-                .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 })
+                // Let the addon keep Widevine full quality while the account
+                // has room for another Widevine device, and fall back to its
+                // FairPlay raw-key path for a third device / full account.
+                .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto")
                 .map { it.copy(startPositionMs = startPositionMs) }
                 .fold(
                     onSuccess = { playback ->

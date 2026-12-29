@@ -762,6 +762,7 @@ object AppleCatalogue {
         maxHeight: Int = 540,
         caps: String = "",
         format: String? = null,
+        drm: String? = null,
     ): Result<AppleTvPlayback> =
         get(
             baseUrl,
@@ -770,6 +771,7 @@ object AppleCatalogue {
                 put("maxHeight", maxHeight.toString())
                 put("caps", caps)
                 if (!format.isNullOrBlank()) put("format", format)
+                if (!drm.isNullOrBlank()) put("drm", drm)
             },
             AppleTvPlaybackResponse.serializer(),
         ).map { it.playback }

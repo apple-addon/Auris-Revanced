@@ -125,7 +125,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.SubtitleView
 import com.music.bitchord.data.apple.AppleTvPlayback
@@ -198,6 +200,26 @@ fun AppleHlsVideoPlayer(
             artworkUrl = playback.artworkURL,
             durationMs = playback.durationMs,
         ) { ExoPlayer.Builder(appContext)
+            .setRenderersFactory(DefaultRenderersFactory(appContext).apply {
+                setEnableDecoderFallback(true)
+                // Windows' Android (WSA) advertises Media Foundation OMX codecs
+                // (OMX.android.latte.*) beside AOSP software codecs; its OMX
+                // decoders fail while feeding buffers. Prefer the software
+                // codec there; every other device keeps Media3's choice.
+                setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                    val candidates = MediaCodecSelector.DEFAULT.getDecoderInfos(
+                        mimeType, requiresSecureDecoder, requiresTunnelingDecoder,
+                    )
+                    if (mimeType.startsWith("video/") &&
+                        candidates.any { it.name.startsWith("OMX.android.latte.") } &&
+                        candidates.any { it.name.startsWith("c2.android.") }
+                    ) {
+                        candidates.filterNot { it.name.startsWith("OMX.android.latte.") }
+                    } else {
+                        candidates
+                    }
+                }
+            })
             .setMediaSourceFactory(videoSources(appContext, playback))
             // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
             // the 480x270 rung — a smeared picture for the first segments
@@ -829,10 +851,34 @@ private fun videoSources(
     } else {
         base
     }
+    val drmProvider = if (com.music.bitchord.data.apple.VideoCapabilities.forceWidevineL3) {
+        object : androidx.media3.exoplayer.drm.DrmSessionManagerProvider {
+            override fun get(mediaItem: MediaItem): androidx.media3.exoplayer.drm.DrmSessionManager {
+                val config = mediaItem.localConfiguration?.drmConfiguration
+                    ?: return androidx.media3.exoplayer.drm.DrmSessionManager.DRM_UNSUPPORTED
+                val callback = androidx.media3.exoplayer.drm.HttpMediaDrmCallback(
+                    config.licenseUri?.toString(),
+                    config.forceDefaultLicenseUri,
+                    http,
+                )
+                val provider = androidx.media3.exoplayer.drm.ExoMediaDrm.Provider { uuid ->
+                    androidx.media3.exoplayer.drm.FrameworkMediaDrm.newInstance(uuid).also { drm ->
+                        runCatching { drm.setPropertyString("securityLevel", "L3") }
+                            .onFailure { android.util.Log.w("BitChord", "video DRM L3 refused: $it") }
+                    }
+                }
+                return androidx.media3.exoplayer.drm.DefaultDrmSessionManager.Builder()
+                    .setUuidAndExoMediaDrmProvider(config.scheme, provider)
+                    .setMultiSession(config.multiSession)
+                    .setPlayClearSamplesWithoutKeys(config.playClearContentWithoutKey)
+                    .build(callback)
+            }
+        }
+    } else {
+        androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) }
+    }
     return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(source)
-        .setDrmSessionManagerProvider(
-            androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) },
-        )
+        .setDrmSessionManagerProvider(drmProvider)
 }
 
 private fun buildVideoItem(playback: AppleTvPlayback, title: String): MediaItem {
