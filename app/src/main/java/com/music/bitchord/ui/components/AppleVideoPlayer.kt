@@ -151,6 +151,10 @@ private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 /** Starting bandwidth guess for video: enough for Apple's 4K rungs. */
 private const val INITIAL_BITRATE_ESTIMATE = 30_000_000L
 private const val KEY_LANDSCAPE_BRIGHTNESS = "landscape_brightness"
+private const val KEY_PORTRAIT_BRIGHTNESS = "portrait_brightness"
+/** The quality last chosen in the menu: its height (0: Auto) and its label. */
+private const val KEY_VIDEO_HEIGHT = "video_quality_height"
+private const val KEY_VIDEO_LABEL = "video_quality_label"
 /** The skip step, from Settings > Playback > Skip buttons (10 s by default). */
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
@@ -401,8 +405,8 @@ fun AppleHlsVideoPlayer(
         volume = VolumeSteps.snap(level, volumeSteps)
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * maxVolume).roundToInt(), 0)
     }
-    // Brightness: landscape keeps the level last set there, for next time;
-    // portrait always follows the system's own brightness.
+    // Brightness: upright and sideways each keep the level last set there, for
+    // next time; one where it was never set follows the system's own brightness.
     val brightnessPrefs = remember { context.getSharedPreferences("video_player", Context.MODE_PRIVATE) }
     fun systemBrightness(): Float =
         (Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f)
@@ -418,17 +422,54 @@ fun AppleHlsVideoPlayer(
     fun setBrightness(level: Float) {
         brightness = level.coerceIn(0f, 1f)
         applyWindowBrightness(brightness)
-        if (landscape) brightnessPrefs.edit().putFloat(KEY_LANDSCAPE_BRIGHTNESS, brightness).apply()
+        brightnessPrefs.edit().putFloat(if (landscape) KEY_LANDSCAPE_BRIGHTNESS else KEY_PORTRAIT_BRIGHTNESS, brightness).apply()
     }
     LaunchedEffect(landscape, window) {
-        val saved = brightnessPrefs.getFloat(KEY_LANDSCAPE_BRIGHTNESS, -1f)
-        if (landscape && saved >= 0f) {
+        val saved = brightnessPrefs.getFloat(if (landscape) KEY_LANDSCAPE_BRIGHTNESS else KEY_PORTRAIT_BRIGHTNESS, -1f)
+        if (saved >= 0f) {
             brightness = saved
             applyWindowBrightness(saved)
         } else {
             brightness = systemBrightness()
             applyWindowBrightness(null)
         }
+    }
+
+    // Leaving the player gives the phone its own brightness back; a turn of the
+    // screen rebuilds the window and is not leaving it.
+    DisposableEffect(window) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                window?.let { w ->
+                    w.attributes = w.attributes.apply {
+                        screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
+                }
+            }
+        }
+    }
+
+    // Quality: Auto until the user chooses one in the menu; then every title opens
+    // on that choice (the same label, else the tallest at or below its height,
+    // else the lowest), once per title, until Auto is chosen again.
+    var qualityKeptFor by remember { mutableStateOf("") }
+    LaunchedEffect(tracks) {
+        val height = brightnessPrefs.getInt(KEY_VIDEO_HEIGHT, 0)
+        val item = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+        if (height <= 0 || item.isEmpty() || item == qualityKeptFor) return@LaunchedEffect
+        val options = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (options.isEmpty()) return@LaunchedEffect
+        qualityKeptFor = item
+        val label = brightnessPrefs.getString(KEY_VIDEO_LABEL, "").orEmpty()
+        val (group, index) = options.firstOrNull { (g, i) -> label.isNotEmpty() && qualityLabel(g.getTrackFormat(i)) == label }
+            ?: options.filter { (g, i) -> g.getTrackFormat(i).height in 1..height }
+                .maxWithOrNull(compareBy({ it.first.getTrackFormat(it.second).height }, { it.first.getTrackFormat(it.second).bitrate }))
+            ?: options.minByOrNull { (g, i) -> g.getTrackFormat(i).height }
+            ?: return@LaunchedEffect
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+            .build()
     }
 
     // ---- Controls auto-hide, flash labels, double-tap seek reset ---------
@@ -799,6 +840,12 @@ fun AppleHlsVideoPlayer(
                             setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, choice.index))
                         }
                     }.build()
+                    // Kept for the next titles (Auto: none kept).
+                    val chosen = choice?.let { it.group.getTrackFormat(it.index) }
+                    brightnessPrefs.edit()
+                        .putInt(KEY_VIDEO_HEIGHT, chosen?.height?.coerceAtLeast(1) ?: 0)
+                        .putString(KEY_VIDEO_LABEL, chosen?.let { qualityLabel(it) }.orEmpty())
+                        .apply()
                     menu = null
                 },
                 onAudio = { choice ->
