@@ -38,6 +38,8 @@ object CatalogueCountry {
             "iw" -> "he"
             "in" -> "id"
             "no", "nn" -> "nb"
+            // Traditional Chinese is another language to Apple than the simplified one.
+            "zh" -> if (TRADITIONAL.any { it in tag }) "zht" else code
             else -> code
         }
         language.value = said.takeIf { it != "en" }.orEmpty()
@@ -86,6 +88,8 @@ object CatalogueCountry {
         AppSettings.appleAccountStorefront,
         language,
     ) { chosen, here, account, language -> named(shown(chosen, here, account), language, account) }.distinctUntilChanged()
+
+    private val TRADITIONAL = listOf("Hant", "TW", "HK", "MO")
 
     private val asking = Mutex()
     private val asked = java.util.Collections.synchronizedSet(mutableSetOf<String>())

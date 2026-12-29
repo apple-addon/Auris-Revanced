@@ -43,7 +43,7 @@ class CatalogueCountryTest {
             CatalogueCountry.speaks("de"); assertEquals("fr-de", CatalogueCountry.of(listOf("browse", "page")))
             assertEquals("fr-de", CatalogueCountry.ofKept("page-new")); assertEquals("in-de", CatalogueCountry.of(listOf("home")))
             com.music.bitchord.data.settings.AppSettings.appleCatalogueStorefront.value = "in"
-            for ((phone, said) in listOf("hi-IN" to "in-hi", "ko" to "in-ko", "iw" to "in-he", "en-US" to "")) {
+            for ((phone, said) in listOf("hi-IN" to "in-hi", "ko" to "in-ko", "iw" to "in-he", "zh-Hant-TW" to "in-zht", "zh-Hans-CN" to "in-zh", "en-US" to "")) {
                 CatalogueCountry.speaks(phone); assertEquals(phone, said, CatalogueCountry.of(listOf("browse", "page")))
             }
             assertEquals("", CatalogueCountry.of(listOf("library", "albums")))
