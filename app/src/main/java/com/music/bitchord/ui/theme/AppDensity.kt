@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -115,3 +116,10 @@ internal fun windowWidthDp(): Dp = with(LocalDensity.current) { LocalWindowInfo.
 
 @Composable
 internal fun windowHeightDp(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+
+/**
+ * A phone on its side: wide, and too low for a row of its own for every heading. The same shape as `BigScreen.oneRow` on a
+ * phone.
+ */
+@Composable
+internal fun isLowAndWide(): Boolean = windowHeightDp() < 480.dp && windowWidthDp() >= 640.dp

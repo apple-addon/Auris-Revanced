@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.upBesideTheButtons
 import com.music.bitchord.ui.components.songColumns
 import com.music.bitchord.ui.components.itemsInColumns
 import com.music.bitchord.ui.components.LazyContent
@@ -80,7 +81,19 @@ fun HistoryScreen(
         contentPadding = contentPadding,
     ) {
         item(key = "history:title") {
-            AppleLargeTitle(stringResource(R.string.listening_history), topPadding = 2.dp, bottomPadding = 10.dp, subPage = true)
+            val beside = com.music.bitchord.ui.components.headInOneRow()
+            val menuButton = com.music.bitchord.ui.components.LocalMenuButtonRoom.current
+            AppleLargeTitle(
+                stringResource(R.string.listening_history),
+                modifier = if (beside) {
+                    Modifier.padding(bottom = 6.dp).upBesideTheButtons { com.music.bitchord.ui.components.WAY_BACK - PAGE_GUTTER + menuButton() }
+                } else {
+                    Modifier
+                },
+                topPadding = if (beside) 0.dp else 2.dp,
+                bottomPadding = if (beside) 0.dp else 10.dp,
+                subPage = true,
+            )
         }
         when (state) {
             is UiState.Loading -> songListSkeleton(count = 10, keyPrefix = "skeleton:history")

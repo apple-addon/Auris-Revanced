@@ -3753,6 +3753,7 @@ private fun BitChordApp(
         val exploreListState = rememberLazyListState()
         val quickPicksListState = rememberLazyListState()
         val historyListState = rememberLazyListState()
+        LaunchedEffect(nav.showSettings) { if (!nav.showSettings) com.music.bitchord.ui.screens.SettingsPlace.waits = false }
         val libraryShowAllGridState = rememberLazyGridState()
         // Pull-to-refresh: the drag lives with the feed, but the indicator is the
         // line under the top bar, so the state has to be visible to both.
@@ -3955,6 +3956,11 @@ private fun BitChordApp(
         // Composed after their plain handlers, so this one answers first;
         // anything it does not cover still falls through to them.
         val settingsRootKey = rootPageKey(nav, sheets, detail, big.active)
+        // Search keeps its name and field at the top while the wall below them moves, so the buttons beside the name stay too:
+        // alone, it stood indented beside nothing (2026-12-29).
+        // So in Library's lists: under the buttons there was an empty row, and the way back came only with a scroll up.
+        val headStays = nav.selectedTab == TAB_SEARCH && !overlayOverTabs(nav, sheets) && detail == null && selectedMoodGenreState.value == null ||
+            detail?.browseId?.startsWith("apple:library:") == true || isLocalDetail
         val besideSettings = if (big.active && nav.showSettings) settingsBesideName(nav, sheets) else null
         // Another page since the menu was opened: Back belongs to that page again.
         LaunchedEffect(settingsRootKey, besideSettings, nav.selectedTab, detail?.stackKey()) { big.fresh = false }
@@ -4250,6 +4256,7 @@ private fun BitChordApp(
             val (linked, looking) = rememberAppleLinks(song, viewModel)
             SongActionsSheet(
                 song = linked,
+                openPage = detail?.browseId?.takeIf { !fromPlayer },
                 presentation = presentation,
                 signedIn = signedInState.value,
                 likeStatus = if (song.isRadio) {
@@ -4915,7 +4922,15 @@ private fun BitChordApp(
                                     }
                                 },
                         ) {
-                            RootPage(key = key, inputs = shownInputs)
+                            // On a phone's side the page's name stands up there beside the back button: the shade over the
+                            // whole row greyed it, and these pages fade only what has run up behind the clock.
+                            if (key in PAGES_WITH_A_NAME) {
+                                com.music.bitchord.ui.screens.FadingPane(Modifier.fillMaxSize(), fades = big.oneRow && !big.active) {
+                                    RootPage(key = key, inputs = shownInputs)
+                                }
+                            } else {
+                                RootPage(key = key, inputs = shownInputs)
+                            }
                         }
                         }
                     }
@@ -4980,12 +4995,21 @@ private fun BitChordApp(
                 val roomArtworkPage = detail != null && detail.editorialDestination?.kind == "room"
                 // On a big screen a page's head stands beside the buttons and not under them: the fade lay over an
                 // album's cover and name (2026-12-28). It comes as the page moves. Settings' two lists have their own.
-                val bigPageList = detail?.takeIf { big.active && it.type != BrowseType.ARTIST && !overlayOverTabs(nav, sheets) }
+                val bigPageList = detail?.takeIf { big.oneRow && it.type != BrowseType.ARTIST && !overlayOverTabs(nav, sheets) }
                     ?.let { detailListStates.forPage(it.stackKey()) }
                 val twoLists = big.active && nav.showSettings && !nav.replayOverSettings && !nav.showListenTogether
                 // On a phone's side the list's head stands up there as well, and its pages fade by themselves.
-                val lowSettings = !big.active && big.oneRow && settingsRootKey == "settings" && nav.settingsSubScreen == null && !nav.replayOverSettings
+                val lowSettings = !big.active && big.oneRow && !nav.replayOverSettings &&
+                    (settingsRootKey == "settings" || settingsRootKey in PAGES_WITH_A_NAME)
+                // The lists of Library pass under nothing: their name and field stand still over them.
+                val stillHead = detail?.browseId?.startsWith("apple:library:") == true && !overlayOverTabs(nav, sheets)
+                val nameOnTop = when (settingsRootKey) {
+                    "replay" -> replayListState
+                    "history" -> historyListState
+                    else -> null
+                }
                 val topFade by remember(
+                    nameOnTop,
                     artistListState,
                     bigPageList,
                     twoLists,
@@ -4993,10 +5017,15 @@ private fun BitChordApp(
                     tabPageAtTop,
                     searchPageAtTop,
                     roomArtworkPage,
+                    stillHead,
                     currentListState,
                 ) {
                     derivedStateOf {
-                        if (searchPageAtTop || roomArtworkPage || twoLists || lowSettings) return@derivedStateOf 0f
+                        if (searchPageAtTop || roomArtworkPage || twoLists || lowSettings || stillHead) return@derivedStateOf 0f
+                        if (nameOnTop != null) {
+                            return@derivedStateOf if (nameOnTop.firstVisibleItemIndex > 0) 1f
+                            else (nameOnTop.firstVisibleItemScrollOffset / tabFadeRampPx).coerceIn(0f, 1f)
+                        }
                         if (bigPageList != null) {
                             return@derivedStateOf if (bigPageList.firstVisibleItemIndex > 0) 1f
                             else (bigPageList.firstVisibleItemScrollOffset / tabFadeRampPx).coerceIn(0f, 1f)
@@ -5168,7 +5197,7 @@ private fun BitChordApp(
                             else -> detail.type.name + detail.browseId.substringBeforeLast(':')
                         },
                         // Settings' own way back belongs to its list, whatever is scrolled beside it.
-                        away = { topBarScroll.away && !twoLists && com.music.bitchord.ui.components.Arranging.session == null },
+                        away = { topBarScroll.away && !twoLists && !headStays && com.music.bitchord.ui.components.Arranging.session == null },
                         buttonsApart = detail?.isAppleRelease() == true && !nav.showSettings && !nav.showAccounts && !nav.showListenTogether,
                         actionsShown = {
                             // Apple's rooms have a back button and nothing else, and so do
@@ -5777,7 +5806,7 @@ private fun BitChordApp(
                 sheets = sheets,
                 tabs = tabs,
                 hazeState = hazeState,
-                buttonAway = { topBarScroll.away && !(nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings) && com.music.bitchord.ui.components.Arranging.session == null },
+                buttonAway = { topBarScroll.away && !headStays && !(nav.showSettings && !nav.showListenTogether && !nav.replayOverSettings) && com.music.bitchord.ui.components.Arranging.session == null },
                 pageFill = barPageFill,
                 covered = pageCoveredByPlayer,
             )
@@ -6445,6 +6474,7 @@ private fun RootPage(
             },
             audioHubOpen = nav.audioHubOpen,
             onAudioHubOpenChange = { nav.audioHubOpen = it },
+            stillOpen = { nav.showSettings },
             editorOverlay = {
                 val sub = nav.settingsSubScreen
                 // The hub stays mounted under an editor opened from it. It and
@@ -6492,7 +6522,10 @@ private fun RootPage(
                                 .ignoresEarlyTaps { hubPlace.value },
                             color = MaterialTheme.colorScheme.background,
                         ) {
-                            SettingsAudioHub(
+                            com.music.bitchord.ui.screens.FadingPane(
+                                Modifier.fillMaxSize(),
+                                fades = com.music.bitchord.ui.theme.isLowAndWide(),
+                            ) { SettingsAudioHub(
                                 nav = nav,
                                 page = page,
                                 contentPadding = formPadding,
@@ -6508,7 +6541,7 @@ private fun RootPage(
                                     else if (nav.settingsCategory != null) nav.settingsCategory = null
                                     else nav.showSettings = false
                                 },
-                            )
+                            ) }
                         }
                     }
                 }
@@ -9427,6 +9460,11 @@ private fun DetailPage.withKeptSongs(all: Map<String, List<Song>>): DetailPage {
         }
     }
 }
+
+/** The pages over the tabs that begin with their own large name; see `PageTitle`. */
+private val PAGES_WITH_A_NAME = setOf(
+    "accounts", "addon_dashboard", "addon_plans", "sources", "discord", "support", "support_message", "support_help",
+)
 
 internal fun rootPageKey(
     nav: RootNav,

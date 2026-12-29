@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -99,6 +100,11 @@ val TopBarContentHeight = 52.dp
  * it, so content rests below the glass instead of against it.
  */
 val TopBarContentGap = 12.dp
+
+/** How wide the buttons at the top right are, for a page that stands in one row with them. */
+internal object TopButtons {
+    var width by androidx.compose.runtime.mutableIntStateOf(0)
+}
 
 
 /**
@@ -278,8 +284,15 @@ fun FrostedTopBar(
                 }
                 val shown = was[0]
                 WithItsPage(shown) {
+                    val wide = remember { intArrayOf(0) }
+                    androidx.compose.runtime.SideEffect { if (!leaves && wide[0] > 0) TopButtons.width = wide[0] }
                     CompositionLocalProvider(LocalTopBarLeaving provides (leaves || !shown)) {
-                        ArtworkPageActions(hazeState = backButtonHazeState, apart = was[1], content = actions)
+                        Box(
+                            Modifier.onSizeChanged {
+                                wide[0] = it.width
+                                if (!leaves) TopButtons.width = it.width
+                            },
+                        ) { ArtworkPageActions(hazeState = backButtonHazeState, apart = was[1], content = actions) }
                     }
                 }
             }

@@ -583,6 +583,8 @@ The user: "why can't we have smooth transitions of the title ... same for the bu
 |---|---|---|---|
 | the song in the bar | the player, upright and on its side | cover, title, artist, E badge, Play, Next (and Previous, words, queue where the bar has them) | `ui/player/DockFlight.kt` (paths: `CoverTrip`), `PlayerDock.kt`, `NowPlayingDock.kt` |
 | any cover that is tapped | the head of the page it opens, and back to its card | cover; title, credit, text and buttons come with it as one piece | `ui/motion/CoverFlight.kt` |
+- **The songs come with the head** (`restDrops` in `CoverFlight.kt`, 2026-12-29): while the cover flies, the rows of the page stand under its words and buttons, as at the end, and not in their last place. For 80 ms they were read through each other.
+- **One head row when the screen lies on its side** (`headInOneRow`, `PageTitle.kt`): name, search field and buttons share the row of the buttons. The shade behind the clock covers only what has scrolled up there, never a name at rest (`FadingPane`).
 
 - One thing is on screen once: what is under way has a gap where it came from and where it goes.
 - No clock of their own. The player's things stand where the panel stands, a cover where its page stands (`PageZoom`), so a finger or a Back half way turns them round.

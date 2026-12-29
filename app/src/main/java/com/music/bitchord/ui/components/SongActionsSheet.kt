@@ -182,6 +182,8 @@ fun SongActionsSheet(
     onRemoveFromHistory: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
+    /** The page this was opened on: a song on its own album's page offers no way to that album, nor on its artist's. */
+    openPage: String? = null,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     fromPlayer: Boolean = false,
@@ -339,6 +341,7 @@ fun SongActionsSheet(
             null -> if (resolvingLinks) {
                 LoadingActionRow(Icons.Rounded.Album, stringResource(R.string.open_album), palette)
             }
+            openPage -> Unit
             else -> ActionRow(
                 Icons.Rounded.Album,
                 stringResource(R.string.open_album),
@@ -349,6 +352,8 @@ fun SongActionsSheet(
             null -> if (resolvingLinks) {
                 LoadingActionRow(Icons.Rounded.Person, stringResource(R.string.open_artist), palette)
             }
+            // After "not known yet": without a page both are nothing, and the row went.
+            openPage -> Unit
             else -> ActionRow(
                 Icons.Rounded.Person,
                 stringResource(R.string.open_artist),

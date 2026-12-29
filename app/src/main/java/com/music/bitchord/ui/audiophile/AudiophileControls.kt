@@ -52,13 +52,19 @@ internal class AudiophilePageChrome(
 internal val LocalAudiophilePageChrome =
     androidx.compose.runtime.compositionLocalOf<AudiophilePageChrome?> { null }
 
+/** Pixels: somewhere past the first row. */
+private const val FAR = 10_000
+
 @Composable
 internal fun AudiophilePageList(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
     val chrome = LocalAudiophilePageChrome.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.music.bitchord.ui.screens.TellPane { if (list.firstVisibleItemIndex > 0) FAR else list.firstVisibleItemScrollOffset }
     LazyColumn(
+        state = list,
         modifier = modifier,
         contentPadding = chrome?.padding ?: PaddingValues(vertical = 8.dp),
     ) {

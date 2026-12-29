@@ -107,7 +107,7 @@ internal fun AppearanceSettings(
             )
         }
     }
-    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Liquid Glass") {
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Liquid glass") {
         val liquidGlassTitle = stringResource(R.string.liquid_glass)
         row(liquidGlassTitle, "glass", "blur") {
             SettingsRow(

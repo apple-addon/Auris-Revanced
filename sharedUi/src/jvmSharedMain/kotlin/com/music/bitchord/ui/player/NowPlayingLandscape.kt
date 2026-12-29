@@ -401,7 +401,7 @@ internal fun LandscapeNowPlaying(
                 LandscapeLyricsPane(
                     hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
                     placeholder = if (lyricsUnavailable) {
-                        stringResource(Res.string.lyrics_not_available)
+                        stringResource(Res.string.no_lyrics_for_track)
                     } else {
                         lyricsLoadingText
                     },

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -148,7 +149,17 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     internal fun restShows(): Float {
         val flight = flight ?: return 1f
         val t = 1f - place().coerceIn(0f, 1f)
-        return if (flight.returning) smooth(0.7f, 1f, t) else smooth(0.45f, 0.9f, t)
+        return if (flight.returning) smooth(0.7f, 1f, t) else smooth(0.36f, 0.84f, t)
+    }
+
+    /** How much lower that rest stands while the cover and its words are on their way: under them, as at the end. */
+    internal fun restDrops(): Float {
+        val flight = flight ?: return 0f
+        val head = head?.takeIf { !it.wide } ?: return 0f
+        val to = flight.stood ?: head.rest() ?: return 0f
+        if (to.width < 1f) return 0f
+        val end = names.mapNotNull { (if (flight.returning) it.last else null) ?: it.rest() }.maxOfOrNull { it.bottom } ?: to.bottom
+        return drop(lerp(flight.card, to, 1f - place().coerceIn(0f, 1f)), to, maxOf(end, to.bottom))
     }
 
     /** The page begins to open. The flight itself begins when it is known where to. */
@@ -321,6 +332,14 @@ internal class Flight(private val flights: CoverFlights, val page: FlightPage, v
 
 private const val LIFT = 14
 
+/**
+ * How far below its place the page's first row is to stand while the cover is at [now] and not yet at [to]: the head, which
+ * ends at [end] there, is one piece with the cover, and the rows stood still under it. For 80 ms its buttons and the songs
+ * were read through each other (2026-12-29).
+ */
+internal fun drop(now: Rect, to: Rect, end: Float): Float =
+    (now.top + (end - to.top) * (now.width / to.width) - end).coerceAtLeast(0f)
+
 internal fun smooth(from: Float, to: Float, t: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
 /**
@@ -477,6 +496,10 @@ fun Modifier.flightRest(): Modifier {
     return graphicsLayer {
         alpha = page.restShows()
         if (alpha < 1f) compositingStrategy = CompositingStrategy.ModulateAlpha
+    }.drawWithContent {
+        // Drawn lower, not placed lower: the head is in here too, and is asked where it will stand.
+        val drop = page.restDrops()
+        if (drop > 0f) translate(top = drop) { this@drawWithContent.drawContent() } else drawContent()
     }
 }
 

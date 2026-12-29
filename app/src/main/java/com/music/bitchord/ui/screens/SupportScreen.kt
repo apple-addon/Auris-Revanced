@@ -289,6 +289,7 @@ internal fun SupportMessageScreen(contentPadding: PaddingValues) {
                 end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
             ),
     ) {
+        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.messages))
         val shown = messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (shown.isNullOrEmpty()) {

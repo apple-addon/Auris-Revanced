@@ -463,7 +463,7 @@ fun AppleAddonDashboardScreen(
                         .padding(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    com.music.bitchord.ui.components.PageTitle(stringResource(R.string.my_plan), inset = 4.dp, below = 0.dp)
+                    PlanTitle(stringResource(R.string.my_plan))
                     PlanColumns(plan = {
                     // What is wrong comes first, then the plan, then what is left to do, then everything that seldom changes.
                     AccountNotices(
@@ -551,6 +551,14 @@ private fun encodeUrl(value: String): String = URLEncoder.encode(value, "UTF-8")
 /** The day Apple Music ended, as the reader writes days. */
 internal fun appleEndedDay(seconds: Long): String =
     java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(seconds * 1000L))
+
+/** As wide as [PlanColumns] under it, so that it begins where the cards do. */
+@Composable
+private fun PlanTitle(text: String) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    Column(Modifier.widthIn(max = if (maxWidth >= 760.dp) 1160.dp else 620.dp).fillMaxWidth().align(Alignment.TopCenter)) {
+        com.music.bitchord.ui.components.PageTitle(text, inset = 4.dp, below = 0.dp)
+    }
+}
 
 /**
  * The plan first and what seldom changes after it; beside each other where there is room for two, with nothing wider than a

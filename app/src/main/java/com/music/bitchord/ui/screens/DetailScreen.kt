@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.wrapContentHeight
 import com.music.bitchord.ui.motion.flightRest
 import com.music.bitchord.ui.motion.flightCover
 import com.music.bitchord.ui.motion.flightName
@@ -151,6 +152,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
@@ -1066,7 +1068,7 @@ fun DetailScreen(
                         wideHero -> COLLECTION_HERO_RATIO
                         else -> SLEEVE_RATIO
                     }
-                    ).coerceAtMost(maxHeight * if (sideways) 0.36f else 0.6f)
+                    ).coerceAtMost(maxHeight * if (sideways && isArtist && !bigScreen) 0.46f else if (sideways) 0.36f else 0.6f)
                 val releasePictureHeight = (maxWidth * 4f / 3f).coerceAtMost(maxHeight * 0.9f)
                 val coverLimit = maxHeight * 0.5f
                 // The header's own clip. An uber header is the 3:4 editorial
@@ -1131,12 +1133,14 @@ fun DetailScreen(
 
                 Column(Modifier.fillMaxSize()) {
                 if (appleSongLibrary) {
-                    AppleLibraryCategoryTitle(title = page.title, onAdd = null)
-                    AppleLibrarySearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        hint = stringResource(R.string.apple_library_search_in, page.title),
-                    )
+                    AppleLibraryCategoryTitle(title = page.title, onAdd = null) { place ->
+                        AppleLibrarySearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            hint = stringResource(R.string.apple_library_search_in, page.title),
+                            modifier = place,
+                        )
+                    }
                 }
                 // On every album and playlist there is something to search in.
                 // With a word typed only what it finds is on the page.
@@ -2200,11 +2204,37 @@ internal fun AppleLibraryCategoryTitle(
     /** The open collection; a playlists page offers the other services' beside its title. */
     playlistProvider: String? = null,
     onPlaylistProvider: ((String) -> Unit)? = null,
+    /** The page's search field: under the title, or in one row with it. */
+    field: (@Composable (Modifier) -> Unit)? = null,
 ) {
+    // A phone on its side is 400 dp high. The name, the field and an empty row over them took half of it, all the way down
+    // the list; now they stand between the back button and the others (2026-12-29).
+    // On a tablet's side as well: there the name stood under an empty row, and level with the buttons on every tab.
+    val low = com.music.bitchord.ui.components.headInOneRow()
+    val menuButton = com.music.bitchord.ui.components.LocalMenuButtonRoom.current
+    // The page's own buttons, once it stands: those of the page before are still there as it comes, and as it goes they
+    // are the next page's already.
+    val settled = com.music.bitchord.ui.LocalPageSettled.current
+    val taken = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    if (low) LaunchedEffect(settled) {
+        if (settled) androidx.compose.runtime.snapshotFlow { com.music.bitchord.ui.components.TopButtons.width }.collect { taken.intValue = it }
+    }
+    val takes = with(LocalDensity.current) { taken.intValue.toDp() }.coerceAtLeast(if (playlistProvider == "playlists") 156.dp else 48.dp)
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = PAGE_GUTTER, end = 8.dp, top = topBarContentPadding() + 2.dp, bottom = 10.dp),
+        modifier = if (low) {
+            Modifier
+                .fillMaxWidth()
+                .startsAfter { com.music.bitchord.ui.components.WAY_BACK + menuButton() }
+                .padding(
+                    end = takes + 32.dp,
+                    top = com.music.bitchord.ui.components.topBarHeight() - com.music.bitchord.ui.components.TopBarContentHeight,
+                )
+                .height(com.music.bitchord.ui.components.TopBarContentHeight)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(start = PAGE_GUTTER, end = 8.dp, top = topBarContentPadding() + 2.dp, bottom = 10.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -2215,8 +2245,10 @@ internal fun AppleLibraryCategoryTitle(
                 lineHeight = 34.sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
+            maxLines = if (low) 1 else Int.MAX_VALUE,
+            modifier = if (low && field != null) Modifier else Modifier.weight(1f),
         )
+        if (low && field != null) field(Modifier.padding(horizontal = 18.dp).weight(1f).height(40.dp))
         val providerName = PLAYLIST_PROVIDERS.firstOrNull { it.first == playlistProvider }?.second
         if (providerName != null && onPlaylistProvider != null) {
             com.music.bitchord.ui.components.MenuAnchor(
@@ -2252,7 +2284,8 @@ internal fun AppleLibraryCategoryTitle(
             }
         }
         onAdd?.let { add ->
-            IconButton(onClick = add) {
+            // No taller than the title, or Local's stood lower than the other lists'.
+            IconButton(onClick = add, modifier = Modifier.height(34.dp).wrapContentHeight(unbounded = true)) {
                 Icon(
                     Icons.Rounded.Add,
                     contentDescription = stringResource(R.string.local_add_folders),
@@ -2261,6 +2294,14 @@ internal fun AppleLibraryCategoryTitle(
             }
         }
     }
+    if (!low) field?.invoke(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(48.dp))
+}
+
+/** A start padding read as it is laid out: the button of the side menu comes and goes with the menu, step by step. */
+private fun Modifier.startsAfter(room: () -> Dp): Modifier = layout { measurable, constraints ->
+    val start = room().roundToPx().coerceIn(0, constraints.maxWidth)
+    val row = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - start))
+    layout(constraints.maxWidth, row.height) { row.placeRelative(start, 0) }
 }
 
 /** Whose playlists the Playlists page can show: its Library collection and its name. */
@@ -2280,7 +2321,7 @@ private fun appleWellColor(): Color =
  * side, the hint 17dp in, no magnifier, no clear button, no outline.
  */
 @Composable
-private fun AppleLibrarySearchField(query: String, onQueryChange: (String) -> Unit, hint: String) {
+private fun AppleLibrarySearchField(query: String, onQueryChange: (String) -> Unit, hint: String, modifier: Modifier) {
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
         fontSize = 18.sp,
         color = MaterialTheme.colorScheme.onBackground,
@@ -2291,10 +2332,7 @@ private fun AppleLibrarySearchField(query: String, onQueryChange: (String) -> Un
         singleLine = true,
         textStyle = textStyle,
         cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-        modifier = Modifier
-            .padding(horizontal = 20.dp)
-            .fillMaxWidth()
-            .height(48.dp)
+        modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(appleWellColor()),
         decorationBox = { inner ->
@@ -2304,6 +2342,7 @@ private fun AppleLibrarySearchField(query: String, onQueryChange: (String) -> Un
                         text = hint,
                         style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 inner()
@@ -2322,7 +2361,7 @@ private fun AppleLibraryPlayPills(onPlay: () -> Unit, onShuffle: () -> Unit) {
         modifier = Modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 30.dp),
+            .padding(start = 20.dp, end = 20.dp, top = if (com.music.bitchord.ui.components.headInOneRow()) 14.dp else 30.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         AppleLibraryPill(androidx.compose.material.icons.Icons.Rounded.PlayArrow, stringResource(R.string.play), onPlay, Modifier.weight(1f))
@@ -2571,18 +2610,21 @@ private fun AppleLibraryShelfCategory(
     val covers = com.music.bitchord.ui.components.WideGrid.covers(window)
     val perRow = if (wideCards) com.music.bitchord.ui.components.WideGrid.wide(window) else com.music.bitchord.ui.components.WideGrid.posters(window)
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val low = com.music.bitchord.ui.components.headInOneRow()
     // They stay; only the list under them scrolls, as in Apple's library.
     AppleLibraryCategoryTitle(
         title = page.title,
         onAdd = onAdd,
         playlistProvider = collection,
         onPlaylistProvider = onPlaylistProvider,
-    )
-    AppleLibrarySearchField(
-        query = query,
-        onQueryChange = { query = it },
-        hint = stringResource(R.string.apple_library_search_in, page.title),
-    )
+    ) { place ->
+        AppleLibrarySearchField(
+            query = query,
+            onQueryChange = { query = it },
+            hint = stringResource(R.string.apple_library_search_in, page.title),
+            modifier = place,
+        )
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -2608,7 +2650,7 @@ private fun AppleLibraryShelfCategory(
                     }
                 }
                 if (collection == "albums") {
-                    item(key = "apple-library-category:grid-top") { Spacer(Modifier.height(32.dp)) }
+                    item(key = "apple-library-category:grid-top") { Spacer(Modifier.height(if (low) 18.dp else 32.dp)) }
                     itemsIndexed(
                         items = items.chunked(covers),
                         key = { index, row ->
@@ -2650,7 +2692,7 @@ private fun AppleLibraryShelfCategory(
                 } else {
                     // Measured on Apple's: 22dp from the search field to the
                     // first row's divider.
-                    item(key = "apple-library-category:list-top") { Spacer(Modifier.height(22.dp)) }
+                    item(key = "apple-library-category:list-top") { Spacer(Modifier.height(if (low) 10.dp else 22.dp)) }
                     itemsIndexed(
                         items = when {
                             arranging != null -> items.filter(pinnedLocal)
@@ -3323,17 +3365,22 @@ internal fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: St
             val sheetMotion = com.music.bitchord.ui.motion.rememberDrawerMotion()
             Box(
                 contentAlignment = Alignment.BottomCenter,
+                // The page behind stays as it is: nothing of ours dims one (user). The sheet stands out by its own colour.
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawBehind { drawRect(Color.Black, alpha = 0.4f * sheetMotion.shown()) }
                     .clickable(
                         onClickLabel = appText("Close"),
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
                     ) { onOpen(false) },
             ) {
+                val paper = if (sheet.background.luminance() < 0.5f) Color(0xFF1C1C1E) else sheet.background
+                val edge = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
                 Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
+                        // Lines of a readable length on a tablet.
+                        .widthIn(max = 640.dp)
                         .fillMaxWidth()
                         // As tall as the text, up to most of the screen: a
                         // short note left a page of white under it (2026-12-22).
@@ -3341,14 +3388,22 @@ internal fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: St
                         .drawerPlace(sheetMotion)
                         .nestedScroll(rememberDrawerScroll(sheetMotion) { onOpen(false) })
                         .drawerDrag(sheetMotion) { onOpen(false) }
-                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                        .background(sheet.background)
+                        .shadow(20.dp, edge, clip = false)
+                        .clip(edge)
+                        .background(paper)
+                        .border(0.5.dp, sheet.onBackground.copy(alpha = 0.14f), edge)
                         .clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             indication = null,
                         ) {}
                         .padding(horizontal = 20.dp),
                 ) {
+                    Box(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .size(width = 36.dp, height = 5.dp)
+                            .background(sheet.onBackground.copy(alpha = 0.22f), CircleShape),
+                    )
                     // A page named in its art has no title: no empty line for it.
                     if (title.isNotBlank()) Text(
                         text = title,
@@ -3357,7 +3412,7 @@ internal fun AppleNotesSheet(open: Boolean, onOpen: (Boolean) -> Unit, title: St
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 20.dp, bottom = 16.dp),
+                            .padding(top = 14.dp, bottom = 16.dp),
                     )
                     Text(
                         text = text,
@@ -4388,7 +4443,7 @@ private fun PageBackground(
     heroUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val part = if (page.type == BrowseType.ARTIST && com.music.bitchord.ui.components.LocalBigScreen.current) WideHeaderPart else Alignment.Center
+    val part = if (page.type == BrowseType.ARTIST && (com.music.bitchord.ui.components.LocalBigScreen.current || com.music.bitchord.ui.theme.isLowAndWide())) WideHeaderPart else Alignment.Center
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     // The picture has no arrival of its own: the page grows and fades in as one
     // piece, and a second fade in here left a grey block where the picture

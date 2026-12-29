@@ -1721,15 +1721,11 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
         modifier = modifier
             .aspectRatio(AppleTokens.SearchTileAspect)
             .tileClickable(RoundedCornerShape(AppleTokens.CornerMedium), onClick)
-            // A Brush on both branches: an artwork tile sits on a transparent
-            // gradient rather than a Color, which would make the argument
-            // `Any` and fail to resolve.
-            .background(
-                if (art.isNullOrBlank()) {
-                    genreBrush(genre.name)
-                } else {
-                    Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-                },
+            // A tile from the first moment: with nothing under a picture that was still on its way, a black hole stood in the
+            // wall with a name in it (2026-12-29).
+            .then(
+                if (art.isNullOrBlank()) Modifier.background(genreBrush(genre.name))
+                else Modifier.background(Color(0xFF3A3A3C)),
             ),
     ) {
         if (!art.isNullOrBlank()) {

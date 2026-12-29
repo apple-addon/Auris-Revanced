@@ -160,13 +160,7 @@ internal class PlayerArtwork(
      * in partway up, and with it the sharp one fades in over the same picture.
      */
     val smallRequest: ImageRequest? by derivedStateOf {
-        smallUrl?.let {
-            ImageRequest.Builder(context)
-                .data(it)
-                .size(MINI_ART_PX)
-                .precision(Precision.INEXACT)
-                .build()
-        }
+        smallUrl?.let { miniCoverRequest(context, it) }
     }
 
     /**
@@ -248,6 +242,9 @@ internal class PlayerArtwork(
             // Over the small copy, not in one frame. A cover already in memory
             // is drawn at once, with no fade.
             .crossfade(ART_SHARPEN_MS)
+            // Named, and not only shown: over a copy Coil knows to be there the sharp one fades in alone. Else the copy fades
+            // out meanwhile, and half way the cover was a fifth darker (2026-12-29).
+            .apply { smallUrl?.let { placeholderMemoryCacheKey(it) } }
             .build()
     }
 
@@ -280,6 +277,18 @@ internal class PlayerArtwork(
         attempt++
     }
 }
+
+/**
+ * The bar's cover, for the bar and for the player that opens out of it: one request, one picture in memory. The bar asked at
+ * the size it draws, and a cover without sizes of its own (a file on the phone) was decoded once more for the player, which
+ * opened with a dark sleeve that lit up on the way (2026-12-29).
+ */
+fun miniCoverRequest(context: PlatformContext, url: String): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(url)
+        .size(MINI_ART_PX)
+        .precision(Precision.INEXACT)
+        .build()
 
 @Composable
 internal fun rememberPlayerArtwork(remoteArt: String?, artPx: Int): PlayerArtwork {

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.replay
 
+import com.music.bitchord.ui.components.upBesideTheButtons
 import androidx.compose.runtime.remember
 import com.music.bitchord.ui.components.slidingPill
 import com.music.bitchord.ui.components.pillPlace
@@ -251,7 +252,25 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
             )
         }
     }
-    if (wide) {
+    if (wide && com.music.bitchord.ui.components.headInOneRow()) {
+        val menuButton = com.music.bitchord.ui.components.LocalMenuButtonRoom.current
+        val name = stringResource(R.string.replay)
+        val whose = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context)
+        Row(
+            Modifier
+                .padding(bottom = 6.dp)
+                .upBesideTheButtons { com.music.bitchord.ui.components.WAY_BACK + menuButton() }
+                .fillMaxWidth()
+                .padding(end = PAGE_GUTTER + 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f)) {
+                Text(name, Modifier.alignByBaseline(), color = textColor, fontWeight = FontWeight.W800, maxLines = 1, style = MaterialTheme.typography.displayLarge)
+                Text(whose, Modifier.alignByBaseline().padding(start = 10.dp), color = textColor.copy(alpha = 0.6f), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+            }
+            PeriodPicker(state.period, onPeriodChange, dark)
+        }
+    } else if (wide) {
         Row(modifier.fillMaxWidth().padding(top = 8.dp, bottom = 18.dp), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) { words() }
             PeriodPicker(state.period, onPeriodChange, dark)

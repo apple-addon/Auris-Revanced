@@ -618,7 +618,7 @@ fun MiniPlayer(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 AsyncImage(
-                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                    model = rememberMiniCover(song),
                     contentDescription = null,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.matchParentSize(),
@@ -797,3 +797,11 @@ internal fun MiniPlayPauseGlyph(
 }
 
 private val NEXT_GLYPH_SIZE = 25.dp
+
+/** The bar's cover, and the very copy the player opens with: see [com.music.bitchord.ui.player.miniCoverRequest]. */
+@Composable
+internal fun rememberMiniCover(song: Song): coil3.request.ImageRequest? {
+    val url = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX) ?: return null
+    val context = coil3.compose.LocalPlatformContext.current
+    return androidx.compose.runtime.remember(url, context) { com.music.bitchord.ui.player.miniCoverRequest(context, url) }
+}

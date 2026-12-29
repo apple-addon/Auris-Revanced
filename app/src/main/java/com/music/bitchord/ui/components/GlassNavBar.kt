@@ -198,7 +198,7 @@ internal fun GlassMiniRow(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
-                model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                model = rememberMiniCover(song),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
             )

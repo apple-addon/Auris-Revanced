@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.shape.CircleShape
 import com.music.bitchord.ui.components.slidingPill
 import com.music.bitchord.ui.components.pillPlace
 import androidx.compose.ui.unit.sp
@@ -148,14 +150,21 @@ fun SettingsScreen(
     /** Brings a Spotify playlist into the account's own playlists. */
     /** On a big screen: the page beside the list when it is none of the categories. */
     beside: SettingsBeside? = null,
+    /** Whether Settings are open still, asked as this page goes: then another page has come over them. */
+    stillOpen: () -> Boolean = { false },
 ) {
+    // Back from a page that was opened over Settings and is not one of its own: Replay, the accounts, sources.
+    val returns = remember { SettingsPlace.waits }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SettingsPlace.waits = stillOpen() } }
     if (!LocalBigScreen.current) {
         val pane = @Composable { SettingsPane(
+            cameBack = returns,
             windowWidth = windowWidth,
             onAudioEditor = onAudioEditor,
             audioHubOpen = audioHubOpen,
             onAudioHubOpenChange = onAudioHubOpenChange,
-            editorOverlay = editorOverlay,
+            // Over the pane and not in it: the pane's shade, down for its scrolled list, lay over the page opened from it.
+            editorOverlay = {},
             onOpenReplay = onOpenReplay,
             onLyricsSources = onLyricsSources,
             onTranslationLanguage = onTranslationLanguage,
@@ -173,8 +182,9 @@ fun SettingsScreen(
             categoryBack = categoryBack,
         ) }
         // The same shape as `BigScreen.oneRow` on a phone: its head stands beside the buttons.
-        val low = com.music.bitchord.ui.theme.windowHeightDp() < 480.dp && com.music.bitchord.ui.theme.windowWidthDp() >= 640.dp
+        val low = com.music.bitchord.ui.theme.isLowAndWide()
         FadingPane(Modifier.fillMaxSize(), fades = low) { pane() }
+        editorOverlay()
         return
     }
     // On a big screen the list and what is chosen from it stand side by side.
@@ -207,6 +217,7 @@ fun SettingsScreen(
                 contentPadding = contentPadding,
                 modifier = Modifier.fillMaxSize(),
                 category = null,
+                cameBack = returns,
                 chosen = beside?.mark ?: chosen,
             ) }
             Box(
@@ -243,6 +254,11 @@ fun SettingsScreen(
         }
         editorOverlay()
     }
+}
+
+/** Whether Settings wait under another page: they come back where they were left, and not at their top (2026-12-29). */
+internal object SettingsPlace {
+    var waits = false
 }
 
 /**
@@ -1397,7 +1413,7 @@ internal fun Badge(text: String) {
 @Composable
 internal fun Chevron() {
     Icon(
-        Icons.Rounded.ChevronRight,
+        com.music.bitchord.ui.icons.BitChordIcons.ChevronRight,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
         modifier = Modifier.size(20.dp),
@@ -1525,7 +1541,9 @@ internal fun SegmentedControl(
             // so the two rounded rectangles merged into one shape and the
             // control stopped looking like something with a position in it.
             .slidingPill(places, selectedIndex, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, corner = 8.dp)
-            .padding(4.dp),
+            .padding(4.dp)
+            // All as tall as the one whose words take two lines: the pill was half the row's height beside it (2026-12-29).
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { index, label ->
@@ -1533,6 +1551,7 @@ internal fun SegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .pillPlace(places, index)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = enabled) {
@@ -1545,7 +1564,7 @@ internal fun SegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label,
+                    text = label.inOrder(),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     // Four segments on a phone leave ~85dp each. "Now Playing"

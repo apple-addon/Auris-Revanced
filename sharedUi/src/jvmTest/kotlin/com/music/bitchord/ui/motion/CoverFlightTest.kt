@@ -2,6 +2,7 @@ package com.music.bitchord.ui.motion
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -67,5 +68,19 @@ class CoverFlightTest {
         assertTrue(opensOut(card, phone))
         assertFalse(opensOut(row, phone), "a row's thumbnail")
         assertFalse(opensOut(card, Rect(0f, 0f, 1204f, 400f)), "a tablet on its side")
+    }
+
+    @Test
+    fun `the songs never stand under the head while it flies, and are in their place with it`() {
+        val head = Rect(100f, 200f, 660f, 760f)
+        val end = 1180f
+        for (card in listOf(Rect(520f, 1500f, 900f, 1880f), Rect(40f, 900f, 420f, 1280f), Rect(40f, 60f, 420f, 440f))) {
+            assertEquals(0f, drop(head, head, end), 0.01f)
+            for (step in 0..100) {
+                val now = lerp(card, head, step / 100f)
+                val headEnds = now.top + (end - head.top) * (now.width / head.width)
+                assertTrue(end + drop(now, head, end) >= headEnds - 0.01f, "$card at $step")
+            }
+        }
     }
 }

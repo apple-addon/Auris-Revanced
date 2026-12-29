@@ -46,7 +46,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
@@ -617,7 +617,7 @@ fun AppleHlsVideoPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { if (playbackError != null) onClose() else onDismiss() }) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = uiText("Close"), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = uiText("Close"), tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1054,7 +1054,7 @@ private fun MenuRow(icon: ImageVector, label: String, value: String, onClick: ()
         Spacer(Modifier.width(16.dp))
         Text(label, color = Color.White, modifier = Modifier.weight(1f))
         Text(value, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
+        Icon(com.music.bitchord.ui.icons.BitChordIcons.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
     }
 }
 

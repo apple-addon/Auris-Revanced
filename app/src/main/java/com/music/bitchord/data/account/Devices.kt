@@ -70,7 +70,7 @@ internal object Devices {
     suspend fun again(): Boolean = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() }?.let { runCatching { register(it) }.isSuccess } == true
 
     private suspend fun register(token: String) = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("name", phoneName()).toString().toRequestBody(JSON)
+        val body = JSONObject().put("name", phoneName()).put("phone", samePhone()).toString().toRequestBody(JSON)
         ask(Request.Builder().url(AurisModuleIdentity.SITE + PATH).post(body), token) { code, why, answer ->
             when {
                 code in 200..299 && answer != null -> {
@@ -86,6 +86,18 @@ internal object Devices {
                 else -> Unit
             }
         }
+    }
+
+    /**
+     * Stays the same when the app is deleted and put on again, so that a phone does not stand in the list twice. Android gives
+     * every app another one, and only what it hashes to leaves the phone.
+     */
+    @android.annotation.SuppressLint("HardwareIds")
+    private fun samePhone(): String {
+        val own = android.provider.Settings.Secure.getString(app.contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+        if (own.isEmpty()) return ""
+        return java.security.MessageDigest.getInstance("SHA-256").digest("appix:$own".toByteArray())
+            .take(12).joinToString("") { "%02x".format(it) }
     }
 
     /** The list as it is now, for the account page. */
