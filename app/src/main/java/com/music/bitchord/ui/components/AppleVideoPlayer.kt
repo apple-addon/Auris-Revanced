@@ -159,6 +159,19 @@ private const val KEY_VIDEO_LABEL = "video_quality_label"
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
 
+/**
+ * To [target]: exactly, within what is loaded already; further away to the beginning of the nearest piece (4 to 6 s
+ * long). To the exact second everything from the beginning of its piece had to be fetched and decoded first, in 4K 1 to
+ * 3 s in front of a still picture.
+ */
+private fun ExoPlayer.jumpTo(target: Long) {
+    com.music.bitchord.perf.Marks.say("video: jump")
+    if (target in currentPosition..bufferedPosition) return seekTo(target)
+    setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+    seekTo(target)
+    setSeekParameters(null)
+}
+
 /** What the lightest picture in the list needs of the line, in bits a second; null while the list is not there. */
 private fun Player.lightestNeeds(): Long? = currentTracks.groups
     .firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
@@ -542,7 +555,7 @@ fun AppleHlsVideoPlayer(
     // only feedback for a press is the button's own arrow turning.
     fun seekBy(side: Int, overlay: Boolean = true) {
         val target = (player.currentPosition + side * SEEK_STEP_MS).coerceIn(0L, duration.takeIf { it > 0 } ?: Long.MAX_VALUE)
-        player.seekTo(target)
+        player.jumpTo(target)
         position = target
         if (!overlay) return
         seekTotal = if (seekSide == side) seekTotal + SEEK_STEP_MS else SEEK_STEP_MS
@@ -789,7 +802,7 @@ fun AppleHlsVideoPlayer(
                                         if (duration > 0L) position = (f * duration).toLong()
                                     },
                                     onValueChangeFinished = {
-                                        if (duration > 0L) player.seekTo(position)
+                                        if (duration > 0L) player.jumpTo(position)
                                         scrubbing = false
                                         interaction++
                                     },
