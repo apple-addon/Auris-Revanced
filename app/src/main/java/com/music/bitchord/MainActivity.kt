@@ -8194,6 +8194,7 @@ private fun RootOverlays(
             onLicenceRefused = viewModel::retryAppleTvPlaybackInSd,
             onTooHeavy = viewModel::lighterAppleTvPlayback,
             onChangeFormat = viewModel::switchAppleTvFormat,
+            onOtherSize = viewModel::resizeAppleTvPlayback,
             onAgain = viewModel::reloadAppleTvPlayback,
         )
     }

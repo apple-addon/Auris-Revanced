@@ -1628,6 +1628,8 @@
     <string name="ui_all">Tất cả</string>
     <string name="ui_playback_speed">Tốc độ phát</string>
     <string name="ui_video_format">Định dạng video</string>
+    <string name="ui_audio_format">Định dạng âm thanh</string>
+    <string name="ui_audio_language">Ngôn ngữ âm thanh</string>
     <string name="ui_pins">Đã ghim</string>
     <string name="ui_recently_added">Mới thêm</string>
     <string name="ui_genres">Thể loại</string>

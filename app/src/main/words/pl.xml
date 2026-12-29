@@ -1631,6 +1631,8 @@
     <string name="ui_all">Wszystko</string>
     <string name="ui_playback_speed">Szybkość odtwarzania</string>
     <string name="ui_video_format">Format wideo</string>
+    <string name="ui_audio_format">Format dźwięku</string>
+    <string name="ui_audio_language">Język dźwięku</string>
     <string name="ui_pins">Przypięte</string>
     <string name="ui_recently_added">Ostatnio dodane</string>
     <string name="ui_genres">Gatunki</string>

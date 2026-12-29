@@ -1825,6 +1825,8 @@
     <string name="ui_all">All</string>
     <string name="ui_playback_speed">Playback speed</string>
     <string name="ui_video_format">Video format</string>
+    <string name="ui_audio_format">Audio format</string>
+    <string name="ui_audio_language">Audio language</string>
     <string name="ui_pins">Pins</string>
     <string name="ui_recently_added">Recently Added</string>
     <string name="ui_genres">Genres</string>

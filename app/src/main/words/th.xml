@@ -1628,6 +1628,8 @@
     <string name="ui_all">ทั้งหมด</string>
     <string name="ui_playback_speed">ความเร็วการเล่น</string>
     <string name="ui_video_format">รูปแบบวิดีโอ</string>
+    <string name="ui_audio_format">รูปแบบเสียง</string>
+    <string name="ui_audio_language">ภาษาเสียง</string>
     <string name="ui_pins">ที่ปักหมุด</string>
     <string name="ui_recently_added">เพิ่มล่าสุด</string>
     <string name="ui_genres">แนวเพลง</string>

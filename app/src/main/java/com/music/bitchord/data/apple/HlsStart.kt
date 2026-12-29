@@ -13,9 +13,14 @@ internal class HlsStart(
     private val carries: Long,
     /** The screen in pixels, either way round; null when unknown. */
     private val screen: Pair<Int, Int>? = null,
+    /** What the viewer hears films in, when something was chosen. */
+    private val heard: Heard? = null,
     /** The viewer's own choice out of these, when there is one. */
     private val wanted: ((List<Variant>) -> Variant?)? = null,
 ) {
+    /** [language]: "" for the film's own; [format]: null for what the film has. */
+    data class Heard(val language: String, val format: SoundFormat?)
+
     val hasChoice get() = wanted != null
 
     data class Variant(
@@ -36,7 +41,7 @@ internal class HlsStart(
         val all = variants(lines)
         if (all.isEmpty()) return null
         val variant = wanted?.invoke(all) ?: automatic(all)
-        return Pick(variant, sound(lines, variant.audioGroup))
+        return Pick(variant, sound(lines, variant.audioGroup, heard))
     }
 
     /** [index] with [pick] in front of the other pictures; nothing else moves. */
@@ -94,12 +99,30 @@ internal class HlsStart(
             )
         }
 
-        /** The sound the player takes of [group]: the one marked as default, else the first. */
-        private fun sound(lines: List<String>, group: String): String? {
+        /** The sound the player takes: of [group] the one marked as default, else the first; or the one [heard] asks for. */
+        private fun sound(lines: List<String>, group: String, heard: Heard?): String? {
             if (group.isEmpty()) return null
-            val sounds = lines.filter { it.startsWith("#EXT-X-MEDIA:") }.map(::attributes)
-                .filter { it["TYPE"] == "AUDIO" && it["GROUP-ID"] == group }
-            return (sounds.firstOrNull { it["DEFAULT"] == "YES" } ?: sounds.firstOrNull())?.get("URI")?.takeIf { it.isNotBlank() }
+            val all = lines.filter { it.startsWith("#EXT-X-MEDIA:") }.map(::attributes).filter { it["TYPE"] == "AUDIO" }
+            val sounds = all.filter { it["GROUP-ID"] == group }
+            val own = sounds.firstOrNull { it["DEFAULT"] == "YES" } ?: sounds.firstOrNull() ?: return null
+            return ((heard?.let { theirs(all, own, it) } ?: own)["URI"])?.takeIf { it.isNotBlank() }
+        }
+
+        private fun theirs(all: List<Map<String, String>>, own: Map<String, String>, heard: Heard): Map<String, String>? {
+            fun plain(tag: String?) = tag.orEmpty().substringBefore('-').lowercase()
+            fun format(of: Map<String, String>): SoundFormat {
+                val channels = of["CHANNELS"].orEmpty()
+                return when {
+                    channels.endsWith("/JOC") -> SoundFormat.ATMOS
+                    (channels.substringBefore('/').toIntOrNull() ?: 2) > 2 -> SoundFormat.DOLBY_51
+                    else -> SoundFormat.STEREO
+                }
+            }
+            val wanted = plain(heard.language)
+            val language = if (wanted.isNotEmpty() && all.any { plain(it["LANGUAGE"]) == wanted }) wanted else plain(own["LANGUAGE"])
+            val there = all.filter { plain(it["LANGUAGE"]) == language && "describes-video" !in it["CHARACTERISTICS"].orEmpty() }
+            val nearest = SoundFormat.nearest(there.map(::format), heard.format ?: format(own))
+            return there.firstOrNull { format(it) == nearest }
         }
 
         /** DefaultTrackSelector's rule: the smallest picture that fills the screen, and nothing larger than it. */

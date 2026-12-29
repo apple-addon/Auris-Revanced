@@ -1977,6 +1977,10 @@ data class AppleTvPlayback(
     @kotlinx.serialization.Transient val startPositionMs: Long = 0L,
     /** Asked for smaller than the phone could show, for a slow line: 0 not at all, 1 up to 1080p, 2 up to 540p. */
     @kotlinx.serialization.Transient val light: Int = 0,
+    /** Asked for no higher than this because the viewer chose a smaller picture; 0 for no limit. */
+    @kotlinx.serialization.Transient val most: Int = 0,
+    /** The sizes the player's menu showed before another list was asked for. */
+    @kotlinx.serialization.Transient val sizes: List<String> = emptyList(),
 ) {
     /** Whether the app can hand this descriptor to a player. */
     val isPlayable: Boolean

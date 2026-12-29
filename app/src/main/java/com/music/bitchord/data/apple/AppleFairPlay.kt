@@ -563,11 +563,9 @@ internal class FairPlayDataSource(
         val other = streamSource?.takeIf { it !== upstream }
         streamSource = null
         if (other != null) runCatching { other.close() }
-        if (direct) {
-            runCatching { upstream.close() }
-        } else if (opened) {
-            runCatching { upstream.close() }
-        }
+        // Always, also when opening it failed or was called off (a choice of the viewer's put in force while the film
+        // starts): left open it refused the next piece, and with it the film (2026-12-30).
+        runCatching { upstream.close() }
         if (opened) {
             if (direct || stream != null || counted) transferEnded()
             opened = false

@@ -273,6 +273,32 @@ class FairPlayVideoTest {
     }
 
     /** Addresses served from memory, each open and close written down with the thread that made it. */
+    /** As Media3's own source is: it refuses to be opened while it is open, also when its opening failed. */
+    @Test
+    fun `a connection whose opening was called off is closed before the next one`() {
+        var left = false
+        var opened = 0
+        val strict = object : DataSource {
+            override fun open(dataSpec: DataSpec): Long {
+                check(!left) { "still open" }
+                left = true
+                if (++opened == 1) throw java.io.InterruptedIOException("called off")
+                return 0
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int) = -1
+            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) = Unit
+            override fun getUri(): Uri? = null
+            override fun close() {
+                left = false
+            }
+        }
+        val source = FairPlayDataSource(strict, FairPlaySession(keys = emptyList()))
+        val words = DataSpec(Uri.parse("https://cdn.example/words.webvtt"))
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { source.open(words) }
+        source.open(words)
+        assertEquals(2, opened)
+    }
+
     private class Served(private val bodies: Map<String, ByteArray>, failOnce: Set<String> = emptySet()) {
         private val failing = java.util.Collections.synchronizedSet(failOnce.toMutableSet())
         val log: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
