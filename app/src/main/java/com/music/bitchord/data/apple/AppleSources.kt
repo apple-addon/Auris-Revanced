@@ -800,6 +800,10 @@ internal object AppleSources {
         collectionId: String,
     ): List<AppleItem>? = AppleCatalogue.keptLibraryTracks(handle.baseUrl, collection, collectionId)
 
+    /** See [AppleCatalogue.keepLibraryTracks]. */
+    internal suspend fun keepLibraryTracks(handle: Handle, collection: String, collectionId: String): Boolean =
+        AppleCatalogue.keepLibraryTracks(handle.baseUrl, collection, collectionId)
+
     /** See [AppleCatalogue.keptLibraryStamp]. */
     fun keptLibraryStamp(handle: Handle, collection: String, collectionId: String): () -> Boolean =
         AppleCatalogue.keptLibraryStamp(handle.baseUrl, collection, collectionId)

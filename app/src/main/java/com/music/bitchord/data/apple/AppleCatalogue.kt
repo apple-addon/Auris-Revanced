@@ -1041,9 +1041,31 @@ object AppleCatalogue {
     }
 
     /**
+     * One page of the library into its kept copy, read to its end; false when the addon could not be read. Of a list longer
+     * than [WHOLE_AHEAD_MOST] nothing is kept: half of it must never pass for all.
+     */
+    internal suspend fun keepLibraryTracks(baseUrl: String, collection: String, id: String): Boolean {
+        val name = keptPageName("libtracks-$collection", id) ?: return true
+        val first = libraryTracks(baseUrl, collection, id).getOrElse { return false }
+        if (first.tracks.isEmpty() || first.hasMore && first.total !in 1..WHOLE_AHEAD_MOST) return true
+        val all = rest(first, PAGE_OF_TRACKS) { offset -> libraryTracks(baseUrl, collection, id, offset, PAGE_OF_TRACKS) }
+            .getOrElse { return false }
+        withContext(Dispatchers.IO) {
+            keep(
+                baseUrl, name,
+                json.encodeToString(AppleLibraryPage.serializer(), AppleLibraryPage(tracks = all, version = first.version)),
+            )
+        }
+        return true
+    }
+
+    private const val PAGE_OF_TRACKS = 100
+    private const val WHOLE_AHEAD_MOST = 500
+
+    /**
      * The library's first albums and playlists, kept before one is tapped: opened for the first time they stood
      * without songs for more than a second (2026-12-28). One at a time, and only those without a copy, so each is
-     * asked for once. Of a playlist with more than one page nothing is kept: half of it must never pass for all.
+     * asked for once. See [keepLibraryTracks] for long ones.
      */
     internal suspend fun readLibraryAhead(baseUrl: String, pages: List<LibraryAhead>) {
         var failures = 0
@@ -1052,19 +1074,7 @@ object AppleCatalogue {
             val file = keptFile(baseUrl, name) ?: return
             if (file.isFile && System.currentTimeMillis() - file.lastModified() in 0 until KEPT_PAGE_MAX_AGE_MS) continue
             val failed = if (page.library) {
-                val first = libraryTracks(baseUrl, page.collection, page.id)
-                first.getOrNull()?.takeIf { !it.hasMore && it.tracks.isNotEmpty() }?.let { whole ->
-                    withContext(Dispatchers.IO) {
-                        keep(
-                            baseUrl, name,
-                            json.encodeToString(
-                                AppleLibraryPage.serializer(),
-                                AppleLibraryPage(tracks = whole.tracks, version = whole.version),
-                            ),
-                        )
-                    }
-                }
-                first.isFailure
+                !keepLibraryTracks(baseUrl, page.collection, page.id)
             } else {
                 catalogDetail(baseUrl, page.collection, page.id).isFailure
             }

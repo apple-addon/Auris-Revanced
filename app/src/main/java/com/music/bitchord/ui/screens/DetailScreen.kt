@@ -667,6 +667,9 @@ fun DetailScreen(
         appleArt == null && !artistArtAsked ||
         applePagePalette &&
         page.appleCatalogue &&
+        // A playlist drawn as its songs' covers has the first one's colour, and Apple sends none: it waited for nothing, on
+        // black, until its songs were there (S24, 2026-12-29).
+        mosaic.isEmpty() &&
         (if (darkTheme) page.pageBackgroundColor else page.artworkBgColor).isNullOrBlank() &&
         // Apple has no colour for this cover, so there is none to wait for.
         !com.music.bitchord.data.apple.ReleaseLooks.readsOwnColour(page.browseId) &&

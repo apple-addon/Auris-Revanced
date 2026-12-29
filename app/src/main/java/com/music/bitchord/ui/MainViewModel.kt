@@ -7744,10 +7744,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ReadyPages.of(listener, id) != null) return@withContext
             val handle = src.handle() ?: return@withContext
             val key = id.substringAfterLast(':')
-            // From the phone alone: the library's first ones are fetched by [readLibraryAhead].
-            if (library) return@withContext keepLibraryReady(listener, id, handle, kind, key)
+            if (library && keepLibraryReady(listener, id, handle, kind, key)) return@withContext
             pageAheadTurn.withPermit {
                 if (ReadyPages.of(listener, id) != null) return@withPermit
+                if (library) {
+                    if (SystemClock.elapsedRealtime() < pageAheadRestsUntil) return@withPermit
+                    if (src.keepLibraryTracks(handle, kind, key)) keepLibraryReady(listener, id, handle, kind, key)
+                    else pageAheadRestsUntil = SystemClock.elapsedRealtime() + PAGE_AHEAD_REST_MS
+                    return@withPermit delay(PAGE_AHEAD_PAUSE_MS)
+                }
                 fun whole(page: com.music.bitchord.data.apple.AppleRecommendationResponse) =
                     page.tracks.isNotEmpty() && (kind != "artists" || page.related.isNotEmpty())
                 val kept = src.keptCatalogDetail(handle, kind, key)?.takeIf(::whole)
@@ -7767,22 +7772,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The saved copy of a page of the listener's library, in memory for as long as it is the last one. */
+    /** The saved copy of a page of the listener's library, in memory for as long as it is the last one. False: there is none. */
     private suspend fun keepLibraryReady(
         listener: String,
         id: String,
         handle: com.music.bitchord.data.apple.AppleSources.Handle,
         kind: String,
         key: String,
-    ) {
+    ): Boolean {
         val src = com.music.bitchord.data.apple.AppleSources
         // Before it is read: written in between, it is not the last one any more.
         val stands = src.keptLibraryStamp(handle, kind, key)
-        val songs = src.keptLibraryTracks(handle, kind, key)?.takeIf { it.isNotEmpty() } ?: return
+        val songs = src.keptLibraryTracks(handle, kind, key)?.takeIf { it.isNotEmpty() } ?: return false
         ReadyPages.keep(
             listener, id,
             ReadyPages.Page(handle.configId, songs.map { it.song(handle.configId) }, emptyList(), meta = null, songsRoomId = null, stands),
         )
+        return true
     }
 
     private fun keepReady(
