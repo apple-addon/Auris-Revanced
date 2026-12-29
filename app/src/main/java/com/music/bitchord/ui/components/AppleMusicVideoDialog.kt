@@ -162,9 +162,11 @@ private fun MusicVideoPlayback(
             return@LaunchedEffect
         }
         com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video requested ${video.id}")
+        com.music.bitchord.perf.Marks.say("video: asked for")
         val result = MusicVideoStreamAhead.take(video.id)
             ?: AppleCatalogue.musicVideoPlayback(handle.baseUrl, video.id)
         com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video descriptor ${result.isSuccess}")
+        com.music.bitchord.perf.Marks.say("video: answer")
         val playback = result.getOrNull()
         when {
             playback != null && playback.isPlayable -> {

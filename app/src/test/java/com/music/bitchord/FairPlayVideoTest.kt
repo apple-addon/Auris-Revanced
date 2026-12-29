@@ -275,7 +275,10 @@ class FairPlayVideoTest {
     /** Addresses served from memory, each open and close written down with the thread that made it. */
     private class Served(private val bodies: Map<String, ByteArray>, failOnce: Set<String> = emptySet()) {
         private val failing = java.util.Collections.synchronizedSet(failOnce.toMutableSet())
-        val log: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+        val log: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
+
+        /** What was asked for packed. */
+        val packed: MutableSet<String> = java.util.concurrent.CopyOnWriteArraySet()
 
         fun opens(url: String) = log.count { it.startsWith("open $url ") }
 
@@ -287,6 +290,7 @@ class FairPlayVideoTest {
             override fun open(dataSpec: DataSpec): Long {
                 val url = dataSpec.uri.toString()
                 log += "open $url ${Thread.currentThread().name}"
+                if (dataSpec.isFlagSet(DataSpec.FLAG_ALLOW_GZIP)) packed += url
                 if (failing.remove(url)) throw IOException("refused $url")
                 body = bodies[url] ?: throw IOException("unknown $url")
                 at = dataSpec.position.toInt()
@@ -366,6 +370,68 @@ class FairPlayVideoTest {
         // Asked for again (a player that starts over): from the addon, as before.
         assertEquals(fetched, String(readAll(factory.createDataSource(), "https://addon.example/a/master.m3u8")))
         assertEquals(1, served.opens("https://addon.example/a/master.m3u8"))
+    }
+
+    /** A video with two pictures and one sound, three segments each, the smaller picture named first. */
+    private fun beginning(startMs: Long): Pair<Served, FairPlayDataSource.Factory> {
+        val list = { name: String ->
+            "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+                "#EXT-X-MAP:URI=\"https://cdn.example/$name-init.mp4\"\n" +
+                (1..3).joinToString("\n") { "#EXTINF:6.0,\nhttps://cdn.example/$name-$it.m4s" } + "\n#EXT-X-ENDLIST\n"
+        }
+        val index = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",DEFAULT=YES,URI=\"https://cdn.example/sound.m3u8\"\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=400000,RESOLUTION=640x360,AUDIO=\"a\"\nhttps://cdn.example/small.m3u8\n" +
+            "#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080,AUDIO=\"a\"\nhttps://cdn.example/large.m3u8\n"
+        val init = buildInit(crypt = 1, skip = 9, codec = "avc1", kind = "video")
+        val segment = fragment(encryptSamples(plainA, subsA, 1, 9), sizesA, subsA)
+        val served = Served(
+            buildMap {
+                put("https://cdn.example/index.m3u8", index.toByteArray())
+                for (name in listOf("small", "large", "sound")) {
+                    put("https://cdn.example/$name.m3u8", list(name).toByteArray())
+                    put("https://cdn.example/$name-init.mp4", init)
+                    for (n in 1..3) put("https://cdn.example/$name-$n.m4s", segment)
+                }
+            },
+        )
+        val session = FairPlaySession(
+            listOf(AppleFairPlayKey(keyUri, Base64.getEncoder().encodeToString(testKey), Base64.getEncoder().encodeToString(testIv))),
+            begins = com.music.bitchord.data.apple.HlsStart(30_000_000),
+            startMs = startMs,
+        )
+        return served to FairPlayDataSource.Factory({ served.source() }, session)
+    }
+
+    @Test
+    fun theFirstQuestionBringsEverythingTheVideoBeginsWith() {
+        val (served, factory) = beginning(startMs = 0)
+        val index = String(readAll(factory.createDataSource(), "https://cdn.example/index.m3u8"))
+        assertTrue("the picture that is played comes first", index.indexOf("large.m3u8") < index.indexOf("small.m3u8"))
+        // All of it is asked for before the player asks for anything more.
+        val wanted = listOf("large.m3u8", "sound.m3u8", "large-init.mp4", "large-1.m4s", "sound-init.mp4", "sound-1.m4s").map { "https://cdn.example/$it" }
+        val until = System.currentTimeMillis() + 5_000
+        while (wanted.any { served.opens(it) == 0 } && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(wanted.associateWith { 1 }, wanted.associateWith { served.opens(it) })
+        val list = String(readAll(factory.createDataSource(), "https://cdn.example/large.m3u8"))
+        assertFalse(list.contains("skd://"))
+        readAll(factory.createDataSource(), "https://cdn.example/large-init.mp4")
+        assertArrayEquals(plainA, mdatPayload(readAll(factory.createDataSource(), "https://cdn.example/large-1.m4s")))
+        // And nothing twice, nor what nobody plays.
+        assertEquals(wanted.associateWith { 1 }, wanted.associateWith { served.opens(it) })
+        assertEquals(0, served.opens("https://cdn.example/small.m3u8"))
+        assertEquals(0, served.opens("https://cdn.example/large-2.m4s"))
+        assertEquals("the lists come packed, the pieces as they are", setOf("https://cdn.example/large.m3u8", "https://cdn.example/sound.m3u8"), served.packed)
+    }
+
+    @Test
+    fun aVideoGoneOnWithBeginsAtItsPlace() {
+        val (served, factory) = beginning(startMs = 7_000)
+        readAll(factory.createDataSource(), "https://cdn.example/index.m3u8")
+        val until = System.currentTimeMillis() + 5_000
+        while (served.opens("https://cdn.example/sound-2.m4s") + served.opens("https://cdn.example/large-2.m4s") < 2 && System.currentTimeMillis() < until) Thread.sleep(10)
+        assertEquals(1, served.opens("https://cdn.example/large-2.m4s"))
+        assertEquals(1, served.opens("https://cdn.example/sound-2.m4s"))
+        assertEquals(0, served.opens("https://cdn.example/large-1.m4s"))
     }
 
     @Test

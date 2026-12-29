@@ -1880,6 +1880,7 @@
     <string name="video_account_out">ตอนนี้ดูภาพยนตร์ไม่ได้ เพลงของคุณไม่ได้รับผล</string>
     <string name="connection_broken">การเชื่อมต่อขาด ลองอีกครั้ง</string>
     <string name="apple_busy">Apple Music กำลังไม่ว่าง จะลองอีกครั้งในไม่ช้า</string>
+    <string name="link_opening">กำลังเปิดลิงก์…</string>
     <string name="song_slow">“%1$s” ยังไม่เริ่มเล่น กำลังลองอีกครั้ง</string>
     <string name="song_skipped">เล่น “%1$s” ไม่ได้ กำลังเล่นเพลงถัดไป</string>
     <string name="song_stopped">เล่น “%1$s” ไม่ได้ กดเล่นเพื่อลองอีกครั้ง</string>

@@ -1880,6 +1880,7 @@
     <string name="video_account_out">Filme sind gerade nicht verfügbar. Deine Musik ist nicht betroffen.</string>
     <string name="connection_broken">Die Verbindung ist abgebrochen. Versuch es noch einmal.</string>
     <string name="apple_busy">Apple Music ist gerade ausgelastet. Neuer Versuch in Kürze.</string>
+    <string name="link_opening">Link wird geöffnet…</string>
     <string name="song_slow">„%1$s“ startet noch nicht. Neuer Versuch.</string>
     <string name="song_skipped">„%1$s“ konnte nicht abgespielt werden. Weiter mit dem nächsten Titel.</string>
     <string name="song_stopped">„%1$s“ konnte nicht abgespielt werden. Zum erneuten Versuch auf Wiedergabe tippen.</string>

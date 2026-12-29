@@ -1883,6 +1883,7 @@
     <string name="video_account_out">Filmy są teraz niedostępne. Twoja muzyka działa normalnie.</string>
     <string name="connection_broken">Połączenie zostało przerwane. Spróbuj ponownie.</string>
     <string name="apple_busy">Apple Music jest teraz zajęty. Za chwilę spróbujemy ponownie.</string>
+    <string name="link_opening">Otwieranie linku…</string>
     <string name="song_slow">„%1$s” jeszcze się nie zaczyna. Próbujemy ponownie.</string>
     <string name="song_skipped">Nie udało się odtworzyć „%1$s”. Odtwarzamy następny utwór.</string>
     <string name="song_stopped">Nie udało się odtworzyć „%1$s”. Naciśnij Odtwórz, aby spróbować ponownie.</string>

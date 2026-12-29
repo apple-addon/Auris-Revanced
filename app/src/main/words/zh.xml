@@ -1880,6 +1880,7 @@
     <string name="video_account_out">影片目前不可用，你的音乐不受影响。</string>
     <string name="connection_broken">连接已中断，请重试。</string>
     <string name="apple_busy">Apple Music 正忙，稍后会自动重试。</string>
+    <string name="link_opening">正在打开链接…</string>
     <string name="song_slow">“%1$s”还没有开始，正在重试。</string>
     <string name="song_skipped">无法播放“%1$s”，将播放下一首。</string>
     <string name="song_stopped">无法播放“%1$s”，按播放键重试。</string>

@@ -18,6 +18,12 @@ object OwnNames {
     /** 2027-01-18, 00:00 UTC. */
     const val OLD_UNTIL = 1_800_230_400_000L
 
+    /**
+     * The name [host] has today, when it is an old one of the same server. A video's answer named the old one until
+     * 2026-12-29, whichever it was asked by: a second connection at every start, and nothing at all once the name ends.
+     */
+    fun today(host: String): String = if (host.equals("music.csproject.org", ignoreCase = true)) "music.alac.in" else host
+
     fun oldCount(now: Long = System.currentTimeMillis()): Boolean = now < OLD_UNTIL
 
     fun has(host: String?, now: Long = System.currentTimeMillis()): Boolean {

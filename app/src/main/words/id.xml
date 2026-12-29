@@ -1880,6 +1880,7 @@
     <string name="video_account_out">Film sedang tidak tersedia. Musik Anda tidak terpengaruh.</string>
     <string name="connection_broken">Koneksi terputus. Coba lagi.</string>
     <string name="apple_busy">Apple Music sedang sibuk. Akan dicoba lagi sebentar lagi.</string>
+    <string name="link_opening">Membuka tautan…</string>
     <string name="song_slow">“%1$s” belum mulai. Mencoba lagi.</string>
     <string name="song_skipped">“%1$s” tidak dapat diputar. Memutar lagu berikutnya.</string>
     <string name="song_stopped">“%1$s” tidak dapat diputar. Tekan Putar untuk mencoba lagi.</string>

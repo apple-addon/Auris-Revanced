@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.music.bitchord.perf.Marks
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -58,6 +59,10 @@ internal class FairPlaySession(
      * waits. Asked again after a failure.
      */
     private val later: ((String) -> CompletableFuture<List<AppleFairPlayKey>>)? = null,
+    /** What the player will begin with; null: its lists stay in their order and nothing of them is asked for ahead. */
+    private val begins: HlsStart? = null,
+    /** Where in the video it begins. */
+    private val startMs: Long = 0L,
 ) {
     private val keyMap = ConcurrentHashMap<String, FairPlayKeyMaterial>().apply { putAll(decode(keys)) }
     private val refs = ConcurrentHashMap<String, FairPlayTrackRef>()
@@ -91,13 +96,67 @@ internal class FairPlaySession(
      */
     internal fun askAhead(initUrl: String, make: () -> DataSource) {
         if ((System.nanoTime() - began) / 1_000_000 > AHEAD_WINDOW_MS) return
-        val segment = firstSegments[initUrl]?.takeIf { it != initUrl } ?: return
+        askSegment(firstSegments[initUrl]?.takeIf { it != initUrl } ?: return, make, AHEAD_KEEP_MS)
+    }
+
+    private fun askSegment(segment: String, make: () -> DataSource, keepMs: Long) {
         synchronized(askedAhead) {
             if (askedAhead.size >= AHEAD_MOST || !askedAhead.add(segment)) return
         }
         val early = runCatching { FairPlayAhead.open(make(), segment) }.getOrNull() ?: return
         ahead[segment] = early
-        FairPlayAhead.later(AHEAD_KEEP_MS) { ahead.remove(segment, early) && early.drop() }
+        FairPlayAhead.later(keepMs) { ahead.remove(segment, early) && early.drop() }
+    }
+
+    /** Lists and inits asked for before the player asks: the lists as [transformPlaylist] makes them. */
+    private val whole = ConcurrentHashMap<String, CompletableFuture<ByteArray>>()
+
+    private fun askWhole(url: String, make: () -> DataSource, list: Boolean = false, then: (ByteArray) -> ByteArray = { it }) {
+        if (whole.size >= WHOLE_MOST) return
+        whole.computeIfAbsent(url) {
+            CompletableFuture.supplyAsync({
+                val began = System.nanoTime()
+                val source = make()
+                val raw = try {
+                    // Without the flag it comes as it is: a film's lists are 2 MB so, and 65 KB packed.
+                    source.open(DataSpec.Builder().setUri(url).setFlags(if (list) DataSpec.FLAG_ALLOW_GZIP else 0).build())
+                    readAll(source)
+                } finally {
+                    runCatching { source.close() }
+                }
+                val got = System.nanoTime()
+                then(raw).also {
+                    Marks.say("video: ${raw.size / 1024} KB ahead in ${(got - began) / 1_000_000} ms, read in ${(System.nanoTime() - got) / 1_000_000} ms")
+                }
+            }, FairPlayAhead.openers)
+        }
+    }
+
+    /** What [askWhole] brought for [url]; waits for it when it is under way. Null: not asked for, or it failed. */
+    internal fun takeWhole(url: String): ByteArray? {
+        val asked = whole.remove(url) ?: return null
+        return try {
+            asked.get(AHEAD_WAIT_S, TimeUnit.SECONDS)
+        } catch (stopped: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("FairPlay: stopped while a list was coming")
+        } catch (failed: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The index of the video: its pictures in the order the player will want them, and the lists it will ask for
+     * next already under way, side by side. See [HlsStart].
+     */
+    private fun beginWith(indexUrl: String, index: String, make: () -> DataSource): String {
+        val pick = begins?.pick(index) ?: return index
+        val base = runCatching { URI(indexUrl) }.getOrNull() ?: return index
+        listOfNotNull(pick.variant.uri, pick.audio).map { resolve(base, it) }.distinct().forEach { url ->
+            askWhole(url, make, list = true) { raw -> transformPlaylist(url, raw, make) }
+        }
+        Marks.say("video: begins with ${pick.variant.width}x${pick.variant.height} at ${pick.variant.bandwidth / 1000} kbit/s")
+        return begins.first(index, pick)
     }
 
     /** The segment at [url] asked for ahead, opened; null when there is none or it failed. */
@@ -160,15 +219,25 @@ internal class FairPlaySession(
      * Reads a media playlist, records which key and whether an init/segment
      * each URL is, and returns the same playlist without FairPlay key lines so
      * Media3 treats the decrypted fMP4 as clear.
+     *
+     * With [make] it is read as the video starts: what the player will want after this list is asked for at once.
      */
-    fun transformPlaylist(playlistUrl: String, raw: ByteArray): ByteArray {
+    fun transformPlaylist(playlistUrl: String, raw: ByteArray, make: (() -> DataSource)? = null): ByteArray {
         val text = String(raw, Charsets.UTF_8)
+        if (text.contains("#EXT-X-STREAM-INF")) {
+            return if (make == null) raw else beginWith(playlistUrl, text, make).toByteArray(Charsets.UTF_8)
+        }
         val base = runCatching { URI(playlistUrl) }.getOrNull()
         val out = StringBuilder(text.length)
         var currentKey: String? = null
         var changed = false
         var initUrl: String? = null
         val ranged = text.contains("#EXT-X-BYTERANGE")
+        // The pieces the player will begin with: the ones [startMs] falls in, asked for as soon as they are read here.
+        var ask = make?.takeUnless { ranged || text.contains("BYTERANGE=") }
+        var inForce: String? = null
+        var length = 0.0
+        var reached = 0.0
         val lines = text.split('\n')
         for ((index, rawLine) in lines.withIndex()) {
             val line = rawLine.trimEnd('\r')
@@ -186,14 +255,27 @@ internal class FairPlaySession(
                     val uri = attribute(line, "URI")
                     if (uri.isNotEmpty()) {
                         initUrl = resolve(base, uri)
+                        inForce = initUrl
                         refs[initUrl] = FairPlayTrackRef(currentKey, init = true)
                     }
+                } else if (ask != null && line.startsWith("#EXTINF:")) {
+                    length = line.substring(8).substringBefore(',').trim().toDoubleOrNull() ?: 0.0
                 } else if (line.isNotEmpty() && !line.startsWith("#")) {
                     val segment = resolve(base, line.trim())
                     refs[segment] = FairPlayTrackRef(currentKey, init = false)
                     // A playlist of byte ranges reads one file in parts: nothing to ask for ahead there.
                     if (!ranged) initUrl?.let { firstSegments.putIfAbsent(it, segment) }
                     initUrl = null
+                    val asking = ask
+                    val init = inForce
+                    if (asking != null && init != null) {
+                        reached += length
+                        if (reached * 1000 > startMs) {
+                            askWhole(init, asking)
+                            askSegment(segment, asking, BEGIN_KEEP_MS)
+                            ask = null
+                        }
+                    }
                 }
             }
             out.append(line)
@@ -219,16 +301,32 @@ internal class FairPlaySession(
     }
 
     private fun resolve(base: URI, relative: String): String {
+        if (relative.startsWith("https://")) return relative.trim() // most are, 1,600 to a film's list
         val target = runCatching { base.resolve(relative.trim()) }.getOrNull() ?: return relative.trim()
         return target.toString()
     }
 
-    private companion object {
+    internal companion object {
         const val KEYS_WAIT_S = 40L
         const val AHEAD_MOST = 2
         const val AHEAD_WINDOW_MS = 4_000L
         const val AHEAD_KEEP_MS = 1_200L
         const val AHEAD_WAIT_S = 15L
+        const val WHOLE_MOST = 6
+
+        /** From a list's first lines to the player's own question: it reads the whole list first, 1.2 MB of a film. */
+        const val BEGIN_KEEP_MS = 5_000L
+
+        fun readAll(source: DataSource): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = source.read(buffer, 0, buffer.size)
+                if (read == -1) break
+                if (read > 0) out.write(buffer, 0, read)
+            }
+            return out.toByteArray()
+        }
 
         fun decode(keys: List<AppleFairPlayKey>): Map<String, FairPlayKeyMaterial> = buildMap {
             for (item in keys) {
@@ -252,7 +350,7 @@ internal class FairPlayAhead private constructor(val source: DataSource, val ope
     }
 
     companion object {
-        private val openers = Executors.newCachedThreadPool { work -> Thread(work, "fairplay-ahead").apply { isDaemon = true } }
+        val openers: java.util.concurrent.ExecutorService = Executors.newCachedThreadPool { work -> Thread(work, "fairplay-ahead").apply { isDaemon = true } }
         private val clock = Executors.newSingleThreadScheduledExecutor { work ->
             Thread(work, "fairplay-ahead-clock").apply { isDaemon = true }
         }
@@ -326,6 +424,8 @@ internal class FairPlayDataSource(
     private var served = 0
     private var responseHeaders: Map<String, List<String>> = emptyMap()
     private var opened = false
+    /** What is read whole is told to the player's meter: a piece is, a list or an init is not. */
+    private var counted = false
     private var currentUri: Uri? = null
     private var stream: FairPlayStream? = null
     private var streamBegan = 0L
@@ -370,28 +470,40 @@ internal class FairPlayDataSource(
             return C.LENGTH_UNSET.toLong()
         }
         if (ref?.init == true) session.askAhead(url, another)
-        transferInitializing(dataSpec)
-        transferStarted(dataSpec)
+        // Lists and inits are not told to the player's meter: it took the way to our server, and what came out of
+        // memory, for what the line carries, and changed the quality by it before the first piece.
+        counted = !playlist && ref?.init != true
+        if (counted) {
+            transferInitializing(dataSpec)
+            transferStarted(dataSpec)
+        }
         opened = true
+        val began = System.nanoTime()
         try {
             val whole = dataSpec.buildUpon()
                 .setPosition(0)
                 .setLength(C.LENGTH_UNSET.toLong())
                 .build()
-            val raw = (if (playlist) session.takeBrought(url) else null) ?: run {
+            val ready = session.takeWhole(url)
+            val raw = (if (playlist) session.takeBrought(url) else null) ?: ready ?: run {
                 upstream.open(whole)
                 try {
-                    readAll(upstream)
+                    FairPlaySession.readAll(upstream)
                 } finally {
                     responseHeaders = upstream.responseHeaders
                     upstream.close()
                 }
             }
             val output = when {
-                playlist -> session.transformPlaylist(url, raw)
+                playlist && raw === ready -> raw
+                playlist -> session.transformPlaylist(url, raw, another)
                 ref!!.init -> session.sanitizeInit(ref.keyUri, raw)
                 else -> session.decryptSegment(ref.keyUri, raw)
             }
+            Marks.say(
+                "video: ${if (playlist) "list" else if (ref!!.init) "init" else "piece"} ${output.size / 1024} KB after " +
+                    "${(System.nanoTime() - began) / 1_000_000} ms${if (ready != null) ", asked for ahead" else ""}",
+            )
             data = output
             startPosition = dataSpec.position.toInt().coerceIn(0, output.size)
             val left = output.size - startPosition
@@ -404,12 +516,12 @@ internal class FairPlayDataSource(
             return lengthToRead.toLong()
         } catch (error: IOException) {
             runCatching { upstream.close() }
-            transferEnded()
+            if (counted) transferEnded()
             opened = false
             throw error
         } catch (error: Exception) {
             runCatching { upstream.close() }
-            transferEnded()
+            if (counted) transferEnded()
             opened = false
             throw IOException("FairPlay stream could not be prepared: ${error.message}", error)
         }
@@ -439,7 +551,7 @@ internal class FairPlayDataSource(
         val count = minOf(readLength, lengthToRead - served)
         System.arraycopy(source, startPosition + served, buffer, offset, count)
         served += count
-        bytesTransferred(count)
+        if (counted) bytesTransferred(count)
         return count
     }
 
@@ -457,9 +569,10 @@ internal class FairPlayDataSource(
             runCatching { upstream.close() }
         }
         if (opened) {
-            transferEnded()
+            if (direct || stream != null || counted) transferEnded()
             opened = false
         }
+        counted = false
         direct = false
         stream = null
         data = null
@@ -475,23 +588,13 @@ internal class FairPlayDataSource(
         val number = session.timed.incrementAndGet()
         if (number > 3) return
         val ms = { nanos: Long -> if (nanos <= 0L) -1L else nanos / 1_000_000 }
+        Marks.say("video: piece $number, first sample after ${ms(streaming.firstSampleAt - streamBegan)} ms, keys ${ms(streaming.keyWait)} ms, whole ${ms(System.nanoTime() - streamBegan)} ms, ${streaming.taken / 1024} KB")
         com.music.bitchord.data.TrackLog.d(
             "BitChord",
             "TIMING video segment $number: first sample ${ms(streaming.firstSampleAt - streamBegan)} ms " +
                 "(keys ${ms(streaming.keyWait)} ms), whole ${ms(System.nanoTime() - streamBegan)} ms, " +
                 "${streaming.taken / 1024} KiB",
         )
-    }
-
-    private fun readAll(source: DataSource): ByteArray {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        while (true) {
-            val read = source.read(buffer, 0, buffer.size)
-            if (read == -1) break
-            if (read > 0) out.write(buffer, 0, read)
-        }
-        return out.toByteArray()
     }
 
     class Factory(

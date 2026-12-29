@@ -203,7 +203,15 @@ fun AppleHlsVideoPlayer(
             artist = artist,
             artworkUrl = playback.artworkURL,
             durationMs = playback.durationMs,
-        ) { ExoPlayer.Builder(appContext)
+        ) {
+            val carries = com.music.bitchord.data.apple.VideoLine.startsAt(INITIAL_BITRATE_ESTIMATE)
+            val begins = com.music.bitchord.data.apple.HlsStart(
+                carries,
+                androidx.media3.common.util.Util.getCurrentDisplayModeSize(appContext).let { it.x to it.y },
+                rememberedQuality(appContext, carries),
+            )
+            com.music.bitchord.perf.Marks.say("video: player")
+            ExoPlayer.Builder(appContext)
             .setRenderersFactory(DefaultRenderersFactory(appContext).apply {
                 setEnableDecoderFallback(true)
                 // Windows' Android (WSA) advertises Media Foundation OMX codecs
@@ -224,7 +232,7 @@ fun AppleHlsVideoPlayer(
                     }
                 }
             })
-            .setMediaSourceFactory(videoSources(appContext, playback))
+            .setMediaSourceFactory(videoSources(appContext, playback, begins))
             // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
             // the 480x270 rung — a smeared picture for the first segments
             // until the estimate caught up and it stepped to 1080. Start from
@@ -232,9 +240,7 @@ fun AppleHlsVideoPlayer(
             // quality, and a slow link still steps down after it.
             .setBandwidthMeter(
                 androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(
-                        com.music.bitchord.data.apple.VideoLine.startsAt(INITIAL_BITRATE_ESTIMATE),
-                    )
+                    .setInitialBitrateEstimate(carries)
                     .build()
                     .apply {
                         addEventListener(android.os.Handler(android.os.Looper.getMainLooper())) { ms, bytes, estimate ->
@@ -275,6 +281,14 @@ fun AppleHlsVideoPlayer(
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setPreferredTextLanguage(null)
                     .setSelectUndeterminedTextLanguage(false)
+                    .apply {
+                        // A quality chosen before is chosen from the first piece on, not after another one began.
+                        val chosen = playback.masterPlaylist.takeIf { it.isNotBlank() && begins.hasChoice }?.let(begins::pick)?.variant
+                        if (chosen != null && chosen.width > 0) {
+                            setMaxVideoSize(chosen.width, chosen.height)
+                            setMaxVideoBitrate(chosen.bandwidth.toInt())
+                        }
+                    }
                     .build()
                 setMediaItem(buildVideoItem(playback, title), playback.startPositionMs.coerceAtLeast(0L))
                 prepare()
@@ -332,6 +346,7 @@ fun AppleHlsVideoPlayer(
             override fun onCues(cueGroup: CueGroup) { subtitleView.setCues(cueGroup.cues) }
             override fun onRenderedFirstFrame() {
                 com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video first frame")
+                com.music.bitchord.perf.Marks.say("video: first picture")
             }
         }
         player.addListener(listener)
@@ -844,6 +859,8 @@ fun AppleHlsVideoPlayer(
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().apply {
                         if (choice == null) {
                             clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                            clearVideoSizeConstraints()
+                            setMaxVideoBitrate(Int.MAX_VALUE)
                         } else {
                             setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, choice.index))
                         }
@@ -889,6 +906,7 @@ fun AppleHlsVideoPlayer(
 private fun videoSources(
     context: android.content.Context,
     playback: AppleTvPlayback,
+    begins: com.music.bitchord.data.apple.HlsStart,
 ): androidx.media3.exoplayer.source.MediaSource.Factory {
     val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.music.bitchord.data.apple.VideoLine.shared.client)
     val base = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
@@ -900,7 +918,7 @@ private fun videoSources(
                 )
             }
         }
-        val fairPlay = com.music.bitchord.data.apple.FairPlaySession(playback.keys, later)
+        val fairPlay = com.music.bitchord.data.apple.FairPlaySession(playback.keys, later, begins, playback.startPositionMs)
         playback.masterPlaylist.takeIf { it.isNotBlank() }?.let { fairPlay.bring(playback.manifestURL, it.toByteArray(Charsets.UTF_8)) }
         com.music.bitchord.data.apple.FairPlayDataSource.Factory(base, fairPlay)
     } else {
@@ -934,6 +952,26 @@ private fun videoSources(
     }
     return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(source)
         .setDrmSessionManagerProvider(drmProvider)
+}
+
+/** The quality last chosen in the menu, looked for among a video's pictures; null while it is Auto. */
+private fun rememberedQuality(
+    context: android.content.Context,
+    carries: Long,
+): ((List<com.music.bitchord.data.apple.HlsStart.Variant>) -> com.music.bitchord.data.apple.HlsStart.Variant?)? {
+    val prefs = context.getSharedPreferences("video_player", android.content.Context.MODE_PRIVATE)
+    val height = prefs.getInt(KEY_VIDEO_HEIGHT, 0)
+    if (height <= 0) return null
+    val label = prefs.getString(KEY_VIDEO_LABEL, "").orEmpty().substringBefore("  ")
+    return { all ->
+        val named = all.filter {
+            label.isNotEmpty() && qualityLabel(Format.Builder().setWidth(it.width).setHeight(it.height).build()) == label
+        }
+        named.filter { it.bandwidth <= carries * 7 / 10 }.maxByOrNull { it.bandwidth }
+            ?: named.minByOrNull { it.bandwidth }
+            ?: all.filter { it.height in 1..height }.maxWithOrNull(compareBy({ it.height }, { it.bandwidth }))
+            ?: all.minByOrNull { it.height }
+    }
 }
 
 private fun buildVideoItem(playback: AppleTvPlayback, title: String): MediaItem {

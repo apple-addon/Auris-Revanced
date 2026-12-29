@@ -1880,6 +1880,7 @@
     <string name="video_account_out">I film non sono disponibili ora. La tua musica non ne risente.</string>
     <string name="connection_broken">La connessione si è interrotta. Riprova.</string>
     <string name="apple_busy">Apple Music è occupato. Nuovo tentativo tra poco.</string>
+    <string name="link_opening">Apertura del link…</string>
     <string name="song_slow">“%1$s” non è ancora partito. Nuovo tentativo.</string>
     <string name="song_skipped">Impossibile riprodurre “%1$s”. Si passa al brano successivo.</string>
     <string name="song_stopped">Impossibile riprodurre “%1$s”. Premi Riproduci per riprovare.</string>

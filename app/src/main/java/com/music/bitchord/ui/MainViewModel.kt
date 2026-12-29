@@ -1127,6 +1127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         lastTvRequest = Triple(kind, contentId, step)
         lastTvStart = format to startPositionMs
+        com.music.bitchord.perf.Marks.say("video: asked for")
         val caps = com.music.bitchord.data.apple.VideoCapabilities
         // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
         val protected = !contentId.all(Char::isDigit)
@@ -1153,6 +1154,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // only if the addon cannot give them (then within wvHeight).
                 .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto", wvHeight = wvHeight)
                 .map { it.copy(startPositionMs = startPositionMs) }
+                .also { com.music.bitchord.perf.Marks.say("video: answer") }
                 .fold(
                     onSuccess = { playback ->
                         // A clear HLS title — Apple Music's music movies and
@@ -2058,7 +2060,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun appleSong(
         songId: String,
         albumId: String? = null,
-        onWait: () -> Unit = {},
+        onWait: (String) -> Unit = {},
         stillWanted: () -> Boolean = { true },
     ): Song? {
         val src = com.music.bitchord.data.apple.AppleSources
@@ -2073,7 +2075,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val failure = answer.exceptionOrNull()
             if (failure is com.music.bitchord.data.apple.AppleMissingException || !stillWanted()) return null
             if (wait == 0L) return null
-            if (turn == 0) onWait()
+            if (turn == 0) onWait(failure?.friendly() ?: text(R.string.apple_no_answer))
             val asked = (failure as? com.music.bitchord.data.apple.AppleBusyException)?.retryAfterS ?: 0L
             delay(maxOf(wait, asked.coerceAtMost(15L) * 1000L))
             if (!stillWanted()) return null

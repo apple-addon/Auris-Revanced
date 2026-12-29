@@ -1883,6 +1883,7 @@
     <string name="video_account_out">Os filmes não estão disponíveis agora. Sua música não é afetada.</string>
     <string name="connection_broken">A conexão caiu. Tente de novo.</string>
     <string name="apple_busy">O Apple Music está ocupado. Vamos tentar de novo em instantes.</string>
+    <string name="link_opening">Abrindo o link…</string>
     <string name="song_slow">“%1$s” ainda não começou. Tentando de novo.</string>
     <string name="song_skipped">Não foi possível tocar “%1$s”. Tocando a próxima música.</string>
     <string name="song_stopped">Não foi possível tocar “%1$s”. Toque em Reproduzir para tentar de novo.</string>

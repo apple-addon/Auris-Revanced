@@ -1880,6 +1880,7 @@
     <string name="video_account_out">Hiện không xem được phim. Nhạc của bạn không bị ảnh hưởng.</string>
     <string name="connection_broken">Kết nối bị ngắt. Thử lại.</string>
     <string name="apple_busy">Apple Music đang bận. Sẽ thử lại ngay.</string>
+    <string name="link_opening">Đang mở liên kết…</string>
     <string name="song_slow">“%1$s” chưa bắt đầu. Đang thử lại.</string>
     <string name="song_skipped">Không phát được “%1$s”. Đang phát bài tiếp theo.</string>
     <string name="song_stopped">Không phát được “%1$s”. Nhấn Phát để thử lại.</string>

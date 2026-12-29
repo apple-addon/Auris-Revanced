@@ -2492,12 +2492,26 @@ private fun BitChordApp(
                 if (link is com.music.bitchord.data.apple.SharedAppleLink.OneSong) {
                     // One song, named on purpose: it plays, as a YouTube link's does.
                     val before = session.currentMediaItem?.mediaId
+                    var said: Toast? = null
+                    fun say(words: String) {
+                        said?.cancel()
+                        said = Toast.makeText(context, words, Toast.LENGTH_SHORT).also { it.show() }
+                    }
+                    // An answer within a moment needs no words; a slow line showed nothing at all.
+                    val slow = launch {
+                        delay(1_200)
+                        say(context.word(R.string.link_opening))
+                    }
                     val song = viewModel.appleSong(
                         link.id,
                         link.albumId,
-                        onWait = { Toast.makeText(context, context.word(R.string.apple_busy), Toast.LENGTH_SHORT).show() },
+                        onWait = { why ->
+                            slow.cancel()
+                            say(why)
+                        },
                         stillWanted = { session.currentMediaItem?.mediaId == before },
                     )
+                    slow.cancel()
                     when {
                         song != null -> playRadio(song, QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.albumId ?: song.videoId))
                         link.albumId != null -> viewModel.openDetail(

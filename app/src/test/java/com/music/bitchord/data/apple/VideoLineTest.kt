@@ -55,6 +55,13 @@ class VideoLineTest {
     }
 
     @Test
+    fun `an answer with the old name goes to the name of today`() {
+        assertEquals("music.alac.in", com.music.bitchord.data.OwnNames.today("music.csproject.org"))
+        assertEquals("us.alac.in", com.music.bitchord.data.OwnNames.today("us.alac.in"))
+        assertEquals("cdn.example", com.music.bitchord.data.OwnNames.today("cdn.example"))
+    }
+
+    @Test
     fun `asked twice in a moment it opens one, and without a network nothing happens`() {
         repeat(5) { line.ready("http://ours.example:${ours.port}/a/link") }
         ours.next()

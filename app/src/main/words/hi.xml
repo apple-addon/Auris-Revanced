@@ -2228,6 +2228,7 @@
     <string name="video_account_out">फ़िल्में अभी उपलब्ध नहीं हैं। आपके संगीत पर इसका कोई असर नहीं है।</string>
     <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
     <string name="apple_busy">Apple Music अभी व्यस्त है। थोड़ी देर में फिर कोशिश होगी।</string>
+    <string name="link_opening">लिंक खुल रहा है…</string>
     <string name="song_slow">“%1$s” अभी शुरू नहीं हुआ। फिर कोशिश हो रही है।</string>
     <string name="song_skipped">“%1$s” नहीं चल सका। अगला गाना चल रहा है।</string>
     <string name="song_stopped">“%1$s” नहीं चल सका। फिर कोशिश के लिए चलाएँ दबाएँ।</string>

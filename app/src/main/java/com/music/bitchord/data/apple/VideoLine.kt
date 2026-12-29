@@ -28,7 +28,10 @@ internal class VideoLine(
     val client: OkHttpClient = base.newBuilder()
         .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES))
         .addInterceptor { chain ->
-            chain.proceed(chain.request()).also { if (it.isSuccessful && !isOurs(it.request.url)) remember(it.request.url) }
+            val asked = chain.request()
+            val host = OwnNames.today(asked.url.host)
+            val request = if (host == asked.url.host) asked else asked.newBuilder().url(asked.url.newBuilder().host(host).build()).build()
+            chain.proceed(request).also { if (it.isSuccessful && !isOurs(it.request.url)) remember(it.request.url) }
         }
         .build()
 
