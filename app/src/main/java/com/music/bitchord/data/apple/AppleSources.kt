@@ -173,8 +173,13 @@ internal object AppleSources {
         else AppleEditorialPage(page = page, heroes = heroes, elements = elements).orderedElements(handle)
 
     /** The layout of a chosen country's Home as last read: without it a start drew plain rows first and Apple's page after. */
-    suspend fun keptHomeElements(handle: Handle): List<AppleEditorialElement> =
-        AppleCatalogue.keptCountryHome(handle.baseUrl)?.countryElements(handle).orEmpty()
+    suspend fun keptHomeElements(): List<AppleEditorialElement> {
+        // Not [handle]: that asks the addon for its manifest first, and the first frame waited a second for it.
+        val config = SourceRegistry.configs.value
+            .firstOrNull { it.enabled && AppleManifestLocator.isOwnHost(it.baseUrl) } ?: return emptyList()
+        return AppleCatalogue.keptCountryHome(config.baseUrl)
+            ?.countryElements(Handle(config.id, config.baseUrl, AddonManifest())).orEmpty()
+    }
 
     suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
         homeContent(handle, refresh).map { it.shelves }

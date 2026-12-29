@@ -4934,8 +4934,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val kept = withContext(Dispatchers.IO) {
                 HomeFeedCache.load(getApplication(), catalogue, cacheOwner)
             } ?: return@launch
-            val elements = com.music.bitchord.data.apple.AppleSources.handle()
-                ?.let { com.music.bitchord.data.apple.AppleSources.keptHomeElements(it) }.orEmpty()
+            val elements = com.music.bitchord.data.apple.AppleSources.keptHomeElements()
             if (!isCurrentHomeLoad(identity, generation)) return@launch
             // A fresh page is newer and must not be covered. Apple's valid
             // snapshot may still replace an early network error: stale content

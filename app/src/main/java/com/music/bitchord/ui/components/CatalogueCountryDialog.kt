@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -156,21 +157,27 @@ fun CatalogueCountryDialog(
             SearchField(query = query, hint = stringResource(R.string.apple_catalogue_storefront_search)) { query = it }
             AlertRule()
 
-            LazyColumn(modifier = Modifier.heightIn(max = LIST_HEIGHT)) {
-                if (needle.isEmpty()) {
-                    item(key = "automatic") {
-                        val at = here.ifBlank { account }
-                        LanguageChoiceRow(
-                            label = stringResource(R.string.crossfade_automatic),
-                            detail = if (at.isBlank()) "" else countryName(at),
-                            selected = chosen.isBlank(),
-                            onClick = {
-                                AppSettings.setAppleCatalogueStorefront("")
-                                onDismiss()
-                            },
-                        )
-                    }
-                }
+            // Always in reach, however far down the chosen country is.
+            if (needle.isEmpty()) {
+                val at = here.ifBlank { account }
+                LanguageChoiceRow(
+                    label = stringResource(R.string.crossfade_automatic),
+                    detail = if (at.isBlank()) "" else countryName(at),
+                    selected = chosen.isBlank(),
+                    onClick = {
+                        AppSettings.setAppleCatalogueStorefront("")
+                        onDismiss()
+                    },
+                )
+            }
+            // Opens at the country in use, with one above it to show that the list goes on.
+            val list = rememberLazyListState()
+            LaunchedEffect(countries) {
+                val at = countries.orEmpty().indexOfFirst { it.first.id == chosen }
+                if (at > 0 && needle.isEmpty()) list.scrollToItem(at)
+            }
+            LaunchedEffect(needle) { if (needle.isNotEmpty()) list.scrollToItem(0) }
+            LazyColumn(modifier = Modifier.heightIn(max = LIST_HEIGHT), state = list) {
                 items(shown, key = { it.first.id }) { (country, name) ->
                     AlertRule()
                     LanguageChoiceRow(
