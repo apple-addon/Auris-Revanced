@@ -95,4 +95,13 @@ class CoverFlightTest {
         // A tall page's picture is another one than the card's: nothing of the card's may be left at half the way.
         assertEquals(1f, pictureShows(true, 0.5f))
     }
+
+    @Test
+    fun `a card of another shape than the page's cover is another picture`() {
+        val head = box(100f, 200f, 560f)
+        assertTrue(sameShape(box(20f, 900f, 380f), head))
+        assertTrue(sameShape(box(20f, 900f, 380f, 384f), head), "a line's width more")
+        assertFalse(sameShape(box(20f, 900f, 640f, 850f), head), "a tall card on Home")
+        assertFalse(sameShape(box(20f, 900f, 640f, 360f), head), "a wide one")
+    }
 }

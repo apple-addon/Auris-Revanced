@@ -299,7 +299,7 @@ internal class Flight(
         if (!carded && (!returning || !headed)) return
         val size = IntSize(ceil(rect.width).toInt(), ceil(rect.height).toInt())
         val opensWide = if (other) !wide else wide
-        val shows = pictureShows(opensWide, t)
+        val shows = pictureShows(opensWide || !sameShape(card, to), t)
         whole.record(this, layoutDirection, size) {
             // Also what is not seen yet: Android empties the layers inside one that is drawn nowhere for a frame, and the
             // cover came up as its shadow alone, the row of buttons not at all.
@@ -366,10 +366,17 @@ internal class Flight(
 private const val LIFT = 14
 
 /**
- * How much of the page's picture there is to see over the card's, [t] of the way to the page. Where the two differ in shape they
- * change places near the card, in the quickest part of the movement and while they are small, there and back alike.
+ * How much of the page's picture there is to see over the card's, [t] of the way to the page. Where they are [another] picture
+ * or another cut of it, they change places near the card, in the quickest part of the movement and while they are small, there
+ * and back alike.
  */
-internal fun pictureShows(wide: Boolean, t: Float): Float = if (wide) smooth(0.1f, 0.46f, t) else smooth(0.3f, 0.8f, t)
+internal fun pictureShows(another: Boolean, t: Float): Float = if (another) smooth(0.1f, 0.46f, t) else smooth(0.3f, 0.8f, t)
+
+/** Home's tall cards show a cut of the cover with words on it: over the page's square one its name was read twice (2026-12-29). */
+internal fun sameShape(card: Rect, head: Rect): Boolean {
+    if (card.height < 1f || head.height < 1f) return true
+    return abs((card.width / card.height) / (head.width / head.height) - 1f) < 0.06f
+}
 
 /**
  * How far below its place the page's first row is to stand while the cover is at [now] and not yet at [to]: the head, which
