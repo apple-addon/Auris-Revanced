@@ -158,6 +158,20 @@ private const val KEY_VIDEO_LABEL = "video_quality_label"
 /** The skip step, from Settings > Playback > Skip buttons (10 s by default). */
 private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
+
+/** A film that has waited this long is asked for lighter; a start or a jump takes 1 to 3 s. */
+private const val STANDS_STILL_MS = 8_000L
+
+/** A list whose lightest picture is lighter than this has a ladder: the player steps down in it by itself. */
+private const val HEAVY_BITS = 3_000_000L
+
+/** The bits a second of the lightest picture in the list; null while it is unknown, or the viewer chose one of several. */
+private fun Player.lightestPicture(): Long? {
+    val group = currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ?: return null
+    val playable = (0 until group.length).filter { group.isTrackSupported(it) }
+    if (playable.size > 1 && playable.count { group.isTrackSelected(it) } == 1) return null
+    return playable.map { group.getTrackFormat(it).bitrate.toLong() }.filter { it > 0 }.minOrNull()
+}
 private const val MIN_WINDOW_BRIGHTNESS = 0.02f
 
 /** One choosable track inside a Media3 track group. */
@@ -189,6 +203,8 @@ fun AppleHlsVideoPlayer(
      * if the title is being reopened at a lower quality instead.
      */
     onLicenceRefused: (() -> Boolean)? = null,
+    /** The line does not carry the lightest picture there is; true if the title is being reopened lighter from there. */
+    onTooHeavy: ((Long) -> Boolean)? = null,
     /** Reopen the title in another picture format, from this position. */
     onChangeFormat: ((String, Long) -> Unit)? = null,
     /** Opens the videos that go with this one; a music video only. */
@@ -364,6 +380,25 @@ fun AppleHlsVideoPlayer(
             playing = player.isPlaying
             buffering = player.playbackState == Player.STATE_BUFFERING
             delay(250)
+        }
+    }
+
+    if (onTooHeavy != null) {
+        LaunchedEffect(player) {
+            var stands = 0L
+            val most = if (com.music.bitchord.perf.Marks.asked("AppixStands")) 500L else STANDS_STILL_MS
+            while (isActive) {
+                delay(500)
+                val waits = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady &&
+                    com.music.bitchord.data.settings.AppSettings.networkUp.value
+                stands = if (waits) stands + 500 else 0L
+                if (stands < most) continue
+                val lightest = player.lightestPicture()?.takeIf { it >= HEAVY_BITS } ?: continue
+                com.music.bitchord.perf.Marks.say("video: stands, ${lightest / 1000} kbit/s is too heavy")
+                com.music.bitchord.data.apple.VideoLine.tooHeavy(lightest)
+                onTooHeavy(player.currentPosition.coerceAtLeast(0L))
+                break
+            }
         }
     }
 

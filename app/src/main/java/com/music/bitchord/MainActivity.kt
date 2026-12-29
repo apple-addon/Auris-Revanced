@@ -8191,6 +8191,7 @@ private fun RootOverlays(
             state = playState,
             onDismiss = viewModel::dismissAppleTvPlayback,
             onLicenceRefused = viewModel::retryAppleTvPlaybackInSd,
+            onTooHeavy = viewModel::lighterAppleTvPlayback,
             onChangeFormat = viewModel::switchAppleTvFormat,
             onAgain = viewModel::reloadAppleTvPlayback,
         )

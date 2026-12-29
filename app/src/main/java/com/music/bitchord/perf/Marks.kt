@@ -12,8 +12,12 @@ import android.util.Log
  */
 internal object Marks {
     fun say(what: String) {
-        if (runCatching { Log.isLoggable("AppixTrace", Log.DEBUG) }.getOrDefault(false)) {
-            println("AppixTrace ${SystemClock.uptimeMillis()} $what")
-        }
+        if (asked("AppixTrace")) println("AppixTrace ${SystemClock.uptimeMillis()} $what")
     }
+
+    /**
+     * Whether a computer set `log.tag.[tag]` to DEBUG. `AppixStands` makes a film ask for a lighter picture after half
+     * a second of waiting instead of eight: the way down can be tried without a slow line.
+     */
+    fun asked(tag: String): Boolean = runCatching { Log.isLoggable(tag, Log.DEBUG) }.getOrDefault(false)
 }

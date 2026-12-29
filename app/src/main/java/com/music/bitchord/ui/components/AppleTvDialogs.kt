@@ -304,6 +304,7 @@ fun AppleTvPlayerDialog(
     onDismiss: () -> Unit,
     /** Ask for the title again at SD; false when there is nothing lower. */
     onLicenceRefused: (() -> Boolean)? = null,
+    onTooHeavy: ((Long) -> Boolean)? = null,
     onChangeFormat: ((String, Long) -> Unit)? = null,
     /** The same title once more, after room was made for it among the devices that play. */
     onAgain: () -> Unit = {},
@@ -354,6 +355,7 @@ fun AppleTvPlayerDialog(
                     onDismiss = stepDown,
                     onClose = onDismiss,
                     onLicenceRefused = onLicenceRefused,
+                    onTooHeavy = onTooHeavy,
                     onChangeFormat = onChangeFormat,
                 )
             }
@@ -368,6 +370,7 @@ private fun TvVideoPlayer(
     onDismiss: () -> Unit,
     onClose: () -> Unit,
     onLicenceRefused: (() -> Boolean)?,
+    onTooHeavy: ((Long) -> Boolean)?,
     onChangeFormat: ((String, Long) -> Unit)?,
 ) {
     val title = playback.title.ifBlank { "Apple TV" }
@@ -387,6 +390,7 @@ private fun TvVideoPlayer(
         onClose = onClose,
         artist = playback.artist.ifBlank { playback.showTitle },
         onLicenceRefused = onLicenceRefused,
+        onTooHeavy = onTooHeavy,
         onChangeFormat = onChangeFormat,
     )
 }

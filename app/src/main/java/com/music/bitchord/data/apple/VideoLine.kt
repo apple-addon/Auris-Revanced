@@ -57,10 +57,10 @@ internal class VideoLine(
         pieces = (listOf(root) + pieces.filter { it != root }).take(MOST)
     }
 
-    /** A video of the addon at [link] is about to be asked for. Nobody waits, and a failure is nothing. */
-    fun ready(link: String) {
+    /** A video of the addon at [link] is about to be asked for, or a [film]. Nobody waits, and a failure is nothing. */
+    fun ready(link: String, film: Boolean = false) {
         val ours = link.toHttpUrlOrNull()?.resolve("/healthz")
-        (listOfNotNull(ours) + pieces + MUSIC_VIDEO_PIECES).distinct().forEach { url ->
+        (listOfNotNull(ours) + pieces + if (film) FILM_PIECES else MUSIC_VIDEO_PIECES).distinct().forEach { url ->
             val name = "${url.host}:${url.port}"
             if (!under.add(name)) return@forEach
             quick.newCall(Request.Builder().url(url).head().build()).enqueue(object : Callback {
@@ -87,6 +87,9 @@ internal class VideoLine(
          */
         private val MUSIC_VIDEO_PIECES = listOfNotNull("https://mvod.itunes.apple.com/".toHttpUrlOrNull())
 
+        /** Where a film's pieces come from (2026-12-29); the first film on a phone found that way closed. */
+        private val FILM_PIECES = listOfNotNull("https://vod-fa-aoc.tv.apple.com/".toHttpUrlOrNull())
+
         /** Set as the app starts; asked for only when a video is. */
         @Volatile
         var place: android.content.Context? = null
@@ -99,7 +102,7 @@ internal class VideoLine(
         }
 
         /** A page with a film or a series on it is opened: the ways there are open by the time Play is pressed. */
-        fun pageOpened(link: String) = shared.ready(link)
+        fun pageOpened(link: String) = shared.ready(link, film = true)
 
         private const val SPEED_STANDS_MS = 10 * 60_000L
 
@@ -110,6 +113,17 @@ internal class VideoLine(
         fun measured(bitsPerSecond: Long, now: Long = android.os.SystemClock.elapsedRealtime()) {
             if (bitsPerSecond > 0) speed = bitsPerSecond to now
         }
+
+        /** A picture of [bitsPerSecond] was the lightest there was, and the line did not carry it. */
+        fun tooHeavy(bitsPerSecond: Long, now: Long = android.os.SystemClock.elapsedRealtime()) =
+            measured(minOf(bitsPerSecond / 2, startsAt(Long.MAX_VALUE, now)), now)
+
+        /**
+         * Whether a film's largest pictures are too much for the line, as far as the last video told. The answer for them
+         * holds nothing lighter to step down to (14 Mbit/s and more): on a slow line the film stood there black.
+         */
+        fun tooSlowForLargest(now: Long = android.os.SystemClock.elapsedRealtime()): Boolean =
+            startsAt(Long.MAX_VALUE, now) < 14_000_000L
 
         /** On another line it says nothing. */
         fun forgetSpeed() {

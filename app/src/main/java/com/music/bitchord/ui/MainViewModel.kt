@@ -1125,6 +1125,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startPositionMs: Long = 0L,
     ) {
         if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
+        if (step == 0 && format == null && !contentId.all(Char::isDigit) && com.music.bitchord.data.apple.VideoLine.tooSlowForLargest()) {
+            return loadAppleTvPlayback(kind, contentId, step = 1, startPositionMs = startPositionMs)
+        }
         lastTvRequest = Triple(kind, contentId, step)
         lastTvStart = format to startPositionMs
         com.music.bitchord.perf.Marks.say("video: asked for")
@@ -1148,7 +1151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
-            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
+            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl, film = protected)
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
                 // Raw keys first, at full quality from the first start; Widevine
                 // only if the addon cannot give them (then within wvHeight).
@@ -1191,6 +1194,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun switchAppleTvFormat(format: String, positionMs: Long) {
         val (kind, id, _) = lastTvRequest ?: return
         loadAppleTvPlayback(kind, id, step = 0, format = format, startPositionMs = positionMs)
+    }
+
+    /** The line did not carry the film's lightest picture: a smaller one, from the same moment. */
+    fun lighterAppleTvPlayback(positionMs: Long): Boolean {
+        val (kind, id, step) = lastTvRequest ?: return false
+        // Music films bring a whole ladder of pictures; the player steps down in it by itself.
+        if (step >= 2 || id.all(Char::isDigit)) return false
+        loadAppleTvPlayback(kind, id, step + 1, startPositionMs = positionMs)
+        return true
     }
 
     fun retryAppleTvPlaybackInSd(): Boolean {
