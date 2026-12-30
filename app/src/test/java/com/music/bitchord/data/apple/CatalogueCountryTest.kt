@@ -62,8 +62,24 @@ class CatalogueCountryTest {
             listOf("browse", "catalog", "charts", "radio", "search", "suggest").forEach { assertEquals(it, "de", CatalogueCountry.of(listOf(it, "x"))) }
             listOf("home", "recommendations", "library", "storefronts", "lyrics").forEach { assertEquals(it, "", CatalogueCountry.of(listOf(it))) }
             assertEquals("de", CatalogueCountry.of(listOf("tv", "music-video", "1", "play")))
-            assertEquals("", CatalogueCountry.of(listOf("tv", "movie", "1", "play")))
-            assertEquals("de", CatalogueCountry.ofKept("page-new")); assertEquals("", CatalogueCountry.ofKept("library-albums"))
+            // TV catalogue pages follow the chosen country; playback and its sessions stay on the account's.
+            listOf("tv", "tvplus", "catalogue").forEach {
+                assertEquals(it, "de", CatalogueCountry.of(listOf("tv", it, "x")))
+            }
+            assertEquals("de", CatalogueCountry.of(listOf("tv", "tvplus", "all")))
+            assertEquals("de", CatalogueCountry.of(listOf("tv", "movie", "12345", "play")))
+            assertEquals("", CatalogueCountry.of(listOf("tv", "movie", "umc.cmc.x", "play")))
+            assertEquals("", CatalogueCountry.of(listOf("tv", "episode", "umc.cmc.x", "play")))
+            assertEquals("", CatalogueCountry.of(listOf("tv", "session", "x", "play")))
+            // Library's Apple catalogue film folders follow the chosen country; saved rows do not.
+            listOf("movies", "documentaries", "concerts", "tv-shows").forEach {
+                assertEquals(it, "de", CatalogueCountry.of(listOf("library", it)))
+            }
+            assertEquals("", CatalogueCountry.of(listOf("library", "albums")))
+            assertEquals("de", CatalogueCountry.ofKept("page-new"))
+            assertEquals("", CatalogueCountry.ofKept("library-albums"))
+            assertEquals("de", CatalogueCountry.ofKept("library-movies-100"))
+            assertEquals("de", CatalogueCountry.ofKept("tvplus-home"))
         } finally {
             com.music.bitchord.data.settings.AppSettings.run { appleCatalogueHere.value = ""; appleAccountStorefront.value = "" }
         }

@@ -86,6 +86,7 @@ class AppleLinkMappingTest {
             "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTop?genreId=34&popId=11&cc=in",
             "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopTensList?genreId=34&popId=11",
             "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopFifty?genreId=34",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewFeature?id=6467837753&cc=jp",
             "https://itunes.apple.com/in/collection/dance/id171952?fcId=6737578221&mt=14",
         ).forEach { url ->
             val home = externalHome(url)
@@ -113,6 +114,10 @@ class AppleLinkMappingTest {
         assertEquals(
             APPLE_DESTINATION_BROWSE_PREFIX + "grouping:188744:",
             externalHome("https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewGenre?id=188744&cc=in")?.browseId,
+        )
+        assertEquals(
+            APPLE_DESTINATION_BROWSE_PREFIX + "feature:6467837753:",
+            externalHome("https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewFeature?id=6467837753&cc=jp")?.browseId,
         )
     }
 

@@ -71,13 +71,32 @@ object CatalogueCountry {
     internal fun of(segments: List<String>): String = when (segments.firstOrNull()) {
         "browse", "catalog", "charts", "radio", "search", "suggest" -> now
         "home", "recommendations" -> home
-        "tv" -> if (segments.getOrNull(1) == "music-video") now else ""
+        // TV catalogue pages follow the chosen storefront. TV+ playback and
+        // its sessions stay on the account's own region (licences are tied to
+        // it), while a numeric music film is clear HLS and follows its catalogue.
+        "tv" -> {
+            val second = segments.getOrNull(1)
+            val play = segments.lastOrNull() == "play"
+            when {
+                second == "music-video" -> now
+                second == "session" -> ""
+                play && second == "movie" && segments.getOrNull(2)?.all(Char::isDigit) == true -> now
+                play -> ""
+                else -> now
+            }
+        }
+        // Library > Apple TV+ > Movies / Documentaries / Concerts are Apple
+        // Music's catalogue of films, not saved library rows.
+        "library" -> if (segments.getOrNull(1) in setOf("movies", "documentaries", "concerts", "tv-shows")) now else ""
         else -> ""
     }
 
     /** The country a kept page belongs to, by the name it is kept under. */
     internal fun ofKept(name: String): String = when {
-        name.startsWith("library-") || name.startsWith("libtracks-") || name.startsWith("tv-") -> ""
+        name.startsWith("library-movies-") || name.startsWith("library-documentaries-") ||
+            name.startsWith("library-concerts-") || name.startsWith("library-tv-shows-") -> now
+        name.startsWith("tv-") || name.startsWith("tvplus-") -> now
+        name.startsWith("library-") || name.startsWith("libtracks-") -> ""
         else -> now
     }
 

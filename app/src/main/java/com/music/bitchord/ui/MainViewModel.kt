@@ -7627,7 +7627,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         val destination = link.destination ?: return false
-        if (destination.kind !in setOf("room", "grouping", "charts", "concerts")) return false
+        if (destination.kind !in setOf("room", "grouping", "charts", "concerts", "feature")) return false
         if (destination.kind != "concerts" && destination.id.isBlank()) return false
         openAppleEditorialDestination(
             destination = destination.copy(presentation = if (radio) "radio" else "new"),

@@ -176,6 +176,14 @@ internal fun parseAppleLinkTarget(url: String?): AppleLinkTarget? {
             )
         }
     }
+    if (trimmedLower.endsWith("/viewfeature")) {
+        val featureId = param("id")
+        if (DIGITS.matches(featureId)) {
+            return AppleLinkTarget.Destination(
+                AppleEditorialDestination(kind = "feature", id = featureId),
+            )
+        }
+    }
     if (VIEW_TOP_ENDINGS.any { trimmedLower.endsWith(it) }) {
         val genreId = param("genreId")
         if (DIGITS.matches(genreId)) {
