@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">ਹੁਣੇ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="playback_channel_name">ਚੱਲ ਰਿਹਾ ਹੈ</string>
     <string name="download_notification_title">ਡਾਊਨਲੋਡ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ</string>
     <string name="cancel">ਰੱਦ ਕਰੋ</string>
-    <string name="save">ਰੱਖਿਅਤ ਕਰੋ</string>
+    <string name="save">ਸੁਰੱਖਿਅਤ ਕਰੋ</string>
     <string name="close">ਬੰਦ ਕਰੋ</string>
     <string name="back">ਵਾਪਸ ਜਾਓ</string>
     <string name="settings">ਸੈਟਿੰਗਾਂ</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">ਸਾਂਝਾ ਕਰੋ</string>
     <string name="apple_new_tab">ਨਵਾਂ</string>
     <string name="apple_library_empty">ਕੋਈ ਸੰਗੀਤ ਨਹੀਂ</string>
-    <string name="now_playing">ਹੁਣੇ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="now_playing">ਚੱਲ ਰਿਹਾ ਹੈ</string>
     <string name="selected">ਚੁਣਿਆ ਹੋਇਆ</string>
     <string name="select_all">ਸਭ ਚੁਣੋ</string>
     <string name="password">ਪਾਸਵਰਡ</string>
@@ -70,7 +70,7 @@
     <string name="queue">ਕਤਾਰ</string>
     <string name="widget_play">ਚਲਾਓ</string>
     <string name="widget_pause">ਰੋਕੋ</string>
-    <string name="widget_next">ਅੱਗੇ</string>
+    <string name="widget_next">ਅਗਲਾ</string>
     <string name="widget_previous">ਪਿੱਛੇ</string>
     <string name="widget_artwork">ਐਲਬਮ ਆਰਟ</string>
     <string name="widget_preview_artist">ਕਲਾਕਾਰ</string>
@@ -105,7 +105,7 @@
     <string name="cast_device_connected">ਕਾਸਟ</string>
     <string name="cast_stop">ਕਾਸਟ ਕਰਨਾ ਬੰਦ ਕਰੋ</string>
     <string name="mono">ਮੋਨੋ</string>
-    <string name="stereo">ਸਟੀਰਿਓ</string>
+    <string name="stereo">ਸਟੀਰੀਓ</string>
     <string name="history">ਹਿਸਟਰੀ</string>
     <string name="mobile_data">ਮੋਬਾਈਲ ਡੇਟਾ</string>
     <string name="downloaded_playlist">ਡਾਊਨਲੋਡ ਕੀਤੀ ਪਲੇਲਿਸਟ</string>
@@ -116,7 +116,7 @@
     <string name="name">ਨਾਮ</string>
     <string name="remove">ਹਟਾਓ</string>
     <string name="remove_from_playlist">ਪਲੇਲਿਸਟ ਤੋਂ ਹਟਾਓ</string>
-    <string name="save_order">ਰੱਖਿਅਤ ਕਰੋ</string>
+    <string name="save_order">ਸੁਰੱਖਿਅਤ ਕਰੋ</string>
     <string name="share">ਸਾਂਝਾ ਕਰੋ</string>
     <string name="sleep_timer">ਸਲੀਪ ਟਾਈਮਰ</string>
     <string name="undo_dislike">“ਘੱਟ ਸੁਝਾਅ ਦਿਓ” ਨੂੰ ਪਹਿਲਾਂ ਵਰਗਾ ਕਰੋ</string>
@@ -174,7 +174,7 @@
     <string name="this_month">ਇਸ ਮਹੀਨੇ</string>
     <string name="listen_together_remove">ਹਟਾਓ</string>
     <string name="listen_together_join_action">ਜੁੜੋ</string>
-    <string name="listen_together_now_playing">ਹੁਣੇ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="listen_together_now_playing">ਚੱਲ ਰਿਹਾ ਹੈ</string>
     <string name="listen_together_not_now">ਹੁਣੇ ਨਹੀਂ</string>
     <string name="listen_together_share_link">ਲਿੰਕ ਸਾਂਝਾ ਕਰੋ</string>
     <string name="flow_recent">ਹਾਲੀਆ</string>
@@ -224,7 +224,7 @@
     <string name="sound_not_selected">ਚੁਣੀ ਨਹੀਂ ਗਈ</string>
     <string name="sound_reset">ਰੀਸੈੱਟ ਕਰੋ</string>
     <string name="sound_volume">ਆਵਾਜ਼</string>
-    <string name="sound_save">ਰੱਖਿਅਤ ਕਰੋ</string>
+    <string name="sound_save">ਸੁਰੱਖਿਅਤ ਕਰੋ</string>
     <string name="sound_name">ਨਾਮ</string>
     <string name="sound_search">ਖੋਜੋ</string>
     <string name="sound_light">ਘੱਟ</string>

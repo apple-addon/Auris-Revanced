@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Sedang dimainkan</string>
+    <string name="playback_channel_name">Kini Dimainkan</string>
     <string name="download_notification_title">Memuat Turun</string>
     <string name="cancel">Batal</string>
     <string name="save">Simpan</string>
@@ -55,14 +55,14 @@
     <string name="system_log_share">Kongsi</string>
     <string name="apple_new_tab">Baharu</string>
     <string name="apple_library_empty">Tiada Muzik</string>
-    <string name="now_playing">Sedang dimainkan</string>
+    <string name="now_playing">Kini Dimainkan</string>
     <string name="selected">Dipilih</string>
     <string name="select_all">Pilih Semua</string>
     <string name="password">Kata Laluan</string>
     <string name="username">Nama Pengguna</string>
     <string name="download_now">MUAT TURUN SEKARANG</string>
     <string name="try_again">Cuba Lagi</string>
-    <string name="announcement_learn_more">Ketahui lebih lanjut</string>
+    <string name="announcement_learn_more">Ketahui Lebih Lanjut</string>
     <string name="play_next">Berikutnya</string>
     <string name="queue">Baris Gilir</string>
     <string name="widget_play">Main</string>
@@ -89,7 +89,7 @@
     <string name="add_to_queue">Tambah ke Baris Gilir</string>
     <string name="create_playlist">Cipta Senarai Main</string>
     <string name="delete">Padam</string>
-    <string name="disconnect">Putuskan sambungan</string>
+    <string name="disconnect">Putus Sambungan</string>
     <string name="dislike">Cadangkan Kurang</string>
     <string name="done">Selesai</string>
     <string name="download">Muat Turun</string>
@@ -158,9 +158,9 @@
     </plurals>
     <string name="sort_library">Isih</string>
     <string name="artist">Artis</string>
-    <string name="webdav_disconnect">Putuskan sambungan</string>
+    <string name="webdav_disconnect">Putus Sambungan</string>
     <string name="webdav_skip">Langkau</string>
-    <string name="smb_disconnect">Putuskan sambungan</string>
+    <string name="smb_disconnect">Putus Sambungan</string>
     <string name="playlist">Senarai Main</string>
     <string name="collaborate">Bekerjasama</string>
     <string name="downloading">Memuat Turun</string>
@@ -168,7 +168,7 @@
     <string name="this_month">Bulan Ini</string>
     <string name="listen_together_remove">Keluarkan</string>
     <string name="listen_together_join_action">Sertai</string>
-    <string name="listen_together_now_playing">Sedang dimainkan</string>
+    <string name="listen_together_now_playing">Kini Dimainkan</string>
     <string name="listen_together_not_now">Bukan Sekarang</string>
     <string name="listen_together_share_link">Kongsi pautan</string>
     <string name="flow_recent">Terbaharu</string>
@@ -204,7 +204,6 @@
     <string name="sound_back">Balik</string>
     <string name="sound_crossfade">Pudar Silang</string>
     <string name="sound_pause">Jeda</string>
-    <string name="sound_speaker">Pembesar suara</string>
     <string name="sound_connected">Disambung</string>
     <string name="sound_error">Ralat</string>
     <string name="sound_custom">Tersuai</string>
@@ -240,7 +239,7 @@
     <string name="ui_episodes">Episod</string>
     <string name="ui_season_x">Musim %1$s</string>
     <string name="ui_music_video">Video Muzik</string>
-    <string name="ui_in_library">dalam Pustaka</string>
+    <string name="ui_in_library">Dalam Pustaka</string>
     <string name="ui_cast_crew">Pelakon &amp; Kru</string>
     <string name="ui_information">Maklumat</string>
     <string name="ui_subtitles">Sari Kata</string>
@@ -263,9 +262,9 @@
     <string name="ui_concerts">Konsert</string>
     <string name="ui_music_videos">Video Muzik</string>
     <string name="ui_video_extras">Tambahan Video</string>
-    <string name="history_today">Hari ini</string>
+    <string name="history_today">Hari Ini</string>
     <string name="ui_view_credits">Lihat Kredit</string>
-    <string name="ui_stop">Berhenti</string>
+    <string name="ui_stop">Henti</string>
     <string name="quality_data_saver">Penjimat Data</string>
     <string name="ui_t_library_added">Ditambah ke Pustaka</string>
     <string name="ui_t_library_removed">Dikeluarkan daripada Pustaka</string>

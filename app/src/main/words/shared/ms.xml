@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">Muzik serupa akan terus dimainkan</string>
     <string name="cancel">Batal</string>
     <string name="dismiss">Ketepikan</string>
-    <string name="cast">Hantar</string>
     <string name="cast_casting">Pelakon</string>
     <string name="cast_connecting">Bersambung</string>
     <string name="clear">Kosongkan</string>
@@ -15,7 +14,7 @@
     <string name="high_quality">Kualiti Tinggi</string>
     <string name="like">Gemari</string>
     <string name="more">Lagi</string>
-    <string name="now_playing">Sedang dimainkan</string>
+    <string name="now_playing">Kini Dimainkan</string>
     <string name="open_lyrics">Lirik</string>
     <string name="pause">Jeda</string>
     <string name="play">Main</string>

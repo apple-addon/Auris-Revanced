@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">હાલમાં ચાલી રહી છે</string>
-    <string name="download_notification_title">ડાઉનલોડ થઈ રહ્યાં છે</string>
+    <string name="playback_channel_name">હમણાં પ્લે થઈ રહ્યું છે</string>
+    <string name="download_notification_title">ડાઉનલોડ થઈ રહી છે</string>
     <string name="cancel">રદ કરો</string>
-    <string name="save">સાચવો</string>
+    <string name="save">સેવ કરો</string>
     <string name="close">બંધ કરો</string>
     <string name="back">પાછળ</string>
     <string name="settings">સેટિંગ્સ</string>
-    <string name="search">શોધો</string>
+    <string name="search">સર્ચ કરો</string>
     <string name="library">લાઇબ્રેરી</string>
     <string name="home">હોમ</string>
     <string name="radio">રેડિયો</string>
-    <string name="play">ચલાવો</string>
+    <string name="play">પ્લે કરો</string>
     <string name="downloads">ડાઉનલોડ</string>
     <string name="playlists">પ્લેલિસ્ટ</string>
     <string name="new_playlist">નવું પ્લેલિસ્ટ</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">શેર કરો</string>
     <string name="apple_new_tab">નવું</string>
     <string name="apple_library_empty">કોઈ સંગીત નથી</string>
-    <string name="now_playing">હાલમાં ચાલી રહી છે</string>
+    <string name="now_playing">હમણાં પ્લે થઈ રહ્યું છે</string>
     <string name="selected">સિલેક્ટ કરેલ</string>
     <string name="select_all">તમામ સિલેક્ટ કરો</string>
     <string name="password">પાસવર્ડ</string>
@@ -68,8 +68,8 @@
     <string name="announcement_learn_more">વધુ જાણો</string>
     <string name="play_next">આગલું આ પ્લે કરો</string>
     <string name="queue">કતાર</string>
-    <string name="widget_play">ચલાવો</string>
-    <string name="widget_pause">થોભાવો</string>
+    <string name="widget_play">પ્લે કરો</string>
+    <string name="widget_pause">પૉઝ કરો</string>
     <string name="widget_next">આગળ</string>
     <string name="widget_previous">પાછળ</string>
     <string name="widget_artwork">આલ્બમ કલા</string>
@@ -98,14 +98,14 @@
     <string name="done">પૂર્ણ</string>
     <string name="download">ડાઉનલોડ કરો</string>
     <string name="downloaded">ડાઉનલોડ કરેલા</string>
-    <string name="pause">થોભાવો</string>
+    <string name="pause">પૉઝ કરો</string>
     <string name="cast_dialog_title">કાસ્ટ કરો</string>
     <string name="cast_searching">ડિવાઇસ શોધી રહ્યાં છીએ…</string>
     <string name="cast_device_connecting">કનેક્ટ થઈ રહ્યું છે</string>
     <string name="cast_device_connected">કાસ્ટિંગ</string>
     <string name="cast_stop">કાસ્ટ કરવાનું રોકો</string>
     <string name="mono">મૉનો</string>
-    <string name="stereo">સ્ટીરિઓ</string>
+    <string name="stereo">સ્ટિરીઓ</string>
     <string name="history">હિસ્ટરી</string>
     <string name="mobile_data">મોબાઇલ ડેટા</string>
     <string name="downloaded_playlist">ડાઉનલોડ કરેલી પ્લેલિસ્ટ</string>
@@ -116,7 +116,7 @@
     <string name="name">નામ</string>
     <string name="remove">કાઢી નાખો</string>
     <string name="remove_from_playlist">પ્લેલિસ્ટમાંથી કાઢી નાખો</string>
-    <string name="save_order">સાચવો</string>
+    <string name="save_order">સેવ કરો</string>
     <string name="share">શેર કરો</string>
     <string name="sleep_timer">સ્લીપ ટાઇમર</string>
     <string name="undo_dislike">ઓછું સૂચન કરો અનડૂ કરો</string>
@@ -174,7 +174,7 @@
     <string name="this_month">આ મહિને</string>
     <string name="listen_together_remove">કાઢી નાખો</string>
     <string name="listen_together_join_action">જોડાઓ</string>
-    <string name="listen_together_now_playing">હાલમાં ચાલી રહી છે</string>
+    <string name="listen_together_now_playing">હમણાં પ્લે થઈ રહ્યું છે</string>
     <string name="listen_together_not_now">અત્યારે નહિ</string>
     <string name="listen_together_share_link">લિંક શેર કરો</string>
     <string name="flow_recent">તાજેતર</string>
@@ -210,7 +210,7 @@
     <string name="sound_system_default">સિસ્ટમ ડિફૉલ્ટ</string>
     <string name="sound_back">પાછળ</string>
     <string name="sound_crossfade">ક્રૉસફેડ</string>
-    <string name="sound_pause">થોભાવો</string>
+    <string name="sound_pause">પૉઝ કરો</string>
     <string name="sound_speaker">સ્પીકર</string>
     <string name="sound_bluetooth">બ્લૂટૂથ</string>
     <string name="sound_connected">કનેક્ટ કર્યું</string>
@@ -224,9 +224,9 @@
     <string name="sound_not_selected">પસંદગી કરી નથી</string>
     <string name="sound_reset">રીસેટ કરો</string>
     <string name="sound_volume">વૉલ્યૂમ</string>
-    <string name="sound_save">સાચવો</string>
+    <string name="sound_save">સેવ કરો</string>
     <string name="sound_name">નામ</string>
-    <string name="sound_search">શોધો</string>
+    <string name="sound_search">સર્ચ કરો</string>
     <string name="sound_light">લાઇટ</string>
     <string name="sound_on">ચાલુ</string>
     <string name="sound_off">બંધ</string>

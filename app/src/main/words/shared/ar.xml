@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">سيستمر تشغيل الموسيقى المشابهة</string>
     <string name="cancel">إلغاء</string>
     <string name="dismiss">إغلاق</string>
-    <string name="cast">البث</string>
     <string name="cast_casting">يجري البث</string>
     <string name="cast_connecting">يجري الاتصال</string>
     <string name="clear">مسح</string>
@@ -17,9 +16,9 @@
     <string name="lyrics_offset_reset">إعادة تعيين</string>
     <string name="mono">قناة أحادية</string>
     <string name="more">المزيد</string>
-    <string name="now_playing">قيد التشغيل الآن</string>
+    <string name="now_playing">قيد التشغيل</string>
     <string name="open_lyrics">كلمات الأغنية</string>
-    <string name="pause">إيقاف مؤقت</string>
+    <string name="pause">توقف مؤقت</string>
     <string name="play">تشغيل</string>
     <string name="queue">قائمة الانتظار</string>
     <string name="stereo">استريو</string>

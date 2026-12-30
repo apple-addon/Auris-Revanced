@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Most játszott tartalom</string>
+    <string name="playback_channel_name">Lejátszás alatt</string>
     <string name="download_notification_title">Letöltés</string>
     <string name="cancel">Mégsem</string>
     <string name="save">Mentés</string>
@@ -57,14 +57,14 @@
     <string name="system_log_share">Megosztás</string>
     <string name="apple_new_tab">Új</string>
     <string name="apple_library_empty">Nincs zene</string>
-    <string name="now_playing">Most játszott tartalom</string>
+    <string name="now_playing">Lejátszás alatt</string>
     <string name="selected">Kijelölve</string>
     <string name="select_all">Összes kijelölése</string>
     <string name="password">Jelszó</string>
     <string name="username">Felhasználónév</string>
     <string name="download_now">LETÖLTÉS MOST</string>
     <string name="try_again">Újrapróbálkozás</string>
-    <string name="announcement_learn_more">További információ</string>
+    <string name="announcement_learn_more">Bővebben</string>
     <string name="play_next">Lejátszás következőként</string>
     <string name="queue">Lejátszási sor</string>
     <string name="widget_play">Lejátszás</string>
@@ -93,7 +93,7 @@
     <string name="add_to_queue">Hozzáadás a lejátszási sorhoz</string>
     <string name="create_playlist">Lejátszási lista létrehozása</string>
     <string name="delete">Törlés</string>
-    <string name="disconnect">Leválasztás</string>
+    <string name="disconnect">Kapcsolat bontása</string>
     <string name="dislike">Kevesebb javasolása</string>
     <string name="done">Kész</string>
     <string name="download">Letöltés</string>
@@ -137,7 +137,7 @@
         <item quantity="two">%1$d perc</item>
     </plurals>
     <string name="lyrics_share_title">Dalszöveg megosztása</string>
-    <string name="minutes">perc</string>
+    <string name="minutes">Perc</string>
     <string name="minutes_grouped_short">%1$s perc</string>
     <string name="minutes_short">%1$d perc</string>
     <plurals name="replay_minutes_unit">
@@ -163,9 +163,9 @@
     </plurals>
     <string name="sort_library">Rendezés</string>
     <string name="artist">Előadó</string>
-    <string name="webdav_disconnect">Leválasztás</string>
+    <string name="webdav_disconnect">Kapcsolat bontása</string>
     <string name="webdav_skip">Kihagyás</string>
-    <string name="smb_disconnect">Leválasztás</string>
+    <string name="smb_disconnect">Kapcsolat bontása</string>
     <string name="playlist">Lejátszási lista</string>
     <string name="collaborate">Együttműködés</string>
     <string name="downloading">Letöltés</string>
@@ -173,7 +173,7 @@
     <string name="this_month">Ez a hónap</string>
     <string name="listen_together_remove">Eltávolítás</string>
     <string name="listen_together_join_action">Csatlakozás</string>
-    <string name="listen_together_now_playing">Most játszott tartalom</string>
+    <string name="listen_together_now_playing">Lejátszás alatt</string>
     <string name="listen_together_not_now">Most nem</string>
     <string name="listen_together_share_link">Link megosztása</string>
     <string name="flow_recent">Legutóbbiak</string>
@@ -248,7 +248,7 @@
     <string name="ui_episodes">Epizódok</string>
     <string name="ui_season_x">%1$s. évad</string>
     <string name="ui_music_video">Zenei videó</string>
-    <string name="ui_in_library">a könyvtárban</string>
+    <string name="ui_in_library">A könyvtárban</string>
     <string name="ui_cast_crew">Szereplők és stáb</string>
     <string name="ui_information">Információ</string>
     <string name="ui_subtitles">Feliratok</string>

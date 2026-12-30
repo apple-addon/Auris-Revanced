@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">ಇದೀಗ ಪ್ಲೇ ಮಾಡಲಾಗುತ್ತಿದೆ</string>
+    <string name="playback_channel_name">ಈಗ ಪ್ಲೇ ಆಗುತ್ತಿರುವುದು</string>
     <string name="download_notification_title">ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ</string>
     <string name="cancel">ರದ್ದು</string>
-    <string name="save">ಉಳಿಸಿ</string>
+    <string name="save">ಸೇವ್</string>
     <string name="close">ಮುಚ್ಚಿ</string>
     <string name="back">ಹಿಂದಕ್ಕೆ</string>
     <string name="settings">ಸೆಟ್ಟಿಂಗ್ಸ್</string>
@@ -19,7 +19,7 @@
     <string name="sign_in">ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
     <string name="sign_out">ಸೈನ್ ಔಟ್ ಮಾಡಿ</string>
     <string name="retry">ಮರುಪ್ರಯತ್ನಿಸಿ</string>
-    <string name="shuffle">ಶಫಲ್ ಮಾಡಿ</string>
+    <string name="shuffle">ಶಫಲ್</string>
     <string name="more">ಇನ್ನಷ್ಟು</string>
     <string name="auto_recents">ಇತ್ತೀಚಿನ</string>
     <string name="auto_liked">ಮೆಚ್ಚಿನವುಗಳು</string>
@@ -45,7 +45,7 @@
     <string name="artists">ಕಲಾವಿದರು</string>
     <string name="albums">ಆಲ್ಬಮ್‌ಗಳು</string>
     <string name="clear">ತೆರವುಗೊಳಿಸಿ</string>
-    <string name="settings_category_audio">ಆಡಿಯೋ</string>
+    <string name="settings_category_audio">ಆಡಿಯೊ</string>
     <string name="settings_category_playback">ಪ್ಲೇಬ್ಯಾಕ್</string>
     <string name="settings_category_downloads">ಡೌನ್‌ಲೋಡ್‌ಗಳು</string>
     <string name="settings_category_now_playing">ಈಗ ಪ್ಲೇ ಆಗುತ್ತಿರುವುದು</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">ಹಂಚಿಕೊಳ್ಳಿ</string>
     <string name="apple_new_tab">ಹೊಸತು</string>
     <string name="apple_library_empty">ಯಾವುದೇ ಸಂಗೀತವಿಲ್ಲ</string>
-    <string name="now_playing">ಇದೀಗ ಪ್ಲೇ ಮಾಡಲಾಗುತ್ತಿದೆ</string>
+    <string name="now_playing">ಈಗ ಪ್ಲೇ ಆಗುತ್ತಿರುವುದು</string>
     <string name="selected">ಆಯ್ಕೆಮಾಡಲಾಗಿದೆ</string>
     <string name="select_all">ಎಲ್ಲವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ</string>
     <string name="password">ಪಾಸ್‌ವರ್ಡ್</string>
@@ -70,7 +70,7 @@
     <string name="queue">ಸರದಿ</string>
     <string name="widget_play">ಪ್ಲೇ ಮಾಡಿ</string>
     <string name="widget_pause">ವಿರಾಮಗೊಳಿಸಿ</string>
-    <string name="widget_next">ಮುಂದೆ</string>
+    <string name="widget_next">ಮುಂದಿನದು</string>
     <string name="widget_previous">ಹಿಂದಿನದು</string>
     <string name="widget_artwork">ಆಲ್ಬಮ್ ಕಲೆ</string>
     <string name="widget_preview_artist">ಕಲಾವಿದರು</string>
@@ -116,7 +116,7 @@
     <string name="name">ಹೆಸರು</string>
     <string name="remove">ತೆಗೆದುಹಾಕಿ</string>
     <string name="remove_from_playlist">ಪ್ಲೇಲಿಸ್ಟ್‌ನಿಂದ ತೆಗೆದುಹಾಕಿ</string>
-    <string name="save_order">ಉಳಿಸಿ</string>
+    <string name="save_order">ಸೇವ್</string>
     <string name="share">ಹಂಚಿಕೊಳ್ಳಿ</string>
     <string name="sleep_timer">ನಿದ್ರೆಯ ಟೈಮರ್</string>
     <string name="undo_dislike">ಕಡಿಮೆ ಸೂಚಿಸಿ ಎಂಬುದನ್ನು ಅನ್‌ಡು ಮಾಡಿ</string>
@@ -174,7 +174,7 @@
     <string name="this_month">ಈ ತಿಂಗಳು</string>
     <string name="listen_together_remove">ತೆಗೆದುಹಾಕಿ</string>
     <string name="listen_together_join_action">ಸೇರಿಕೊಳ್ಳಿ</string>
-    <string name="listen_together_now_playing">ಇದೀಗ ಪ್ಲೇ ಮಾಡಲಾಗುತ್ತಿದೆ</string>
+    <string name="listen_together_now_playing">ಈಗ ಪ್ಲೇ ಆಗುತ್ತಿರುವುದು</string>
     <string name="listen_together_not_now">ಈಗ ಬೇಡ</string>
     <string name="listen_together_share_link">ಲಿಂಕ್ ಹಂಚಿರಿ</string>
     <string name="flow_recent">ಇತ್ತೀಚಿನ</string>
@@ -224,7 +224,7 @@
     <string name="sound_not_selected">ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ</string>
     <string name="sound_reset">ರೀಸೆಟ್ ಮಾಡಿ</string>
     <string name="sound_volume">ವಾಲ್ಯೂಮ್</string>
-    <string name="sound_save">ಉಳಿಸಿ</string>
+    <string name="sound_save">ಸೇವ್</string>
     <string name="sound_name">ಹೆಸರು</string>
     <string name="sound_search">ಹುಡುಕಿ</string>
     <string name="sound_light">ಸ್ವಲ್ಪ</string>

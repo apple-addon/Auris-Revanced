@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Nyt toistetaan</string>
+    <string name="playback_channel_name">Toistossa nyt</string>
     <string name="download_notification_title">Ladataan</string>
     <string name="cancel">Kumoa</string>
     <string name="save">Tallenna</string>
@@ -54,16 +54,16 @@
     <string name="connected">Yhdistetty</string>
     <string name="system_log_copy">Kopioi</string>
     <string name="system_log_share">Jaa</string>
-    <string name="apple_new_tab">Uusi</string>
+    <string name="apple_new_tab">Uutta</string>
     <string name="apple_library_empty">Ei musiikkia</string>
-    <string name="now_playing">Nyt toistetaan</string>
+    <string name="now_playing">Toistossa nyt</string>
     <string name="selected">Valittu</string>
     <string name="select_all">Valitse kaikki</string>
     <string name="password">Salasana</string>
     <string name="username">Käyttäjätunnus</string>
     <string name="download_now">LATAA NYT</string>
     <string name="try_again">Yritä uudelleen</string>
-    <string name="announcement_learn_more">Lue lisää</string>
+    <string name="announcement_learn_more">Lisätietoja</string>
     <string name="play_next">Toista seuraavaksi</string>
     <string name="queue">Jono</string>
     <string name="widget_play">Toista</string>
@@ -97,7 +97,7 @@
     <string name="download">Lataa</string>
     <string name="downloaded">Ladattu</string>
     <string name="pause">Keskeytä</string>
-    <string name="cast_dialog_title">Striimaus</string>
+    <string name="cast_dialog_title">Striimaa</string>
     <string name="cast_searching">Haetaan laitteita…</string>
     <string name="cast_device_connecting">Yhdistetään</string>
     <string name="cast_device_connected">Lähetys</string>
@@ -168,7 +168,7 @@
     <string name="this_month">Tässä kuussa</string>
     <string name="listen_together_remove">Poista</string>
     <string name="listen_together_join_action">Liity</string>
-    <string name="listen_together_now_playing">Nyt toistetaan</string>
+    <string name="listen_together_now_playing">Toistossa nyt</string>
     <string name="listen_together_not_now">Ei nyt</string>
     <string name="listen_together_share_link">Jaa linkki</string>
     <string name="flow_recent">Äskeiset</string>
@@ -217,7 +217,7 @@
     <string name="sound_volume">Äänenvoimakkuus</string>
     <string name="sound_save">Tallenna</string>
     <string name="sound_name">Nimi</string>
-    <string name="sound_search">Haku</string>
+    <string name="sound_search">Etsi</string>
     <string name="sound_light">Vaalea</string>
     <string name="sound_on">Päällä</string>
     <string name="sound_off">Pois</string>
@@ -229,7 +229,6 @@
     <string name="sound_reduce_now_playing_motion">Vähennä Toistossa nyt -liikettä</string>
     <string name="sound_header_library">Kirjasto</string>
     <string name="sound_header_streaming">Striimaus</string>
-    <string name="ui_connect">Yhdistä</string>
     <string name="ui_start_listening">Aloita kuuntelu</string>
     <string name="ui_continue">Jatka</string>
     <string name="ui_anyone_with_the_link_can_join">Kaikki, joilla on linkki, voivat liittyä</string>
@@ -241,7 +240,7 @@
     <string name="ui_episodes">Jaksot</string>
     <string name="ui_season_x">%1$s. kausi</string>
     <string name="ui_music_video">Musiikkivideo</string>
-    <string name="ui_in_library">kirjastossa</string>
+    <string name="ui_in_library">Kirjastossa</string>
     <string name="ui_cast_crew">Näyttelijät ja tekijät</string>
     <string name="ui_information">Tietoja</string>
     <string name="ui_subtitles">Tekstitys</string>

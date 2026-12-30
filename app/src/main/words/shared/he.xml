@@ -97,7 +97,7 @@
     <string name="this_phone">הטלפון הזה</string>
     <string name="this_device">המכשיר הזה</string>
     <string name="albums">אלבומים</string>
-    <string name="artists">אמנים</string>
+    <string name="artists">אומנים</string>
     <string name="card_plays_format">%1$s השמעות</string>
     <string name="card_songs_format">%1$s שירים</string>
     <string name="card_views_format">%1$s צפיות</string>
@@ -208,7 +208,7 @@
     <string name="library_extras">תוספות</string>
     <string name="library_local">מקומי</string>
     <string name="apple_title_top_picks_for_you">הבחירות שלנו בשבילכם</string>
-    <string name="apple_title_made_for_you">נוצר בשבילכם</string>
+    <string name="apple_title_made_for_you">במיוחד בשבילך</string>
     <string name="apple_title_recently_played">הושמעו לאחרונה</string>
     <string name="apple_title_recently_added">נוספו לאחרונה</string>
     <string name="apple_title_new_releases_for_you">חדשים בשבילכם</string>
@@ -228,8 +228,8 @@
     <string name="apple_title_top_playlists">פלייליסטים מובילים</string>
     <string name="apple_title_top_music_videos">קליפים מובילים</string>
     <string name="apple_title_top_videos">סרטונים מובילים</string>
-    <string name="apple_title_top_results">תוצאות מובילות</string>
-    <string name="apple_title_top_charts">מצעדים</string>
+    <string name="apple_title_top_results">התוצאות הראשונות</string>
+    <string name="apple_title_top_charts">המובילים</string>
     <string name="apple_title_latest_songs">השירים האחרונים</string>
     <string name="apple_title_best_new_songs">השירים החדשים הטובים ביותר</string>
     <string name="apple_title_new_music">מוזיקה חדשה</string>
@@ -243,13 +243,13 @@
     <string name="apple_title_music_videos">קליפים</string>
     <string name="apple_title_playlists">פלייליסטים</string>
     <string name="apple_title_artist_playlists">פלייליסטים של האמן</string>
-    <string name="apple_title_similar_artists">אמנים דומים</string>
+    <string name="apple_title_similar_artists">אומנים דומים</string>
     <string name="apple_title_songs">שירים</string>
-    <string name="apple_title_artists">אמנים</string>
+    <string name="apple_title_artists">אומנים</string>
     <string name="apple_title_stations">תחנות</string>
     <string name="apple_title_related">קשורים</string>
     <string name="apple_title_related_albums">אלבומים קשורים</string>
-    <string name="apple_title_you_might_also_like">אולי תאהבו גם</string>
+    <string name="apple_title_you_might_also_like">אולי גם ימצא חן בעיניך</string>
     <string name="apple_title_now_in_spatial_audio">עכשיו בשמע מרחבי</string>
     <string name="apple_title_coming_soon">בקרוב</string>
     <string name="apple_title_browse_by_category">עיון לפי קטגוריה</string>
@@ -264,7 +264,7 @@
     <string name="apple_title_updated_playlist">פלייליסט מעודכן</string>
     <string name="apple_title_new_album">אלבום חדש</string>
     <string name="apple_title_listen_now">להאזנה עכשיו</string>
-    <string name="apple_title_more_by">עוד מאת %1$s</string>
+    <string name="apple_title_more_by">עוד דברים של %1$s</string>
     <string name="apple_title_more_from">עוד מתוך %1$s</string>
     <string name="apple_title_more_like">עוד כמו %1$s</string>
     <string name="seek_forward">%1$d שניות קדימה</string>
@@ -277,8 +277,8 @@
     <string name="apple_title_videos">סרטונים</string>
     <string name="apple_title_curators">אוצרים</string>
     <string name="apple_title_curator">אוצר</string>
-    <string name="apple_title_genres">ז׳אנרים</string>
-    <string name="apple_title_genre">ז׳אנר</string>
+    <string name="apple_title_genres">סגנונות</string>
+    <string name="apple_title_genre">סגנון</string>
     <string name="apple_title_podcasts">פודקאסטים</string>
     <string name="apple_title_podcast">פודקאסט</string>
     <string name="apple_title_episode">פרק</string>

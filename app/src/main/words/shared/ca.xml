@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">Es continuarà reproduint música similar</string>
     <string name="cancel">Cancel·la</string>
     <string name="dismiss">Ignora</string>
-    <string name="cast">Emet</string>
     <string name="cast_casting">Emissió</string>
     <string name="cast_connecting">Connectant‑se</string>
     <string name="clear">Esborra</string>
@@ -17,7 +16,7 @@
     <string name="lossless">Sense pèrdua</string>
     <string name="lyrics_offset_reset">Restableix</string>
     <string name="more">Més</string>
-    <string name="now_playing">S\'està reproduint</string>
+    <string name="now_playing">Ara sona</string>
     <string name="open_lyrics">Lletra</string>
     <string name="pause">Posa en pausa</string>
     <string name="play">Reprodueix</string>

@@ -13,7 +13,7 @@
     <string name="close">Fechar</string>
     <string name="back">Voltar</string>
     <string name="settings">Configurações</string>
-    <string name="search">Pesquisar</string>
+    <string name="search">Buscar</string>
     <string name="clear_search">Limpar pesquisa</string>
     <string name="library">Biblioteca</string>
     <string name="home">Início</string>
@@ -101,7 +101,7 @@
     <string name="provider_square_cover_colours_subtitle">A capa quadrada ganha o mesmo fundo da capa em tela cheia. Desligado usa as cores da própria capa.</string>
     <string name="provider_apple_page_palette">Cores de página do Apple Music</string>
     <string name="provider_apple_page_palette_subtitle">Usa páginas e degradês da Apple com as cores da capa. Desligado usa as cores do Appix.</string>
-    <string name="apple_new_tab">Novo</string>
+    <string name="apple_new_tab">Novidades</string>
     <string name="apple_library_empty">Sem música</string>
     <string name="apple_library_empty_playlists">Nenhuma playlist na sua biblioteca do Apple Music</string>
     <string name="apple_library_search_in">Buscar em %1$s</string>

@@ -101,7 +101,7 @@
     <string name="provider_square_cover_colours_subtitle">La portada cuadrada tiene el mismo fondo que la portada a pantalla completa. Desactivado usa los colores de la propia portada.</string>
     <string name="provider_apple_page_palette">Colores de página de Apple Music</string>
     <string name="provider_apple_page_palette_subtitle">Usa páginas y degradados de Apple teñidos con la portada. Desactivado usa los colores de Appix.</string>
-    <string name="apple_new_tab">Nuevo</string>
+    <string name="apple_new_tab">Novedades</string>
     <string name="apple_library_empty">Sin música</string>
     <string name="apple_library_empty_playlists">No hay listas en tu biblioteca de Apple Music</string>
     <string name="apple_library_search_in">Buscar en %1$s</string>

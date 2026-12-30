@@ -55,7 +55,7 @@
     <string name="connected">연결됨</string>
     <string name="system_log_copy">복사</string>
     <string name="system_log_share">공유</string>
-    <string name="apple_new_tab">신규</string>
+    <string name="apple_new_tab">새로운 음악</string>
     <string name="apple_library_empty">음악 없음</string>
     <string name="now_playing">지금 재생 중</string>
     <string name="selected">선택됨</string>
@@ -65,11 +65,11 @@
     <string name="download_now">지금 다운로드</string>
     <string name="try_again">다시 시도하기</string>
     <string name="announcement_ok">확인</string>
-    <string name="announcement_learn_more">자세히 알아보기</string>
+    <string name="announcement_learn_more">더\u00a0알아보기</string>
     <string name="play_next">이어서 재생</string>
     <string name="queue">대기 목록</string>
     <string name="widget_play">재생</string>
-    <string name="widget_pause">일시중지</string>
+    <string name="widget_pause">일시 정지</string>
     <string name="widget_next">다음</string>
     <string name="widget_previous">이전</string>
     <string name="widget_artwork">앨범아트</string>
@@ -99,7 +99,7 @@
     <string name="done">완료</string>
     <string name="download">다운로드</string>
     <string name="downloaded">다운로드됨</string>
-    <string name="pause">일시중지</string>
+    <string name="pause">일시 정지</string>
     <string name="cast_dialog_title">전송</string>
     <string name="cast_searching">기기 검색 중…</string>
     <string name="cast_device_connecting">연결 중</string>
@@ -115,7 +115,7 @@
     <string name="song_added_to_playlist">플레이리스트에 추가됨</string>
     <string name="like">즐겨찾기</string>
     <string name="name">이름</string>
-    <string name="remove">삭제</string>
+    <string name="remove">제거</string>
     <string name="remove_from_playlist">플레이리스트에서 제거</string>
     <string name="save_order">저장</string>
     <string name="share">공유</string>
@@ -211,7 +211,7 @@
     <string name="sound_system_default">시스템 기본</string>
     <string name="sound_back">뒤로</string>
     <string name="sound_crossfade">크로스페이드</string>
-    <string name="sound_pause">일시중지</string>
+    <string name="sound_pause">일시 정지</string>
     <string name="sound_speaker">스피커</string>
     <string name="sound_bluetooth">블루투스</string>
     <string name="sound_connected">연결됨</string>
@@ -240,7 +240,6 @@
     <string name="sound_reduce_now_playing_motion">‘지금 재생 중’ 모션 줄이기</string>
     <string name="sound_header_library">보관함</string>
     <string name="sound_header_streaming">스트리밍</string>
-    <string name="ui_connect">연결</string>
     <string name="ui_start_listening">듣기 시작</string>
     <string name="ui_continue">계속</string>
     <string name="ui_anyone_with_the_link_can_join">링크를 가진 누구나 참여할 수 있음</string>
@@ -277,7 +276,7 @@
     <string name="ui_video_extras">비디오 Extras</string>
     <string name="history_today">오늘</string>
     <string name="ui_view_credits">크레딧 보기</string>
-    <string name="ui_stop">중지</string>
+    <string name="ui_stop">중단</string>
     <string name="quality_data_saver">데이터 세이버</string>
     <string name="ui_t_library_added">보관함에 추가됨</string>
     <string name="ui_t_library_removed">보관함에서 제거됨</string>

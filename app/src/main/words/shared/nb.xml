@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">Lignende musikk fortsetter å spille</string>
     <string name="cancel">Avbryt</string>
     <string name="dismiss">Lukk</string>
-    <string name="cast">Rollebesetning</string>
     <string name="cast_connecting">Kobler til</string>
     <string name="clear">Fjern</string>
     <string name="data_saver">Datasparing</string>
@@ -16,7 +15,6 @@
     <string name="more">Mer</string>
     <string name="now_playing">Spilles nå</string>
     <string name="open_lyrics">Sangtekst</string>
-    <string name="pause">Sett på pause</string>
     <string name="play">Spill av</string>
     <string name="queue">Kø</string>
     <string name="widget_next">Neste</string>

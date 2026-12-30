@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Přehrává se</string>
+    <string name="playback_channel_name">Právě hraje</string>
     <string name="download_notification_title">Stahování</string>
     <string name="cancel">Zrušit</string>
     <string name="save">Uložit</string>
@@ -55,9 +55,9 @@
     <string name="connected">Připojeno</string>
     <string name="system_log_copy">Kopírovat</string>
     <string name="system_log_share">Sdílet</string>
-    <string name="apple_new_tab">Nový</string>
+    <string name="apple_new_tab">Novinky</string>
     <string name="apple_library_empty">Žádná hudba</string>
-    <string name="now_playing">Přehrává se</string>
+    <string name="now_playing">Právě hraje</string>
     <string name="selected">Vybráno</string>
     <string name="select_all">Vybrat vše</string>
     <string name="password">Heslo</string>
@@ -65,11 +65,11 @@
     <string name="download_now">STÁHNOUT TEĎ</string>
     <string name="try_again">Zkusit znovu</string>
     <string name="announcement_learn_more">Další informace</string>
-    <string name="play_next">Přehrát nadcházející</string>
+    <string name="play_next">Přehrát jako další</string>
     <string name="queue">Fronta</string>
     <string name="widget_play">Přehrát</string>
     <string name="widget_pause">Pozastavit</string>
-    <string name="widget_next">Další</string>
+    <string name="widget_next">Dále</string>
     <string name="widget_previous">Předchozí</string>
     <string name="widget_artwork">Obal alba</string>
     <string name="widget_preview_artist">Umělec</string>
@@ -172,7 +172,7 @@
     <string name="this_month">Tento měsíc</string>
     <string name="listen_together_remove">Odstranit</string>
     <string name="listen_together_join_action">Připojit se</string>
-    <string name="listen_together_now_playing">Přehrává se</string>
+    <string name="listen_together_now_playing">Právě hraje</string>
     <string name="listen_together_not_now">Teď ne</string>
     <string name="listen_together_share_link">Sdílet odkaz</string>
     <string name="flow_recent">Historie</string>
@@ -233,7 +233,6 @@
     <string name="sound_reduce_now_playing_motion">Omezit pohyb na obrazovce Právě hraje</string>
     <string name="sound_header_library">Knihovna</string>
     <string name="sound_header_streaming">Streamování</string>
-    <string name="ui_connect">Připojit</string>
     <string name="ui_start_listening">Začít poslouchat</string>
     <string name="ui_continue">Pokračovat</string>
     <string name="ui_anyone_with_the_link_can_join">Připojit se může kdokoli, kdo má odkaz</string>
@@ -245,7 +244,7 @@
     <string name="ui_episodes">Díly</string>
     <string name="ui_season_x">Řada %1$s</string>
     <string name="ui_music_video">Hudební video</string>
-    <string name="ui_in_library">v\u00a0knihovně</string>
+    <string name="ui_in_library">V\u00a0knihovně</string>
     <string name="ui_cast_crew">Herci a\u00a0štáb</string>
     <string name="ui_information">Informace</string>
     <string name="ui_subtitles">Titulky</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Upravo svira</string>
+    <string name="playback_channel_name">Izvodi se</string>
     <string name="download_notification_title">Preuzimanje</string>
     <string name="cancel">Poništi</string>
     <string name="save">Spremi</string>
@@ -44,7 +44,7 @@
     <string name="artists">Izvođači</string>
     <string name="albums">Albumi</string>
     <string name="clear">Očisti</string>
-    <string name="settings_category_audio">Audiozapis</string>
+    <string name="settings_category_audio">Zvuk</string>
     <string name="settings_category_playback">Reprodukcija</string>
     <string name="settings_category_downloads">Preuzimanja</string>
     <string name="settings_category_now_playing">Izvodi se</string>
@@ -56,16 +56,15 @@
     <string name="system_log_share">Dijeli</string>
     <string name="apple_new_tab">Novo</string>
     <string name="apple_library_empty">Bez glazbe</string>
-    <string name="now_playing">Upravo svira</string>
+    <string name="now_playing">Izvodi se</string>
     <string name="selected">Odabrano</string>
     <string name="select_all">Označi sve</string>
     <string name="password">Lozinka</string>
     <string name="username">Korisničko ime</string>
     <string name="download_now">PREUZMI SAD</string>
-    <string name="try_again">Pokušajte ponovno</string>
-    <string name="announcement_ok">U redu</string>
+    <string name="try_again">Pokušaj ponovno</string>
     <string name="announcement_learn_more">Saznajte više</string>
-    <string name="play_next">Sljedeće</string>
+    <string name="play_next">Reproduciraj sljedeće</string>
     <string name="queue">Redoslijed</string>
     <string name="widget_play">Reproduciraj</string>
     <string name="widget_pause">Pauza</string>
@@ -92,7 +91,7 @@
     <string name="add_to_queue">Dodaj u redoslijed</string>
     <string name="create_playlist">Izradite listu</string>
     <string name="delete">Obriši</string>
-    <string name="disconnect">Prekini vezu</string>
+    <string name="disconnect">Odspoji</string>
     <string name="dislike">Predlaži manje</string>
     <string name="done">Gotovo</string>
     <string name="download">Preuzmi</string>
@@ -133,7 +132,7 @@
         <item quantity="two">%1$d min</item>
     </plurals>
     <string name="lyrics_share_title">Dijeli stihove</string>
-    <string name="minutes">min</string>
+    <string name="minutes">Min</string>
     <plurals name="replay_minutes_unit">
         <item quantity="few">%1$s min</item>
         <item quantity="many">%1$s min</item>
@@ -157,9 +156,9 @@
     </plurals>
     <string name="sort_library">Kriterij razvrstavanja</string>
     <string name="artist">Izvođač</string>
-    <string name="webdav_disconnect">Prekini vezu</string>
+    <string name="webdav_disconnect">Odspoji</string>
     <string name="webdav_skip">Preskoči</string>
-    <string name="smb_disconnect">Prekini vezu</string>
+    <string name="smb_disconnect">Odspoji</string>
     <string name="playlist">Lista</string>
     <string name="collaborate">Suradnja</string>
     <string name="downloading">Preuzimanje</string>
@@ -167,7 +166,7 @@
     <string name="this_month">Ovaj mjesec</string>
     <string name="listen_together_remove">Ukloni</string>
     <string name="listen_together_join_action">Pridruži se</string>
-    <string name="listen_together_now_playing">Upravo svira</string>
+    <string name="listen_together_now_playing">Izvodi se</string>
     <string name="listen_together_not_now">Ne sad</string>
     <string name="listen_together_share_link">Podijeli vezu</string>
     <string name="flow_recent">Povijest</string>
@@ -192,7 +191,6 @@
     <string name="addon_copy">Kopiraj</string>
     <string name="sound_default">Standardno</string>
     <string name="sound_close">Zatvori</string>
-    <string name="sound_ok">U redu</string>
     <string name="sound_cancel">Poništi</string>
     <string name="sound_none">Ništa</string>
     <string name="sound_delete_profile">Obrisati profil?</string>
@@ -240,7 +238,7 @@
     <string name="ui_episodes">Epizode</string>
     <string name="ui_season_x">Sezona %1$s</string>
     <string name="ui_music_video">Glazbeni spot</string>
-    <string name="ui_in_library">u medijateci</string>
+    <string name="ui_in_library">U medijateci</string>
     <string name="ui_cast_crew">Glumci i članovi ekipe</string>
     <string name="ui_information">Informacije</string>
     <string name="ui_subtitles">Titlovi</string>
@@ -283,7 +281,6 @@
     </plurals>
     <string name="ui_acc_playing_now">Izvodi se</string>
     <string name="ui_acc_switch">Prekidač</string>
-    <string name="ui_acc_ok">U redu</string>
     <string name="ui_acc_remove_x">Ukloni %1$s</string>
     <string name="concerts_your_city">Koncerti u blizini</string>
     <string name="messages">Poruke</string>

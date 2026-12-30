@@ -15,8 +15,8 @@
     <string name="settings">Einstellungen</string>
     <string name="search">Suchen</string>
     <string name="clear_search">Suche löschen</string>
-    <string name="library">Bibliothek</string>
-    <string name="home">Start</string>
+    <string name="library">Mediathek</string>
+    <string name="home">Startseite</string>
     <string name="radio">Radio</string>
     <string name="play">Wiedergabe</string>
     <string name="downloads">Downloads</string>
@@ -48,15 +48,15 @@
     <string name="auto_unavailable_title">Inhalt nicht verfügbar</string>
     <string name="auto_unavailable_subtitle">Öffne den Ordner neu und versuch es noch einmal</string>
     <string name="add_to_playlist">Zur Playlist hinzufügen</string>
-    <string name="add_to_library">Zur Bibliothek hinzufügen</string>
-    <string name="remove_from_library">Aus Bibliothek entfernen</string>
+    <string name="add_to_library">Zur Mediathek hinzufügen</string>
+    <string name="remove_from_library">Aus Mediathek entfernen</string>
     <string name="subscribe">Abonnieren</string>
     <string name="unsubscribe">Abo beenden</string>
     <string name="download_all">Alle herunterladen</string>
     <string name="top_songs">Meistgehörte Songs</string>
     <string name="suggested">Vorschläge</string>
-    <string name="songs">Songs</string>
-    <string name="artists">Künstler</string>
+    <string name="songs">Titel</string>
+    <string name="artists">Künstler:innen</string>
     <string name="albums">Alben</string>
     <string name="clear">Löschen</string>
     <string name="settings_search_hint">Einstellungen durchsuchen</string>
@@ -103,7 +103,7 @@
     <string name="provider_apple_page_palette_subtitle">Seiten und Verläufe in Cover-Farben wie bei Apple. Aus nutzt die eigenen Farben von Appix.</string>
     <string name="apple_new_tab">Neu</string>
     <string name="apple_library_empty">Keine Musik</string>
-    <string name="apple_library_empty_playlists">Keine Playlists in deiner Apple Music-Bibliothek</string>
+    <string name="apple_library_empty_playlists">Keine Playlists in deiner Apple Music-Mediathek</string>
     <string name="apple_library_search_in">In %1$s suchen</string>
     <string name="apple_request_rejected">Apple Music hat die Anfrage abgelehnt. Prüfe die Sitzung des Apple Music-Addons und versuch es noch einmal.</string>
     <string name="apple_destination_unsupported">Dieses Ziel von Apple Music wird hier nicht unterstützt</string>
@@ -374,7 +374,7 @@
     <string name="starting">Wird gestartet</string>
     <string name="shared_link">Geteilter Link</string>
     <string name="nothing_downloading">Nichts wird heruntergeladen</string>
-    <string name="library_empty">Noch nichts in deiner Bibliothek</string>
+    <string name="library_empty">Noch nichts in deiner Mediathek</string>
     <string name="history_empty">Noch nichts gespielt</string>
     <string name="no_results">Keine Ergebnisse\nPrüfe die Schreibweise oder versuche andere Wörter.</string>
     <string name="downloaded_playlist_empty">Von dieser Playlist ist nichts mehr auf diesem Gerät vorhanden</string>
@@ -692,7 +692,7 @@
     <string name="cached_songs_subtitle">Songs von YouTube im Song-Cache</string>
     <string name="cached_songs_empty">Noch keine zwischengespeicherten Songs. Songs, die du von YouTube abspielst, erscheinen hier.</string>
     <string name="show_cache_folder">Ordner für zwischengespeicherte Songs anzeigen</string>
-    <string name="show_cache_folder_subtitle">Fügt der Bibliothek einen Ordner mit den YouTube-Songs im Song-Cache hinzu</string>
+    <string name="show_cache_folder_subtitle">Fügt der Mediathek einen Ordner mit den YouTube-Songs im Song-Cache hinzu</string>
     <string name="song_cache_unlimited">Unbegrenzt</string>
     <string name="song_cache_unlimited_subtitle">Kein Limit. Zwischengespeicherte Audiodaten können wachsen, bis dein Speicher voll ist.</string>
     <string name="clear_song_cache_title">Song-Cache leeren?</string>
@@ -1516,7 +1516,7 @@
     <string name="sound_graphics_preset">Grafik-Voreinstellung</string>
     <string name="sound_backup_and_restore">Sichern &amp; Wiederherstellen</string>
     <string name="sound_header_cache">Cache</string>
-    <string name="sound_header_library">Bibliothek</string>
+    <string name="sound_header_library">Mediathek</string>
     <string name="sound_hide_music">Musik ausblenden</string>
     <string name="sound_troubleshooting">Fehlerbehebung</string>
     <string name="sound_header_streaming">Streaming</string>
@@ -1532,9 +1532,9 @@
     <string name="ui_this_phone_drops_x_of_its_frames_on_this_pag">Dieses Handy verliert auf dieser Seite %1$d%% seiner Bilder. Milchglas sieht ähnlich aus und braucht weniger.</string>
     <string name="ui_solid">Deckend</string>
     <string name="ui_looking_for_a_record">Suche nach einem Album …</string>
-    <string name="ui_connect_them_for_your_own_library_and_likes">Verbinde sie für deine eigene Bibliothek und Favoriten. Das geht auch später in den Einstellungen.</string>
+    <string name="ui_connect_them_for_your_own_library_and_likes">Verbinde sie für deine eigene Mediathek und Favoriten. Das geht auch später in den Einstellungen.</string>
     <string name="ui_signed_in_as_x">Angemeldet als %1$s</string>
-    <string name="ui_sign_in_for_your_library_likes_and_history">Melde dich an für Bibliothek, Favoriten und Verlauf</string>
+    <string name="ui_sign_in_for_your_library_likes_and_history">Melde dich an für Mediathek, Favoriten und Verlauf</string>
     <string name="ui_sign_in_for_your_playlists_and_saved_songs">Melde dich an für Playlists und gespeicherte Songs</string>
     <string name="ui_connect">Verbinden</string>
     <string name="ui_you_re_all_set">Alles bereit</string>
@@ -1602,7 +1602,7 @@
     <string name="ui_no_episodes_are_available_for_this_account">Für dieses Konto sind keine Folgen verfügbar.</string>
     <string name="ui_music_video">Musikvideo</string>
     <string name="ui_this_music_video_cannot_be_played">Dieses Musikvideo kann nicht abgespielt werden.</string>
-    <string name="ui_in_library">In der Bibliothek</string>
+    <string name="ui_in_library">In der Mediathek</string>
     <string name="ui_cast_crew">Besetzung &amp; Team</string>
     <string name="ui_related">Ähnlich</string>
     <string name="ui_information">Informationen</string>
@@ -1671,7 +1671,7 @@
     <string name="ui_when_opened">Beim Öffnen</string>
     <string name="ui_allow_access">Zugriff erlauben</string>
     <string name="ui_bring_your_playlists">Hol deine Playlists</string>
-    <string name="ui_from_spotify_youtube_music_apple_music_jiosa">Von Spotify, YouTube Music, Apple Music, JioSaavn oder Deezer. Jeder Song wird in Apple Music gesucht und in deine Bibliothek gelegt.</string>
+    <string name="ui_from_spotify_youtube_music_apple_music_jiosa">Von Spotify, YouTube Music, Apple Music, JioSaavn oder Deezer. Jeder Song wird in Apple Music gesucht und in deine Mediathek gelegt.</string>
     <string name="ui_paste_a_playlist_link">Playlist-Link einfügen</string>
     <string name="ui_paste">Einfügen</string>
     <string name="ui_bring_it_over">Übernehmen</string>
@@ -1682,8 +1682,8 @@
     <string name="ui_reading_the_playlist">Playlist wird gelesen …</string>
     <string name="ui_x_of_x_songs_looked_up">%1$d von %2$d Songs gesucht</string>
     <string name="ui_stopped_after_x_songs">Nach %1$d Songs gestoppt</string>
-    <string name="ui_x_songs_in_your_library_x_not_in_apple_music">%1$d Songs in deiner Bibliothek, %2$d nicht in Apple Music</string>
-    <string name="ui_x_songs_in_your_library">%1$d Songs in deiner Bibliothek</string>
+    <string name="ui_x_songs_in_your_library_x_not_in_apple_music">%1$d Songs in deiner Mediathek, %2$d nicht in Apple Music</string>
+    <string name="ui_x_songs_in_your_library">%1$d Songs in deiner Mediathek</string>
     <string name="ui_x_playlists">%1$d Playlists</string>
     <string name="ui_check_x_songs">%1$d Songs prüfen</string>
     <string name="ui_see_what_is_missing">Ansehen, was fehlt</string>
@@ -1706,7 +1706,7 @@
     <string name="plans_start_now">Jetzt starten</string>
     <string name="plans_free_days">%1$d Tage gratis. Keine Zahlung nötig.</string>
     <string name="plans_trial_ready">Deine Gratistage sind bereit. Verknüpfe Apple Music in der Übersicht, um zu beginnen.</string>
-    <string name="ui_one_song_in_library">1 Song in deiner Bibliothek</string>
+    <string name="ui_one_song_in_library">1 Song in deiner Mediathek</string>
     <string name="ui_check_one_song">1 Song prüfen</string>
     <string name="ui_bring_one_playlist">1 Playlist übernehmen</string>
     <string name="playlist_deleted">Playlist gelöscht</string>
@@ -1716,14 +1716,14 @@
     <string name="ui_q_dolby">Atmos, wo ein Song es hat, sonst Lossless</string>
     <string name="ui_q_small_file">AAC 256 kbps, braucht am wenigsten Platz</string>
     <string name="ui_q_lossless_file">Bis 24 Bit/192 kHz; Hi-Res-Songs sind größer</string>
-    <string name="ui_t_radio_added">Zu Radio in deiner Bibliothek hinzugefügt</string>
+    <string name="ui_t_radio_added">Zu Radio in deiner Mediathek hinzugefügt</string>
     <string name="ui_t_radio_removed">Aus Radio entfernt</string>
     <string name="ui_t_videos_added">Zu Filme und Videos hinzugefügt</string>
     <string name="ui_t_videos_removed">Aus Filme und Videos entfernt</string>
     <string name="ui_t_image_too_big">Das Bild ist nicht lesbar oder größer als 30 MB</string>
     <string name="ui_t_pin_limit">Du kannst bis zu %1$s Dinge anpinnen</string>
-    <string name="ui_t_library_added">Zu deiner Bibliothek hinzugefügt</string>
-    <string name="ui_t_library_removed">Aus deiner Bibliothek entfernt</string>
+    <string name="ui_t_library_added">Zu deiner Mediathek hinzugefügt</string>
+    <string name="ui_t_library_removed">Aus deiner Mediathek entfernt</string>
     <string name="ui_t_library_refused">Apple Music hat die Änderung nicht angenommen. Versuch es noch einmal.</string>
     <string name="shortcut_resume">Weiterhören</string>
     <string name="preset_light">Hell</string>
@@ -1808,7 +1808,7 @@
     <string name="ui_s_lyr_red">Zeiten von Apple zu jeder Aufnahme, Silbe für Silbe</string>
     <string name="ui_s_lyr_pax">Zeiten von Apple Music, Wort für Wort</string>
     <string name="ui_s_lyr_lib">Nur ganze Zeilen, dafür immer da</string>
-    <string name="saved_to_apple_library">In deiner Apple Music-Bibliothek gespeichert</string>
+    <string name="saved_to_apple_library">In deiner Apple Music-Mediathek gespeichert</string>
     <string name="hour_of_day">%1$s %2$d</string>
     <string name="preset_custom">Eigene</string>
     <string name="sound_x_resampler_off">Resampler: umgangen</string>
@@ -2001,8 +2001,8 @@
         <item quantity="other">%1$d Songs werden hochgeladen</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d Song</item>
-        <item quantity="other">%1$d Songs</item>
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="other">%1$d Titel</item>
@@ -2084,8 +2084,8 @@
         <item quantity="other">%1$s Wiedergaben</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s Song</item>
-        <item quantity="other">%1$s Songs</item>
+        <item quantity="one">%1$s Titel</item>
+        <item quantity="other">%1$s Titel</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">%1$d Monat Hörverlauf</item>

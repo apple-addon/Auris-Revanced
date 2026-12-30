@@ -15,7 +15,7 @@
     <string name="settings">การตั้งค่า</string>
     <string name="search">ค้นหา</string>
     <string name="clear_search">ล้างการค้นหา</string>
-    <string name="library">คลังเพลง</string>
+    <string name="library">คลัง</string>
     <string name="home">หน้าแรก</string>
     <string name="radio">วิทยุ</string>
     <string name="play">เล่น</string>
@@ -48,8 +48,8 @@
     <string name="auto_unavailable_title">เนื้อหาไม่พร้อมใช้งาน</string>
     <string name="auto_unavailable_subtitle">เปิดโฟลเดอร์ใหม่แล้วลองอีกครั้ง</string>
     <string name="add_to_playlist">เพิ่มลงเพลย์ลิสต์</string>
-    <string name="add_to_library">เพิ่มลงคลังเพลง</string>
-    <string name="remove_from_library">นำออกจากคลังเพลง</string>
+    <string name="add_to_library">เพิ่มลงคลัง</string>
+    <string name="remove_from_library">นำออกจากคลัง</string>
     <string name="subscribe">ติดตาม</string>
     <string name="unsubscribe">เลิกติดตาม</string>
     <string name="download_all">ดาวน์โหลดทั้งหมด</string>
@@ -374,7 +374,7 @@
     <string name="starting">กำลังเริ่ม</string>
     <string name="shared_link">ลิงก์ที่แชร์</string>
     <string name="nothing_downloading">ไม่มีการดาวน์โหลด</string>
-    <string name="library_empty">ยังไม่มีอะไรในคลังเพลงของคุณ</string>
+    <string name="library_empty">ยังไม่มีอะไรในคลังของคุณ</string>
     <string name="history_empty">ยังไม่มีการเล่นเพลง</string>
     <string name="no_results">ไม่พบผลลัพธ์\nตรวจตัวสะกดหรือลองคำอื่น</string>
     <string name="downloaded_playlist_empty">ไม่มีเพลงจากเพลย์ลิสต์นี้เหลืออยู่ในอุปกรณ์นี้</string>
@@ -692,7 +692,7 @@
     <string name="cached_songs_subtitle">เพลงจาก YouTube ในแคชเพลง</string>
     <string name="cached_songs_empty">ยังไม่มีเพลงในแคช เพลงที่คุณเล่นจาก YouTube จะแสดงที่นี่</string>
     <string name="show_cache_folder">แสดงโฟลเดอร์เพลงในแคช</string>
-    <string name="show_cache_folder_subtitle">เพิ่มโฟลเดอร์ในคลังเพลงที่มีเพลงจาก YouTube ที่เก็บไว้ในแคช</string>
+    <string name="show_cache_folder_subtitle">เพิ่มโฟลเดอร์ในคลังที่มีเพลงจาก YouTube ที่เก็บไว้ในแคช</string>
     <string name="song_cache_unlimited">ไม่จำกัด</string>
     <string name="song_cache_unlimited_subtitle">ไม่มีขีดจำกัด เสียงในแคชอาจเพิ่มขึ้นจนพื้นที่จัดเก็บเต็ม</string>
     <string name="clear_song_cache_title">ล้างแคชเพลงใช่ไหม</string>
@@ -1516,7 +1516,7 @@
     <string name="sound_graphics_preset">พรีเซ็ตกราฟิก</string>
     <string name="sound_backup_and_restore">สำรองและกู้คืน</string>
     <string name="sound_header_cache">แคช</string>
-    <string name="sound_header_library">คลังเพลง</string>
+    <string name="sound_header_library">คลัง</string>
     <string name="sound_hide_music">ซ่อนเพลง</string>
     <string name="sound_troubleshooting">การแก้ปัญหา</string>
     <string name="sound_header_streaming">สตรีมมิ่ง</string>
@@ -1532,9 +1532,9 @@
     <string name="ui_this_phone_drops_x_of_its_frames_on_this_pag">โทรศัพท์นี้เฟรมตก %1$d%% ในหน้านี้ กระจกฝ้าให้หน้าตาเหมือนเดิมแต่เบากว่า</string>
     <string name="ui_solid">ทึบ</string>
     <string name="ui_looking_for_a_record">กำลังหาแผ่นเสียง…</string>
-    <string name="ui_connect_them_for_your_own_library_and_likes">เชื่อมต่อเพื่อใช้คลังเพลงและรายการโปรดของคุณ ทำทีหลังได้ในการตั้งค่า</string>
+    <string name="ui_connect_them_for_your_own_library_and_likes">เชื่อมต่อเพื่อใช้คลังและรายการโปรดของคุณ ทำทีหลังได้ในการตั้งค่า</string>
     <string name="ui_signed_in_as_x">ลงชื่อเข้าใช้เป็น %1$s</string>
-    <string name="ui_sign_in_for_your_library_likes_and_history">ลงชื่อเข้าใช้เพื่อดูคลังเพลง รายการโปรด และประวัติ</string>
+    <string name="ui_sign_in_for_your_library_likes_and_history">ลงชื่อเข้าใช้เพื่อดูคลัง รายการโปรด และประวัติ</string>
     <string name="ui_sign_in_for_your_playlists_and_saved_songs">ลงชื่อเข้าใช้เพื่อดูเพลย์ลิสต์และเพลงที่บันทึก</string>
     <string name="ui_connect">เชื่อมต่อ</string>
     <string name="ui_you_re_all_set">พร้อมแล้ว</string>

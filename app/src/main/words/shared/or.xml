@@ -20,7 +20,7 @@
     <string name="more">ଅଧିକ</string>
     <string name="now_playing">ବର୍ତ୍ତମାନ ଚାଲୁଛି</string>
     <string name="open_lyrics">ଲିରିକ୍ସ୍</string>
-    <string name="pause">ବିରତ କରନ୍ତୁ</string>
+    <string name="pause">ପଜ୍ କରନ୍ତୁ</string>
     <string name="play">ଚଲାନ୍ତୁ</string>
     <string name="queue">କ‍୍ୟୂ</string>
     <string name="stereo">ଷ୍ଟେରିଓ</string>
@@ -39,7 +39,7 @@
     <string name="recent_searches">ସମ୍ପ୍ରତି ସର୍ଚ୍ଚ୍ କରାଯାଇଛି</string>
     <string name="radio_recent_seeds">ସମ୍ପ୍ରତି ଚଲାଯାଇଛି</string>
     <string name="retry">ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ</string>
-    <string name="search">ସର୍ଚ୍ଚ କରନ୍ତୁ</string>
+    <string name="search">ସର୍ଚ୍ଚ୍ କରନ୍ତୁ</string>
     <string name="back">ପଛକୁ ଯାଆନ୍ତୁ</string>
     <string name="queue_history">ହିଷ୍ଟ୍ରି</string>
     <string name="queue_continue_playing">ଚଲାଇବା ଜାରି ରଖନ୍ତୁ</string>

@@ -20,7 +20,7 @@
     <string name="more">더 보기</string>
     <string name="now_playing">지금 재생 중</string>
     <string name="open_lyrics">가사</string>
-    <string name="pause">일시중지</string>
+    <string name="pause">일시 정지</string>
     <string name="play">재생</string>
     <string name="queue">대기 목록</string>
     <string name="stereo">스테레오</string>

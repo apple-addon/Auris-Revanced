@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">قيد التشغيل الآن</string>
+    <string name="playback_channel_name">قيد التشغيل</string>
     <string name="download_notification_title">يجري التنزيل</string>
     <string name="cancel">إلغاء</string>
     <string name="save">حفظ</string>
@@ -53,12 +53,11 @@
     <string name="settings_category_language">اللغة</string>
     <string name="settings_category_advanced">إعدادات متقدمة</string>
     <string name="connected">تم الاتصال</string>
-    <string name="provider_apple">Apple\u00a0Music</string>
     <string name="system_log_copy">نسخ</string>
     <string name="system_log_share">مشاركة</string>
     <string name="apple_new_tab">جديد</string>
     <string name="apple_library_empty">لا توجد موسيقى</string>
-    <string name="now_playing">قيد التشغيل الآن</string>
+    <string name="now_playing">قيد التشغيل</string>
     <string name="selected">المحددة</string>
     <string name="select_all">تحديد الكل</string>
     <string name="password">كلمة السر</string>
@@ -66,11 +65,11 @@
     <string name="download_now">التنزيل الآن</string>
     <string name="try_again">المحاولة مرة أخرى</string>
     <string name="announcement_ok">موافق</string>
-    <string name="announcement_learn_more">مزيد من المعلومات</string>
+    <string name="announcement_learn_more">معرفة المزيد</string>
     <string name="play_next">التشغيل تاليًا</string>
     <string name="queue">قائمة الانتظار</string>
     <string name="widget_play">تشغيل</string>
-    <string name="widget_pause">إيقاف مؤقت</string>
+    <string name="widget_pause">توقف مؤقت</string>
     <string name="widget_next">التالي</string>
     <string name="widget_previous">السابق</string>
     <string name="widget_artwork">صورة الألبوم</string>
@@ -95,12 +94,12 @@
     <string name="add_to_queue">إضافة إلى قائمة الانتظار</string>
     <string name="create_playlist">إنشاء قائمة تشغيل</string>
     <string name="delete">حذف</string>
-    <string name="disconnect">إلغاء الربط</string>
+    <string name="disconnect">قطع الاتصال</string>
     <string name="dislike">تقليل الاقتراحات</string>
     <string name="done">تم</string>
     <string name="download">تنزيل</string>
     <string name="downloaded">تم التنزيل</string>
-    <string name="pause">إيقاف مؤقت</string>
+    <string name="pause">توقف مؤقت</string>
     <string name="cast_dialog_title">البث</string>
     <string name="cast_searching">جارٍ البحث عن أجهزة…</string>
     <string name="cast_device_connecting">يجري الاتصال</string>
@@ -167,9 +166,9 @@
     <string name="sort_library">فرز</string>
     <string name="album">الألبوم</string>
     <string name="artist">الفنان</string>
-    <string name="webdav_disconnect">إلغاء الربط</string>
+    <string name="webdav_disconnect">قطع الاتصال</string>
     <string name="webdav_skip">تخطي</string>
-    <string name="smb_disconnect">إلغاء الربط</string>
+    <string name="smb_disconnect">قطع الاتصال</string>
     <string name="playlist">قائمة التشغيل</string>
     <string name="collaborate">التعاون</string>
     <string name="downloading">يجري التنزيل</string>
@@ -177,7 +176,7 @@
     <string name="this_month">هذا الشهر</string>
     <string name="listen_together_remove">إزالة</string>
     <string name="listen_together_join_action">انضمام</string>
-    <string name="listen_together_now_playing">قيد التشغيل الآن</string>
+    <string name="listen_together_now_playing">قيد التشغيل</string>
     <string name="listen_together_not_now">ليس الآن</string>
     <string name="listen_together_share_link">مشاركة الرابط</string>
     <string name="flow_recent">الحديثة</string>
@@ -213,8 +212,8 @@
     <string name="sound_system_default">إعدادات النظام الافتراضية</string>
     <string name="sound_back">رجوع</string>
     <string name="sound_crossfade">تداخل</string>
-    <string name="sound_pause">إيقاف مؤقت</string>
-    <string name="sound_speaker">مكبّر صوت</string>
+    <string name="sound_pause">توقف مؤقت</string>
+    <string name="sound_speaker">السماعة</string>
     <string name="sound_bluetooth">بلوتوث</string>
     <string name="sound_connected">تم الاتصال</string>
     <string name="sound_error">خطأ</string>

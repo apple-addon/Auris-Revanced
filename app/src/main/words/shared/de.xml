@@ -97,7 +97,7 @@
     <string name="this_phone">Dieses Handy</string>
     <string name="this_device">Dieses Gerät</string>
     <string name="albums">Alben</string>
-    <string name="artists">Künstler</string>
+    <string name="artists">Künstler:innen</string>
     <string name="card_plays_format">%1$s Wiedergaben</string>
     <string name="card_songs_format">%1$s Titel</string>
     <string name="card_views_format">%1$s Aufrufe</string>
@@ -108,7 +108,7 @@
     <string name="explore_hint">Stimmungen und Genres</string>
     <string name="podcasts_empty">Noch keine Podcasts. Folge einer Sendung auf YouTube Music, dann erscheint sie hier.</string>
     <string name="your_shows">Deine Sendungen</string>
-    <string name="library">Bibliothek</string>
+    <string name="library">Mediathek</string>
     <string name="library_sign_in_description">Melde dich mit deinem Google-Konto an, um deine gelikten Songs, Playlists und den YouTube-Music-Verlauf zu sehen.</string>
     <string name="new_playlist">Neue Playlist</string>
     <string name="new_folder">Neuer Ordner</string>
@@ -160,7 +160,7 @@
     <string name="shelf_for_you">Für dich</string>
     <string name="shelf_forgotten_favorites">Vergessene Favoriten</string>
     <string name="shelf_from_the_community">Aus der Community</string>
-    <string name="shelf_from_your_library">Aus deiner Bibliothek</string>
+    <string name="shelf_from_your_library">Aus deiner Mediathek</string>
     <string name="shelf_hits_today">Heutige Hits</string>
     <string name="shelf_listen_again">Erneut anhören</string>
     <string name="shelf_mixed_for_you">Für dich gemixt</string>
@@ -208,7 +208,7 @@
     <string name="library_extras">Extras</string>
     <string name="library_local">Lokal</string>
     <string name="apple_title_top_picks_for_you">Top-Auswahl für dich</string>
-    <string name="apple_title_made_for_you">Für dich gemacht</string>
+    <string name="apple_title_made_for_you">Für dich</string>
     <string name="apple_title_recently_played">Zuletzt gespielt</string>
     <string name="apple_title_recently_added">Zuletzt hinzugefügt</string>
     <string name="apple_title_new_releases_for_you">Neuerscheinungen für dich</string>
@@ -228,8 +228,8 @@
     <string name="apple_title_top_playlists">Top-Playlists</string>
     <string name="apple_title_top_music_videos">Top-Musikvideos</string>
     <string name="apple_title_top_videos">Topvideos</string>
-    <string name="apple_title_top_results">Beste Ergebnisse</string>
-    <string name="apple_title_top_charts">Topcharts</string>
+    <string name="apple_title_top_results">Topergebnisse</string>
+    <string name="apple_title_top_charts">Top-Charts</string>
     <string name="apple_title_latest_songs">Neueste Songs</string>
     <string name="apple_title_best_new_songs">Die besten neuen Songs</string>
     <string name="apple_title_new_music">Neue Musik</string>
@@ -243,13 +243,13 @@
     <string name="apple_title_music_videos">Musikvideos</string>
     <string name="apple_title_playlists">Playlists</string>
     <string name="apple_title_artist_playlists">Künstler-Playlists</string>
-    <string name="apple_title_similar_artists">Ähnliche Künstler</string>
-    <string name="apple_title_songs">Songs</string>
-    <string name="apple_title_artists">Künstler</string>
+    <string name="apple_title_similar_artists">Ähnliche Künstler:innen</string>
+    <string name="apple_title_songs">Titel</string>
+    <string name="apple_title_artists">Künstler:innen</string>
     <string name="apple_title_stations">Sender</string>
     <string name="apple_title_related">Ähnlich</string>
     <string name="apple_title_related_albums">Ähnliche Alben</string>
-    <string name="apple_title_you_might_also_like">Das könnte dir auch gefallen</string>
+    <string name="apple_title_you_might_also_like">Das gefällt dir vielleicht auch</string>
     <string name="apple_title_now_in_spatial_audio">Jetzt in 3D-Audio</string>
     <string name="apple_title_coming_soon">Demnächst</string>
     <string name="apple_title_browse_by_category">Nach Kategorie stöbern</string>
@@ -289,7 +289,7 @@
     <string name="apple_title_playlist">Playlist</string>
     <string name="apple_title_station">Sender</string>
     <string name="apple_title_music_video">Musikvideo</string>
-    <string name="apple_title_video_extras">Video-Extras</string>
+    <string name="apple_title_video_extras">Videoextras</string>
     <string name="back_to_cover">Zurück zum Cover</string>
     <string name="apple_title_c_popular">Beliebt</string>
     <string name="apple_title_c_this_week">Diese Woche</string>

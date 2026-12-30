@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Nu spelas</string>
+    <string name="playback_channel_name">Spelas nu</string>
     <string name="download_notification_title">Hämtar</string>
     <string name="cancel">Avbryt</string>
     <string name="save">Spara</string>
@@ -11,7 +11,7 @@
     <string name="search">Sök</string>
     <string name="library">Bibliotek</string>
     <string name="home">Hem</string>
-    <string name="play">Spela upp</string>
+    <string name="play">Spela</string>
     <string name="downloads">Hämtningar</string>
     <string name="playlists">Spellistor</string>
     <string name="new_playlist">Ny spellista</string>
@@ -54,9 +54,9 @@
     <string name="connected">Ansluten</string>
     <string name="system_log_copy">Kopiera</string>
     <string name="system_log_share">Dela</string>
-    <string name="apple_new_tab">Ny</string>
+    <string name="apple_new_tab">Nytt</string>
     <string name="apple_library_empty">Ingen musik</string>
-    <string name="now_playing">Nu spelas</string>
+    <string name="now_playing">Spelas nu</string>
     <string name="selected">Markerat</string>
     <string name="select_all">Markera alla</string>
     <string name="password">Lösenord</string>
@@ -64,9 +64,9 @@
     <string name="download_now">HÄMTA NU</string>
     <string name="try_again">Försök igen</string>
     <string name="announcement_learn_more">Läs mer</string>
-    <string name="play_next">Härnäst</string>
+    <string name="play_next">Spela härnäst</string>
     <string name="queue">Kö</string>
-    <string name="widget_play">Spela upp</string>
+    <string name="widget_play">Spela</string>
     <string name="widget_pause">Pausa</string>
     <string name="widget_next">Nästa</string>
     <string name="widget_previous">Föregående</string>
@@ -132,7 +132,7 @@
         <item quantity="two">%1$d minuter</item>
     </plurals>
     <string name="lyrics_share_title">Dela låttext</string>
-    <string name="minutes">minuter</string>
+    <string name="minutes">Minuter</string>
     <plurals name="replay_minutes_unit">
         <item quantity="few">%1$s minuter</item>
         <item quantity="many">%1$s minuter</item>
@@ -165,7 +165,7 @@
     <string name="this_month">Den här månaden</string>
     <string name="listen_together_remove">Ta bort</string>
     <string name="listen_together_join_action">Anslut</string>
-    <string name="listen_together_now_playing">Nu spelas</string>
+    <string name="listen_together_now_playing">Spelas nu</string>
     <string name="listen_together_not_now">Inte nu</string>
     <string name="listen_together_share_link">Dela länk</string>
     <string name="flow_recent">Senaste</string>
@@ -223,7 +223,6 @@
     <string name="sound_header_lyrics">Låttexter</string>
     <string name="sound_reduce_now_playing_motion">Minska Spelas nu-rörelse</string>
     <string name="sound_header_library">Bibliotek</string>
-    <string name="ui_connect">Anslut</string>
     <string name="ui_start_listening">Börja lyssna</string>
     <string name="ui_continue">Fortsätt</string>
     <string name="ui_anyone_with_the_link_can_join">Alla som har länken kan ansluta</string>
@@ -235,7 +234,7 @@
     <string name="ui_episodes">Avsnitt</string>
     <string name="ui_season_x">Säsong %1$s</string>
     <string name="ui_music_video">Musikvideo</string>
-    <string name="ui_in_library">i bibliotek</string>
+    <string name="ui_in_library">I bibliotek</string>
     <string name="ui_cast_crew">Skådespelare och team</string>
     <string name="ui_subtitles">Undertexter</string>
     <string name="ui_muted">Ljud av</string>
@@ -257,7 +256,7 @@
     <string name="ui_concerts">Konserter</string>
     <string name="ui_music_videos">Musikvideor</string>
     <string name="ui_video_extras">Extramaterial, video</string>
-    <string name="history_today">I dag</string>
+    <string name="history_today">Idag</string>
     <string name="ui_view_credits">Visa upphovsmakare</string>
     <string name="ui_stop">Stoppa</string>
     <string name="quality_data_saver">Datasparare</string>

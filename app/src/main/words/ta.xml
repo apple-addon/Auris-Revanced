@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">இப்போது பிளே ஆவது</string>
+    <string name="playback_channel_name">பிளே ஆகிறது</string>
     <string name="download_notification_title">பதிவிறக்குகிறது</string>
     <string name="cancel">ரத்துசெய்</string>
     <string name="save">சேமி</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">பகிர்</string>
     <string name="apple_new_tab">புதிது</string>
     <string name="apple_library_empty">இசை இல்லை</string>
-    <string name="now_playing">இப்போது பிளே ஆவது</string>
+    <string name="now_playing">பிளே ஆகிறது</string>
     <string name="selected">தேர்ந்தெடுக்கப்பட்டது</string>
     <string name="select_all">எல்லாம் தேர்ந்தெடு</string>
     <string name="password">பாஸ்வேர்டு</string>
@@ -93,13 +93,13 @@
     <string name="add_to_queue">வரிசையில் சேர்</string>
     <string name="create_playlist">பிளேலிஸ்ட்டை உருவாக்குங்கள்</string>
     <string name="delete">நீக்கு</string>
-    <string name="disconnect">தொடர்பைத் துண்டி</string>
+    <string name="disconnect">இணைப்புநீக்கு</string>
     <string name="dislike">குறைவாகப் பரிந்துரை</string>
     <string name="done">முடிந்தது</string>
     <string name="download">பதிவிறக்கு</string>
     <string name="downloaded">பதிவிறக்கியவை</string>
     <string name="pause">இடைநிறுத்து</string>
-    <string name="cast_dialog_title">அலைபரப்புதல்</string>
+    <string name="cast_dialog_title">அனுப்பும்</string>
     <string name="cast_searching">சாதனங்களைத் தேடுகிறது..</string>
     <string name="cast_device_connecting">இணைக்கிறது</string>
     <string name="cast_device_connected">நடிகர்கள்</string>
@@ -164,17 +164,17 @@
     <string name="sort_library">வகைப்படுத்து</string>
     <string name="album">ஆல்பம்</string>
     <string name="artist">கலைஞர்</string>
-    <string name="webdav_disconnect">தொடர்பைத் துண்டி</string>
+    <string name="webdav_disconnect">இணைப்புநீக்கு</string>
     <string name="webdav_skip">தவிர்</string>
-    <string name="smb_disconnect">தொடர்பைத் துண்டி</string>
+    <string name="smb_disconnect">இணைப்புநீக்கு</string>
     <string name="playlist">பிளேலிஸ்ட்</string>
     <string name="collaborate">கூட்டுப்பணியாற்றுங்கள்</string>
-    <string name="downloading">பதிவிறக்குகிறது</string>
+    <string name="downloading">பதிவிறக்கப்படுகிறது</string>
     <string name="unknown_error">அறியப்படாத பிழை</string>
     <string name="this_month">இந்த மாதம்</string>
     <string name="listen_together_remove">அகற்று</string>
     <string name="listen_together_join_action">இணை</string>
-    <string name="listen_together_now_playing">இப்போது பிளே ஆவது</string>
+    <string name="listen_together_now_playing">பிளே ஆகிறது</string>
     <string name="listen_together_not_now">இப்போது வேண்டாம்</string>
     <string name="listen_together_share_link">இணைப்பைப் பகிர்</string>
     <string name="flow_recent">சமீபத்தியவை</string>
@@ -281,7 +281,7 @@
     <string name="ui_t_library_added">லைப்ரரியில் சேர்க்கப்பட்டது</string>
     <string name="ui_t_library_removed">லைப்ரரியிலிருந்து அகற்றப்பட்டது</string>
     <string name="preset_light">வெளிர்</string>
-    <string name="downloads_running">பதிவிறக்குகிறது</string>
+    <string name="downloads_running">பதிவிறக்கப்படுகிறது</string>
     <string name="ui_s_download_failed">பதிவிறக்க முடியவில்லை</string>
     <string name="ui_s_flow_love">விருப்பம்</string>
     <string name="preset_custom">பிரத்தியேகம்</string>

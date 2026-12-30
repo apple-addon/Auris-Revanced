@@ -17,12 +17,12 @@
     <string name="lyrics_offset_reset">Επαναφορά</string>
     <string name="mono">Μονοφωνικό</string>
     <string name="more">Περισσότερα</string>
-    <string name="now_playing">Ακούγεται τώρα</string>
+    <string name="now_playing">Παίζει τώρα</string>
     <string name="open_lyrics">Στίχοι</string>
     <string name="pause">Παύση</string>
     <string name="play">Αναπαραγωγή</string>
     <string name="queue">Ουρά</string>
-    <string name="stereo">Στερεοφωνικό</string>
+    <string name="stereo">Στερεοφωνικά</string>
     <string name="widget_next">Επόμενο</string>
     <string name="widget_previous">Προηγούμενο</string>
     <string name="albums">Άλμπουμ</string>
@@ -38,7 +38,7 @@
     <string name="recent_searches">Πρόσφατες αναζητήσεις</string>
     <string name="radio_recent_seeds">Πρόσφατα</string>
     <string name="retry">Νέα δοκιμή</string>
-    <string name="search">Αναζήτηση</string>
+    <string name="search">Εύρεση</string>
     <string name="back">Πίσω</string>
     <string name="queue_history">Ιστορικό</string>
     <string name="queue_continue_playing">Συνέχιση αναπαραγωγής</string>

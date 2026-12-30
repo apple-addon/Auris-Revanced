@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Wordt nu afgespeeld</string>
+    <string name="playback_channel_name">Huidig onderdeel</string>
     <string name="download_notification_title">Downloaden</string>
     <string name="cancel">Annuleer</string>
-    <string name="save">Opslaan</string>
+    <string name="save">Bewaar</string>
     <string name="close">Sluit</string>
     <string name="back">Vorige</string>
     <string name="settings">Instellingen</string>
-    <string name="search">Zoeken</string>
+    <string name="search">Zoek</string>
     <string name="library">Bibliotheek</string>
-    <string name="play">Afspelen</string>
+    <string name="play">Speel af</string>
     <string name="playlists">Afspeel­lijsten</string>
     <string name="new_playlist">Nieuwe afspeellijst</string>
     <string name="sign_in">Log in</string>
@@ -29,6 +29,13 @@
         <item quantity="other">%1$d nummers</item>
         <item quantity="two">%1$d nummers</item>
     </plurals>
+    <plurals name="album_count">
+        <item quantity="few">%1$d albums</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+        <item quantity="two">%1$d albums</item>
+    </plurals>
     <string name="songs">Nummers</string>
     <string name="artists">Artiesten</string>
     <string name="clear">Wis</string>
@@ -38,23 +45,22 @@
     <string name="settings_category_language">Taal</string>
     <string name="settings_category_advanced">Geavanceerd</string>
     <string name="connected">Verbonden</string>
-    <string name="provider_apple">Apple\u00a0Music</string>
     <string name="system_log_copy">Kopiëren</string>
     <string name="system_log_share">Deel</string>
     <string name="apple_new_tab">Nieuw</string>
     <string name="apple_library_empty">Geen muziek</string>
-    <string name="now_playing">Wordt nu afgespeeld</string>
+    <string name="now_playing">Huidig onderdeel</string>
     <string name="selected">Geselecteerd</string>
     <string name="select_all">Selecteer alle</string>
     <string name="password">Wachtwoord</string>
     <string name="username">Gebruikersnaam</string>
     <string name="download_now">DOWNLOAD NU</string>
     <string name="try_again">Opnieuw</string>
-    <string name="announcement_learn_more">Meer informatie</string>
-    <string name="play_next">Hierna</string>
+    <string name="announcement_learn_more">Meer\u00a0info</string>
+    <string name="play_next">Speel hierna af</string>
     <string name="queue">Wachtrij</string>
-    <string name="widget_play">Afspelen</string>
-    <string name="widget_pause">Pauzeren</string>
+    <string name="widget_play">Speel af</string>
+    <string name="widget_pause">Pauzeer</string>
     <string name="widget_next">Volgende</string>
     <string name="widget_previous">Vorige</string>
     <string name="widget_artwork">Albumhoes</string>
@@ -78,12 +84,11 @@
     <string name="add_to_queue">Voeg toe aan wachtrij</string>
     <string name="create_playlist">Maak een afspeellijst aan</string>
     <string name="delete">Verwijder</string>
-    <string name="disconnect">Verbinding verbreken</string>
+    <string name="disconnect">Verbreek</string>
     <string name="dislike">Stel minder voor</string>
     <string name="done">Gereed</string>
-    <string name="download">Downloaden</string>
     <string name="downloaded">Gedownload</string>
-    <string name="pause">Pauzeren</string>
+    <string name="pause">Pauzeer</string>
     <string name="cast_dialog_title">Casten</string>
     <string name="cast_searching">Apparaten zoeken..</string>
     <string name="cast_device_connecting">Verbinden</string>
@@ -99,7 +104,7 @@
     <string name="name">Naam</string>
     <string name="remove">Verwijder</string>
     <string name="remove_from_playlist">Verwijder uit afspeellijst</string>
-    <string name="save_order">Opslaan</string>
+    <string name="save_order">Bewaar</string>
     <string name="share">Deel</string>
     <string name="sleep_timer">Timer sluimerstand</string>
     <string name="undo_dislike">Herstel \'Stel minder voor\'</string>
@@ -146,9 +151,9 @@
     </plurals>
     <string name="sort_library">Sorteer</string>
     <string name="artist">Artiest</string>
-    <string name="webdav_disconnect">Verbinding verbreken</string>
+    <string name="webdav_disconnect">Verbreek</string>
     <string name="webdav_skip">Sla over</string>
-    <string name="smb_disconnect">Verbinding verbreken</string>
+    <string name="smb_disconnect">Verbreek</string>
     <string name="playlist">Afspeellijst</string>
     <string name="collaborate">Werk samen</string>
     <string name="downloading">Downloaden</string>
@@ -156,7 +161,7 @@
     <string name="this_month">Deze maand</string>
     <string name="listen_together_remove">Verwijder</string>
     <string name="listen_together_join_action">Neem deel</string>
-    <string name="listen_together_now_playing">Wordt nu afgespeeld</string>
+    <string name="listen_together_now_playing">Huidig onderdeel</string>
     <string name="listen_together_not_now">Niet nu</string>
     <string name="listen_together_share_link">Link delen</string>
     <string name="unblock">Deblokkeer</string>
@@ -189,7 +194,7 @@
     <string name="sound_system_default">Systeemstandaard</string>
     <string name="sound_back">Vorige</string>
     <string name="sound_crossfade">In elkaar overvloeien</string>
-    <string name="sound_pause">Pauzeren</string>
+    <string name="sound_pause">Pauzeer</string>
     <string name="sound_speaker">Luidspreker</string>
     <string name="sound_connected">Verbonden</string>
     <string name="sound_error">Fout</string>
@@ -200,9 +205,9 @@
     <string name="sound_selected">Geselecteerd</string>
     <string name="sound_not_selected">Niet geselecteerd</string>
     <string name="sound_reset">Begin opnieuw</string>
-    <string name="sound_save">Opslaan</string>
+    <string name="sound_save">Bewaar</string>
     <string name="sound_name">Naam</string>
-    <string name="sound_search">Zoeken</string>
+    <string name="sound_search">Zoek</string>
     <string name="sound_light">Licht</string>
     <string name="sound_on">Aan</string>
     <string name="sound_off">Uit</string>
@@ -212,7 +217,6 @@
     <string name="sound_reduce_now_playing_motion">Verminder beweging in \'Huidig onderdeel\'</string>
     <string name="sound_header_library">Bibliotheek</string>
     <string name="sound_header_streaming">Streamen</string>
-    <string name="ui_connect">Verbind</string>
     <string name="ui_start_listening">Begin met luisteren</string>
     <string name="ui_continue">Ga door</string>
     <string name="ui_anyone_with_the_link_can_join">Iedereen met de link kan deelnemen</string>
@@ -224,7 +228,7 @@
     <string name="ui_episodes">Afleveringen</string>
     <string name="ui_season_x">Seizoen %1$s</string>
     <string name="ui_music_video">Muziekvideo</string>
-    <string name="ui_in_library">in bibliotheek</string>
+    <string name="ui_in_library">In bibliotheek</string>
     <string name="ui_cast_crew">Cast en crew</string>
     <string name="ui_information">Informatie</string>
     <string name="ui_subtitles">Ondertiteling</string>
@@ -247,7 +251,6 @@
     <string name="ui_video_extras">Video-extra\'s</string>
     <string name="history_today">Vandaag</string>
     <string name="ui_view_credits">Bekijk credits</string>
-    <string name="ui_stop">Stoppen</string>
     <string name="quality_data_saver">Databesparing</string>
     <string name="ui_t_library_added">In bibliotheek gezet</string>
     <string name="ui_t_library_removed">Verwijderd uit bibliotheek</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Afspilles nu</string>
+    <string name="playback_channel_name">Afspiller nu</string>
     <string name="download_notification_title">Henter</string>
     <string name="cancel">Annuller</string>
     <string name="save">Gem</string>
@@ -13,7 +13,7 @@
     <string name="home">Hjem</string>
     <string name="play">Afspil</string>
     <string name="downloads">Overførsler</string>
-    <string name="playlists">Spillelister</string>
+    <string name="playlists">Playlister</string>
     <string name="new_playlist">Ny playliste</string>
     <string name="sign_in">Log ind</string>
     <string name="sign_out">Log ud</string>
@@ -54,20 +54,19 @@
     <string name="connected">Forbundet</string>
     <string name="system_log_copy">Kopiér</string>
     <string name="system_log_share">Del</string>
-    <string name="apple_new_tab">Ny</string>
+    <string name="apple_new_tab">Nyt</string>
     <string name="apple_library_empty">Ingen musik</string>
-    <string name="now_playing">Afspilles nu</string>
+    <string name="now_playing">Afspiller nu</string>
     <string name="selected">Valgt</string>
     <string name="select_all">Vælg alt</string>
     <string name="password">Adgangskode</string>
     <string name="username">Brugernavn</string>
     <string name="download_now">HENT NU</string>
     <string name="try_again">Prøv igen</string>
-    <string name="announcement_learn_more">Få flere oplysninger</string>
-    <string name="play_next">Afspil næste</string>
+    <string name="announcement_learn_more">Læs mere</string>
+    <string name="play_next">Afspil som næste</string>
     <string name="queue">Kø</string>
     <string name="widget_play">Afspil</string>
-    <string name="widget_pause">Sæt på pause</string>
     <string name="widget_next">Næste</string>
     <string name="widget_previous">Forrige</string>
     <string name="widget_artwork">Albumgrafik</string>
@@ -91,13 +90,11 @@
     <string name="add_to_queue">Føj til Kø</string>
     <string name="create_playlist">Opret en playliste</string>
     <string name="delete">Slet</string>
-    <string name="disconnect">Afbryd forbindelse</string>
+    <string name="disconnect">Afbryd</string>
     <string name="dislike">Foreslå færre</string>
     <string name="done">OK</string>
     <string name="download">Hent</string>
     <string name="downloaded">Hentet</string>
-    <string name="pause">Sæt på pause</string>
-    <string name="cast_dialog_title">Medvirkende</string>
     <string name="cast_searching">Søger efter enheder…</string>
     <string name="cast_device_connecting">Opretter forbindelse</string>
     <string name="cast_stop">Stop cast</string>
@@ -158,9 +155,9 @@
     </plurals>
     <string name="sort_library">Sorter</string>
     <string name="artist">Kunstner</string>
-    <string name="webdav_disconnect">Afbryd forbindelse</string>
+    <string name="webdav_disconnect">Afbryd</string>
     <string name="webdav_skip">Spring over</string>
-    <string name="smb_disconnect">Afbryd forbindelse</string>
+    <string name="smb_disconnect">Afbryd</string>
     <string name="playlist">Playliste</string>
     <string name="collaborate">Samarbejd</string>
     <string name="downloading">Henter</string>
@@ -168,7 +165,7 @@
     <string name="this_month">Denne måned</string>
     <string name="listen_together_remove">Fjern</string>
     <string name="listen_together_join_action">Deltag</string>
-    <string name="listen_together_now_playing">Afspilles nu</string>
+    <string name="listen_together_now_playing">Afspiller nu</string>
     <string name="listen_together_not_now">Ikke nu</string>
     <string name="listen_together_share_link">Del link</string>
     <string name="flow_recent">Seneste</string>
@@ -200,7 +197,6 @@
     <string name="sound_system_default">Systemstandard</string>
     <string name="sound_back">Tilbage</string>
     <string name="sound_crossfade">Glidende overgang</string>
-    <string name="sound_pause">Sæt på pause</string>
     <string name="sound_speaker">Højttaler</string>
     <string name="sound_connected">Forbundet</string>
     <string name="sound_error">Fejl</string>
@@ -226,7 +222,6 @@
     <string name="sound_header_lyrics">Sangtekster</string>
     <string name="sound_reduce_now_playing_motion">Reducer bevægelse ved Afspiller nu</string>
     <string name="sound_header_library">Bibliotek</string>
-    <string name="ui_connect">Forbind</string>
     <string name="ui_start_listening">Begynd at lytte</string>
     <string name="ui_continue">Fortsæt</string>
     <string name="ui_anyone_with_the_link_can_join">Alle med linket kan deltage</string>
@@ -238,7 +233,7 @@
     <string name="ui_episodes">Episoder</string>
     <string name="ui_season_x">Sæson %1$s</string>
     <string name="ui_music_video">Musikvideo</string>
-    <string name="ui_in_library">i bibliotek</string>
+    <string name="ui_in_library">I bibliotek</string>
     <string name="ui_cast_crew">Medvirkende og filmhold</string>
     <string name="ui_information">Oplysninger</string>
     <string name="ui_subtitles">Undertekster</string>

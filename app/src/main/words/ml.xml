@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത്</string>
+    <string name="playback_channel_name">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നു</string>
     <string name="download_notification_title">ഡൗൺലോഡ് ചെയ്യുന്നു</string>
     <string name="cancel">റദ്ദാക്കൂ</string>
-    <string name="save">സംരക്ഷിക്കുക</string>
+    <string name="save">സേവ് ചെയ്യൂ</string>
     <string name="close">അടയ്ക്കൂ</string>
     <string name="back">പിന്നിലേക്ക്</string>
     <string name="settings">ക്രമീകരണം</string>
-    <string name="search">തിരയുക</string>
+    <string name="search">തിരയൽ</string>
     <string name="library">ലൈബ്രറി</string>
     <string name="home">ഹോം</string>
     <string name="radio">റേഡിയോ</string>
-    <string name="play">പ്ലേ ചെയ്യുക</string>
+    <string name="play">പ്ലേ ചെയ്യൂ</string>
     <string name="downloads">ഡൗൺലോഡുകൾ</string>
     <string name="playlists">പ്ലേലിസ്റ്റുകൾ</string>
     <string name="new_playlist">പുതിയ പ്ലേലിസ്റ്റ്</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">പങ്കിടൂ</string>
     <string name="apple_new_tab">പുതിയത്</string>
     <string name="apple_library_empty">സംഗീതം ഇല്ല</string>
-    <string name="now_playing">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത്</string>
+    <string name="now_playing">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നു</string>
     <string name="selected">സെലക്റ്റ് ചെയ്തു</string>
     <string name="select_all">എല്ലാം സെലക്റ്റ് ചെയ്യൂ</string>
     <string name="password">പാസ്‌വേഡ്</string>
@@ -65,11 +65,11 @@
     <string name="download_now">ഇപ്പോൾ ഡൗൺലോഡ് ചെയ്യൂ</string>
     <string name="try_again">വീണ്ടും ശ്രമിക്കൂ</string>
     <string name="announcement_ok">ശരി</string>
-    <string name="announcement_learn_more">കൂടുതലറിയുക</string>
+    <string name="announcement_learn_more">കൂടുതൽ അറിയൂ</string>
     <string name="play_next">അടുത്തതായി പ്ലേ ചെയ്യൂ</string>
     <string name="queue">ക്യൂ</string>
-    <string name="widget_play">പ്ലേ ചെയ്യുക</string>
-    <string name="widget_pause">തൽക്കാലം നിർത്തുക</string>
+    <string name="widget_play">പ്ലേ ചെയ്യൂ</string>
+    <string name="widget_pause">പോസ് ചെയ്യൂ</string>
     <string name="widget_next">അടുത്തത്</string>
     <string name="widget_previous">മുമ്പത്തേത്</string>
     <string name="widget_artwork">ആൽബം ആർട്ട്</string>
@@ -93,12 +93,12 @@
     <string name="add_to_queue">ക്യൂവിലേക്ക് ചേർക്കൂ</string>
     <string name="create_playlist">പ്ലേലിസ്റ്റ് സൃഷ്ടിക്കൂ</string>
     <string name="delete">ഡിലീറ്റ്</string>
-    <string name="disconnect">വിച്ഛേദിക്കുക</string>
+    <string name="disconnect">ഡിസ്കണക്റ്റ് ചെയ്യൂ</string>
     <string name="dislike">നിർദേശങ്ങൾ കുറയ്ക്കൂ</string>
     <string name="done">കഴിഞ്ഞു</string>
     <string name="download">ഡൗൺലോഡ് ചെയ്യൂ</string>
     <string name="downloaded">ഡൗൺലോഡ് ചെയ്തവ</string>
-    <string name="pause">തൽക്കാലം നിർത്തുക</string>
+    <string name="pause">പോസ് ചെയ്യൂ</string>
     <string name="cast_dialog_title">കാസ്‌റ്റ് ചെയ്യുക</string>
     <string name="cast_searching">ഉപകരണങ്ങൾ തിരയുന്നു..</string>
     <string name="cast_device_connecting">കണക്റ്റ് ചെയ്യുന്നു</string>
@@ -116,7 +116,7 @@
     <string name="name">പേര്</string>
     <string name="remove">നീക്കം ചെയ്യൂ</string>
     <string name="remove_from_playlist">പ്ലേലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യൂ</string>
-    <string name="save_order">സംരക്ഷിക്കുക</string>
+    <string name="save_order">സേവ് ചെയ്യൂ</string>
     <string name="share">പങ്കിടൂ</string>
     <string name="sleep_timer">സ്ലീപ്പ് ടൈമർ</string>
     <string name="undo_dislike">‘നിർദേശങ്ങൾ കുറയ്ക്കൂ’ പഴയപടിയാക്കൂ</string>
@@ -164,9 +164,9 @@
     <string name="sort_library">തരം തിരിക്കൂ</string>
     <string name="album">ആൽബം</string>
     <string name="artist">ആർട്ടിസ്റ്റ്</string>
-    <string name="webdav_disconnect">വിച്ഛേദിക്കുക</string>
+    <string name="webdav_disconnect">ഡിസ്കണക്റ്റ് ചെയ്യൂ</string>
     <string name="webdav_skip">ഒഴിവാക്കൂ</string>
-    <string name="smb_disconnect">വിച്ഛേദിക്കുക</string>
+    <string name="smb_disconnect">ഡിസ്കണക്റ്റ് ചെയ്യൂ</string>
     <string name="playlist">പ്ലേലിസ്റ്റ്</string>
     <string name="collaborate">കൊളാബറേറ്റ് ചെയ്യൂ</string>
     <string name="downloading">ഡൗൺലോഡ് ചെയ്യുന്നു</string>
@@ -174,7 +174,7 @@
     <string name="this_month">ഈ മാസം</string>
     <string name="listen_together_remove">നീക്കം ചെയ്യൂ</string>
     <string name="listen_together_join_action">ചേരൂ</string>
-    <string name="listen_together_now_playing">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത്</string>
+    <string name="listen_together_now_playing">ഇപ്പോൾ പ്ലേ ചെയ്യുന്നു</string>
     <string name="listen_together_not_now">ഇപ്പോൾ വേണ്ട</string>
     <string name="listen_together_share_link">ലിങ്ക് പങ്കിടുക</string>
     <string name="flow_recent">സമീപകാലത്തുള്ള</string>
@@ -210,7 +210,7 @@
     <string name="sound_system_default">സിസ്റ്റം ഡിഫോൾട്ട്</string>
     <string name="sound_back">പിന്നിലേക്ക്</string>
     <string name="sound_crossfade">ക്രോസ്ഫേഡ്</string>
-    <string name="sound_pause">തൽക്കാലം നിർത്തുക</string>
+    <string name="sound_pause">പോസ് ചെയ്യൂ</string>
     <string name="sound_speaker">സ്പീക്കർ</string>
     <string name="sound_connected">കണക്റ്റ് ചെയ്തു</string>
     <string name="sound_error">പിശക്</string>
@@ -223,9 +223,9 @@
     <string name="sound_not_selected">തിരഞ്ഞെടുത്തില്ല</string>
     <string name="sound_reset">റീസെറ്റ് ചെയ്യൂ</string>
     <string name="sound_volume">വോള്യം</string>
-    <string name="sound_save">സംരക്ഷിക്കുക</string>
+    <string name="sound_save">സേവ് ചെയ്യൂ</string>
     <string name="sound_name">പേര്</string>
-    <string name="sound_search">തിരയുക</string>
+    <string name="sound_search">തിരയൂ</string>
     <string name="sound_light">ലൈറ്റ്</string>
     <string name="sound_on">ഓൺ</string>
     <string name="sound_off">ഓഫ്</string>

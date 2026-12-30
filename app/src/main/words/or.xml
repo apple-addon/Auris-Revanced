@@ -2,13 +2,13 @@
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
     <string name="playback_channel_name">ବର୍ତ୍ତମାନ ଚାଲୁଛି</string>
-    <string name="download_notification_title">ଡାଉନ୍‌ଲୋଡ୍ କରାଯାଉଛି</string>
+    <string name="download_notification_title">ଡାଉନ୍‌ଲୋଡ୍ ହେଉଛି</string>
     <string name="cancel">ବାତିଲ୍ କରନ୍ତୁ</string>
     <string name="save">ସେଭ୍ କରନ୍ତୁ</string>
     <string name="close">ବନ୍ଦ କରନ୍ତୁ</string>
     <string name="back">ପଛକୁ ଯାଆନ୍ତୁ</string>
     <string name="settings">ସେଟିଂସ୍</string>
-    <string name="search">ସର୍ଚ୍ଚ କରନ୍ତୁ</string>
+    <string name="search">ସର୍ଚ୍ଚ୍ କରନ୍ତୁ</string>
     <string name="library">ଲାଇବ୍ରେରି</string>
     <string name="home">ହୋମ୍</string>
     <string name="radio">ରେଡିଓ</string>
@@ -69,7 +69,7 @@
     <string name="play_next">ପରବର୍ତ୍ତୀଟି ଚଲାନ୍ତୁ</string>
     <string name="queue">କ‍୍ୟୂ</string>
     <string name="widget_play">ଚଲାନ୍ତୁ</string>
-    <string name="widget_pause">ବିରତ କରନ୍ତୁ</string>
+    <string name="widget_pause">ପଜ୍ କରନ୍ତୁ</string>
     <string name="widget_next">ପରବର୍ତ୍ତୀ</string>
     <string name="widget_previous">ପୂର୍ବବର୍ତ୍ତୀ</string>
     <string name="widget_artwork">ଆଲବମ୍ ଆର୍ଟ</string>
@@ -94,13 +94,13 @@
     <string name="add_to_queue">କ‍୍ୟୂରେ ଯୋଡ଼ନ୍ତୁ</string>
     <string name="create_playlist">ପ୍ଲେଲିଷ୍ଟ୍ ତିଆରି କରନ୍ତୁ</string>
     <string name="delete">ଡିଲିଟ୍ କରନ୍ତୁ</string>
-    <string name="disconnect">ଡିସକନେକ୍ଟ କରନ୍ତୁ</string>
+    <string name="disconnect">ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ କରନ୍ତୁ</string>
     <string name="dislike">କମ୍ ପରାମର୍ଶ ଦିଅନ୍ତୁ</string>
     <string name="done">ସମ୍ପୂର୍ଣ୍ଣ</string>
     <string name="download">ଡାଉନ୍‌ଲୋଡ୍ କରନ୍ତୁ</string>
     <string name="downloaded">ଡାଉନ୍‌ଲୋଡ୍ କରାଯାଇଛି</string>
-    <string name="pause">ବିରତ କରନ୍ତୁ</string>
-    <string name="cast_dialog_title">କାଷ୍ଟ</string>
+    <string name="pause">ପଜ୍ କରନ୍ତୁ</string>
+    <string name="cast_dialog_title">କାଷ୍ଟ କରନ୍ତୁ</string>
     <string name="cast_searching">ଡିଭାଇସଗୁଡ଼ିକୁ ଖୋଜାଯାଉଛି…</string>
     <string name="cast_device_connecting">ସଂଯୋଗ କରାଯାଉଛି</string>
     <string name="cast_device_connected">କାଷ୍ଟିଂ</string>
@@ -165,9 +165,9 @@
     <string name="sort_library">କ୍ରମବଦ୍ଧ କରନ୍ତୁ</string>
     <string name="album">ଆଲ୍‌ବମ୍</string>
     <string name="artist">କଳାକାର</string>
-    <string name="webdav_disconnect">ଡିସକନେକ୍ଟ କରନ୍ତୁ</string>
+    <string name="webdav_disconnect">ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ କରନ୍ତୁ</string>
     <string name="webdav_skip">ବାଦ୍ ଦିଅନ୍ତୁ</string>
-    <string name="smb_disconnect">ଡିସକନେକ୍ଟ କରନ୍ତୁ</string>
+    <string name="smb_disconnect">ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ କରନ୍ତୁ</string>
     <string name="playlist">ପ୍ଲେଲିଷ୍ଟ୍</string>
     <string name="collaborate">ସହଯୋଗ କରନ୍ତୁ</string>
     <string name="downloading">ଡାଉନ୍‌ଲୋଡ୍ କରାଯାଉଛି</string>
@@ -211,8 +211,8 @@
     <string name="sound_system_default">ସିଷ୍ଟମ୍ ଡିଫଲ୍ଟ୍</string>
     <string name="sound_back">ପଛକୁ ଯାଆନ୍ତୁ</string>
     <string name="sound_crossfade">କ୍ରସ୍‌ଫେଡ୍</string>
-    <string name="sound_pause">ବିରତ କରନ୍ତୁ</string>
-    <string name="sound_speaker">ସ୍ପିକର</string>
+    <string name="sound_pause">ପଜ୍ କରନ୍ତୁ</string>
+    <string name="sound_speaker">ସ୍ପୀକର୍</string>
     <string name="sound_bluetooth">ବ୍ଲୁଟୁଥ</string>
     <string name="sound_connected">ସଂଯୁକ୍ତ ହୋଇଛି</string>
     <string name="sound_custom">କଷ୍ଟମ୍</string>
@@ -226,7 +226,7 @@
     <string name="sound_volume">ଭଲ୍ୟୂମ୍</string>
     <string name="sound_save">ସେଭ୍ କରନ୍ତୁ</string>
     <string name="sound_name">ନାମ</string>
-    <string name="sound_search">ସର୍ଚ୍ଚ କରନ୍ତୁ</string>
+    <string name="sound_search">ସର୍ଚ୍ଚ୍ କରନ୍ତୁ</string>
     <string name="sound_light">ଲାଇଟ୍</string>
     <string name="sound_on">ଅନ୍</string>
     <string name="sound_off">ଅଫ୍</string>

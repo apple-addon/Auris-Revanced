@@ -208,8 +208,8 @@
     <string name="library_extras">Дополнительно</string>
     <string name="library_local">На устройстве</string>
     <string name="apple_title_top_picks_for_you">Подборка для вас</string>
-    <string name="apple_title_made_for_you">Создано для вас</string>
-    <string name="apple_title_recently_played">Недавно прослушано</string>
+    <string name="apple_title_made_for_you">Специально для\u00a0Вас</string>
+    <string name="apple_title_recently_played">Недавние</string>
     <string name="apple_title_recently_added">Недавно добавленные</string>
     <string name="apple_title_new_releases_for_you">Новинки для вас</string>
     <string name="apple_title_new_releases">Новинки</string>
@@ -228,8 +228,8 @@
     <string name="apple_title_top_playlists">Лучшие плейлисты</string>
     <string name="apple_title_top_music_videos">Лучшие клипы</string>
     <string name="apple_title_top_videos">Лучшие видео</string>
-    <string name="apple_title_top_results">Лучшие результаты</string>
-    <string name="apple_title_top_charts">Чарты</string>
+    <string name="apple_title_top_results">Топ-результаты</string>
+    <string name="apple_title_top_charts">Топ-чарты</string>
     <string name="apple_title_latest_songs">Последние песни</string>
     <string name="apple_title_best_new_songs">Лучшие новые песни</string>
     <string name="apple_title_new_music">Новая музыка</string>
@@ -240,7 +240,7 @@
     <string name="apple_title_compilations">Сборники</string>
     <string name="apple_title_appears_on">Участие в альбомах</string>
     <string name="apple_title_featured_on">Есть в плейлистах</string>
-    <string name="apple_title_music_videos">Клипы</string>
+    <string name="apple_title_music_videos">Видеоклипы</string>
     <string name="apple_title_playlists">Плейлисты</string>
     <string name="apple_title_artist_playlists">Плейлисты артиста</string>
     <string name="apple_title_similar_artists">Похожие артисты</string>
@@ -249,7 +249,7 @@
     <string name="apple_title_stations">Станции</string>
     <string name="apple_title_related">Похожее</string>
     <string name="apple_title_related_albums">Похожие альбомы</string>
-    <string name="apple_title_you_might_also_like">Вам может понравиться</string>
+    <string name="apple_title_you_might_also_like">Вам может также понравиться</string>
     <string name="apple_title_now_in_spatial_audio">Теперь в пространственном аудио</string>
     <string name="apple_title_coming_soon">Скоро</string>
     <string name="apple_title_browse_by_category">Обзор по категориям</string>
@@ -264,7 +264,7 @@
     <string name="apple_title_updated_playlist">Обновлённый плейлист</string>
     <string name="apple_title_new_album">Новый альбом</string>
     <string name="apple_title_listen_now">Слушать</string>
-    <string name="apple_title_more_by">Ещё: %1$s</string>
+    <string name="apple_title_more_by">Еще %1$s</string>
     <string name="apple_title_more_from">Ещё из «%1$s»</string>
     <string name="apple_title_more_like">Похоже на %1$s</string>
     <string name="seek_forward">Вперёд на %1$d с</string>
@@ -288,8 +288,8 @@
     <string name="apple_title_song">Трек</string>
     <string name="apple_title_playlist">Плейлист</string>
     <string name="apple_title_station">Станция</string>
-    <string name="apple_title_music_video">Клип</string>
-    <string name="apple_title_video_extras">Дополнения к видео</string>
+    <string name="apple_title_music_video">Видеоклип</string>
+    <string name="apple_title_video_extras">Видео из Extras</string>
     <string name="back_to_cover">Назад к обложке</string>
     <string name="apple_title_c_popular">Популярное</string>
     <string name="apple_title_c_this_week">На этой неделе</string>

@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">ఒకేలా ఉండే సంగీతాన్ని ప్లే చేస్తూ ఉంటుంది</string>
     <string name="cancel">రద్దు</string>
     <string name="dismiss">విస్మరించండి</string>
-    <string name="cast">ప్రసారం</string>
     <string name="cast_casting">గాలం</string>
     <string name="cast_connecting">కనెక్ట్ చేయబడుతోంది</string>
     <string name="clear">క్లియర్</string>
@@ -16,9 +15,9 @@
     <string name="lyrics_offset_reset">రీసెట్</string>
     <string name="mono">మోనో</string>
     <string name="more">మరిన్ని</string>
-    <string name="now_playing">ప్రస్తుతం ప్లే అవుతున్నది</string>
+    <string name="now_playing">ఇప్పుడు ప్లే చేయబడుతోంది</string>
     <string name="open_lyrics">లిరిక్స్</string>
-    <string name="pause">పాజ్ చేయండి</string>
+    <string name="pause">పాజ్</string>
     <string name="play">ప్లే</string>
     <string name="queue">వరుస</string>
     <string name="stereo">స్టీరియో</string>

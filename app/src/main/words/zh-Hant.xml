@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">現正播放</string>
-    <string name="download_notification_title">下載中</string>
+    <string name="playback_channel_name">播放中</string>
+    <string name="download_notification_title">下載中⋯</string>
     <string name="cancel">取消</string>
     <string name="save">儲存</string>
     <string name="close">關閉</string>
@@ -55,9 +55,9 @@
     <string name="connected">已連線</string>
     <string name="system_log_copy">複製</string>
     <string name="system_log_share">分享</string>
-    <string name="apple_new_tab">新增</string>
+    <string name="apple_new_tab">新發現</string>
     <string name="apple_library_empty">沒有音樂</string>
-    <string name="now_playing">現正播放</string>
+    <string name="now_playing">播放中</string>
     <string name="selected">已選取</string>
     <string name="select_all">全選</string>
     <string name="password">密碼</string>
@@ -65,12 +65,12 @@
     <string name="download_now">馬上下載</string>
     <string name="try_again">再試一次</string>
     <string name="announcement_ok">好</string>
-    <string name="announcement_learn_more">瞭解詳情</string>
+    <string name="announcement_learn_more">更多內容</string>
     <string name="play_next">插播</string>
     <string name="queue">佇列</string>
     <string name="widget_play">播放</string>
     <string name="widget_pause">暫停</string>
-    <string name="widget_next">繼續</string>
+    <string name="widget_next">下一步</string>
     <string name="widget_previous">返回</string>
     <string name="widget_artwork">專輯封面</string>
     <string name="widget_preview_artist">藝人</string>
@@ -116,7 +116,7 @@
     <string name="song_added_to_playlist">已加入播放列表</string>
     <string name="like">加入喜好項目</string>
     <string name="name">名稱</string>
-    <string name="remove">移除</string>
+    <string name="remove">移除⋯</string>
     <string name="remove_from_playlist">從播放列表中移除</string>
     <string name="save_order">儲存</string>
     <string name="share">分享</string>
@@ -176,7 +176,7 @@
     <string name="this_month">本月</string>
     <string name="listen_together_remove">移除</string>
     <string name="listen_together_join_action">加入</string>
-    <string name="listen_together_now_playing">現正播放</string>
+    <string name="listen_together_now_playing">播放中</string>
     <string name="listen_together_not_now">稍後再說</string>
     <string name="listen_together_share_link">分享連結</string>
     <string name="flow_recent">最近搜尋</string>
@@ -213,7 +213,7 @@
     <string name="sound_back">返回</string>
     <string name="sound_crossfade">淡入淡出</string>
     <string name="sound_pause">暫停</string>
-    <string name="sound_speaker">喇叭</string>
+    <string name="sound_speaker">揚聲器</string>
     <string name="sound_bluetooth">藍牙</string>
     <string name="sound_connected">已連線</string>
     <string name="sound_error">錯誤</string>
@@ -241,7 +241,6 @@
     <string name="sound_reduce_now_playing_motion">減少「播放中」動態效果</string>
     <string name="sound_header_library">資料庫</string>
     <string name="sound_header_streaming">串流</string>
-    <string name="ui_connect">連線</string>
     <string name="ui_start_listening">開始聆聽</string>
     <string name="ui_continue">繼續</string>
     <string name="ui_anyone_with_the_link_can_join">擁有連結的使用者皆可加入</string>

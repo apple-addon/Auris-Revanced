@@ -208,7 +208,7 @@
     <string name="library_extras">花絮</string>
     <string name="library_local">本地</string>
     <string name="apple_title_top_picks_for_you">为你精选</string>
-    <string name="apple_title_made_for_you">为你打造</string>
+    <string name="apple_title_made_for_you">专属推荐</string>
     <string name="apple_title_recently_played">最近播放</string>
     <string name="apple_title_recently_added">最近添加</string>
     <string name="apple_title_new_releases_for_you">为你推荐的新发行</string>
@@ -228,7 +228,7 @@
     <string name="apple_title_top_playlists">热门播放列表</string>
     <string name="apple_title_top_music_videos">热门音乐视频</string>
     <string name="apple_title_top_videos">热门视频</string>
-    <string name="apple_title_top_results">热门结果</string>
+    <string name="apple_title_top_results">最佳结果</string>
     <string name="apple_title_top_charts">排行榜</string>
     <string name="apple_title_latest_songs">最新歌曲</string>
     <string name="apple_title_best_new_songs">最佳新歌</string>
@@ -243,13 +243,13 @@
     <string name="apple_title_music_videos">音乐视频</string>
     <string name="apple_title_playlists">播放列表</string>
     <string name="apple_title_artist_playlists">艺人播放列表</string>
-    <string name="apple_title_similar_artists">相似艺人</string>
+    <string name="apple_title_similar_artists">类似艺人</string>
     <string name="apple_title_songs">歌曲</string>
     <string name="apple_title_artists">艺人</string>
     <string name="apple_title_stations">电台</string>
     <string name="apple_title_related">相关</string>
     <string name="apple_title_related_albums">相关专辑</string>
-    <string name="apple_title_you_might_also_like">你可能也喜欢</string>
+    <string name="apple_title_you_might_also_like">你可能还喜欢</string>
     <string name="apple_title_now_in_spatial_audio">现已支持空间音频</string>
     <string name="apple_title_coming_soon">即将推出</string>
     <string name="apple_title_browse_by_category">按类别浏览</string>
@@ -264,7 +264,7 @@
     <string name="apple_title_updated_playlist">更新的播放列表</string>
     <string name="apple_title_new_album">新专辑</string>
     <string name="apple_title_listen_now">立即收听</string>
-    <string name="apple_title_more_by">%1$s 的更多作品</string>
+    <string name="apple_title_more_by">更多%1$s的作品</string>
     <string name="apple_title_more_from">更多来自 %1$s</string>
     <string name="apple_title_more_like">更多类似 %1$s</string>
     <string name="seek_forward">快进 %1$d 秒</string>
@@ -289,7 +289,7 @@
     <string name="apple_title_playlist">播放列表</string>
     <string name="apple_title_station">电台</string>
     <string name="apple_title_music_video">音乐视频</string>
-    <string name="apple_title_video_extras">视频花絮</string>
+    <string name="apple_title_video_extras">视频特辑</string>
     <string name="back_to_cover">返回封面</string>
     <string name="apple_title_c_popular">热门</string>
     <string name="apple_title_c_this_week">本周</string>

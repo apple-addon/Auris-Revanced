@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Se redă acum</string>
-    <string name="download_notification_title">Descărcare în curs</string>
+    <string name="playback_channel_name">În redare</string>
+    <string name="download_notification_title">Descărcare</string>
     <string name="cancel">Anulați</string>
     <string name="save">Salvați</string>
     <string name="close">Închideți</string>
     <string name="back">Înapoi</string>
     <string name="settings">Configurări</string>
-    <string name="search">Caută</string>
+    <string name="search">Căutare</string>
     <string name="library">Bibliotecă</string>
     <string name="home">Acasă</string>
-    <string name="play">Redă</string>
+    <string name="play">Redați</string>
     <string name="downloads">Descărcări</string>
     <string name="playlists">Liste de redare</string>
     <string name="new_playlist">Listă de redare nouă</string>
-    <string name="sign_in">Conectează-te</string>
+    <string name="sign_in">Autentificare</string>
     <string name="sign_out">Ieșiți din cont</string>
     <string name="retry">Reîncercați</string>
     <string name="shuffle">Mod aleatoriu</string>
@@ -44,7 +44,6 @@
     <string name="artists">Artiști</string>
     <string name="albums">Albume</string>
     <string name="clear">Degajați</string>
-    <string name="settings_category_audio">Conținut audio</string>
     <string name="settings_category_playback">Redare</string>
     <string name="settings_category_downloads">Descărcări</string>
     <string name="settings_category_now_playing">În redare</string>
@@ -54,20 +53,20 @@
     <string name="connected">Conectat</string>
     <string name="system_log_copy">Copiați</string>
     <string name="system_log_share">Partajați</string>
-    <string name="apple_new_tab">Nou</string>
+    <string name="apple_new_tab">Noutăți</string>
     <string name="apple_library_empty">Nu există muzică</string>
-    <string name="now_playing">Se redă acum</string>
+    <string name="now_playing">În redare</string>
     <string name="selected">Selectat</string>
     <string name="select_all">Selectați tot</string>
     <string name="password">Parolă</string>
     <string name="username">Nume de utilizator</string>
     <string name="download_now">DESCĂRCAȚI ACUM</string>
     <string name="try_again">Reîncercați</string>
-    <string name="announcement_learn_more">Află mai multe</string>
-    <string name="play_next">Redare în continuare</string>
+    <string name="announcement_learn_more">Aflați mai multe</string>
+    <string name="play_next">Redați în continuare</string>
     <string name="queue">Rând</string>
-    <string name="widget_play">Redă</string>
-    <string name="widget_pause">Întrerupe</string>
+    <string name="widget_play">Redați</string>
+    <string name="widget_pause">Suspendați</string>
     <string name="widget_next">Înainte</string>
     <string name="widget_previous">Înapoi</string>
     <string name="widget_artwork">Grafica albumului</string>
@@ -90,13 +89,13 @@
     <string name="add_to_queue">Adăugați la rând</string>
     <string name="create_playlist">Creați o listă de redare</string>
     <string name="delete">Ștergeți</string>
-    <string name="disconnect">Deconectează</string>
+    <string name="disconnect">Deconectați</string>
     <string name="dislike">Mai puține sugestii</string>
     <string name="done">OK</string>
     <string name="download">Descărcați</string>
     <string name="downloaded">Descărcate</string>
-    <string name="pause">Întrerupe</string>
-    <string name="cast_dialog_title">Proiectați</string>
+    <string name="pause">Suspendați</string>
+    <string name="cast_dialog_title">Proiectează</string>
     <string name="cast_searching">Se caută dispozitive…</string>
     <string name="cast_device_connecting">Conectare</string>
     <string name="cast_device_connected">Director casting</string>
@@ -157,9 +156,9 @@
         <item quantity="two">%1$s melodii</item>
     </plurals>
     <string name="sort_library">Sortare după</string>
-    <string name="webdav_disconnect">Deconectează</string>
+    <string name="webdav_disconnect">Deconectați</string>
     <string name="webdav_skip">Omiteți</string>
-    <string name="smb_disconnect">Deconectează</string>
+    <string name="smb_disconnect">Deconectați</string>
     <string name="playlist">Listă de redare</string>
     <string name="collaborate">Colaborați</string>
     <string name="downloading">Descărcare în curs</string>
@@ -167,7 +166,7 @@
     <string name="this_month">Luna aceasta</string>
     <string name="listen_together_remove">Eliminați</string>
     <string name="listen_together_join_action">Alăturați‑vă</string>
-    <string name="listen_together_now_playing">Se redă acum</string>
+    <string name="listen_together_now_playing">În redare</string>
     <string name="listen_together_not_now">Nu acum</string>
     <string name="listen_together_share_link">Trimite linkul</string>
     <string name="flow_recent">Recente</string>
@@ -201,7 +200,7 @@
     <string name="sound_system_default">Implicită pentru sistem</string>
     <string name="sound_back">Înapoi</string>
     <string name="sound_crossfade">Tranziție graduală</string>
-    <string name="sound_pause">Întrerupe</string>
+    <string name="sound_pause">Suspendați</string>
     <string name="sound_speaker">Difuzor</string>
     <string name="sound_connected">Conectat</string>
     <string name="sound_error">Eroare</string>
@@ -215,13 +214,13 @@
     <string name="sound_volume">Volum</string>
     <string name="sound_save">Salvați</string>
     <string name="sound_name">Nume</string>
-    <string name="sound_search">Caută</string>
+    <string name="sound_search">Căutare</string>
     <string name="sound_light">Luminos</string>
     <string name="sound_on">Activat</string>
     <string name="sound_off">Dezactivat</string>
     <string name="sound_open_x">Deschideți %1$s</string>
     <string name="sound_auto">Automat</string>
-    <string name="addon_guide_sign_in">Conectează-te</string>
+    <string name="addon_guide_sign_in">Autentificare</string>
     <string name="addon_guide_plan">Alegeți un plan</string>
     <string name="sound_header_lyrics">Versuri</string>
     <string name="sound_reduce_now_playing_motion">Reduceți mișcarea În redare</string>
@@ -238,7 +237,7 @@
     <string name="ui_episodes">Episoade</string>
     <string name="ui_season_x">Sezonul %1$s</string>
     <string name="ui_music_video">Clip muzical</string>
-    <string name="ui_in_library">în bibliotecă</string>
+    <string name="ui_in_library">În bibliotecă</string>
     <string name="ui_cast_crew">Distribuția și echipa</string>
     <string name="ui_information">Informații</string>
     <string name="ui_subtitles">Subtitrări</string>
@@ -263,7 +262,7 @@
     <string name="ui_video_extras">Conținut video suplimentar</string>
     <string name="history_today">Azi</string>
     <string name="ui_view_credits">Afișați detalii despre melodie</string>
-    <string name="ui_stop">Oprește</string>
+    <string name="ui_stop">Opriți</string>
     <string name="quality_data_saver">Economizor date</string>
     <string name="ui_t_library_added">Adăugat în bibliotecă</string>
     <string name="ui_t_library_removed">Eliminat din bibliotecă</string>

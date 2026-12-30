@@ -15,13 +15,13 @@
     <string name="settings">Ayarlar</string>
     <string name="search">Ara</string>
     <string name="clear_search">Aramayı temizle</string>
-    <string name="library">Kitaplık</string>
+    <string name="library">Arşiv</string>
     <string name="home">Ana Sayfa</string>
     <string name="radio">Radyo</string>
     <string name="play">Çal</string>
     <string name="downloads">İndirilenler</string>
     <string name="local_music">Yerel müzik</string>
-    <string name="playlists">Çalma listeleri</string>
+    <string name="playlists">Listeler</string>
     <string name="new_playlist">Yeni çalma listesi</string>
     <string name="sign_in">Giriş yap</string>
     <string name="sign_out">Çıkış yap</string>
@@ -48,14 +48,14 @@
     <string name="auto_unavailable_title">İçerik yok</string>
     <string name="auto_unavailable_subtitle">Klasörü yeniden açıp tekrar deneyin</string>
     <string name="add_to_playlist">Çalma listesine ekle</string>
-    <string name="add_to_library">Kitaplığa ekle</string>
-    <string name="remove_from_library">Kitaplıktan çıkar</string>
+    <string name="add_to_library">Arşive ekle</string>
+    <string name="remove_from_library">Arşivden çıkar</string>
     <string name="subscribe">Abone ol</string>
     <string name="unsubscribe">Abonelikten çık</string>
     <string name="download_all">Tümünü indir</string>
     <string name="top_songs">En çok dinlenen şarkılar</string>
     <string name="suggested">Önerilen</string>
-    <string name="songs">Şarkılar</string>
+    <string name="songs">Parçalar</string>
     <string name="artists">Sanatçılar</string>
     <string name="albums">Albümler</string>
     <string name="clear">Temizle</string>
@@ -103,7 +103,7 @@
     <string name="provider_apple_page_palette_subtitle">Apple\'ın kapak renkli sayfalarını kullanır. Kapalıyken Appix\'in renkleri kullanılır.</string>
     <string name="apple_new_tab">Yeni</string>
     <string name="apple_library_empty">Müzik yok</string>
-    <string name="apple_library_empty_playlists">Apple Music kitaplığınızda çalma listesi yok</string>
+    <string name="apple_library_empty_playlists">Apple Music arşivinizde çalma listesi yok</string>
     <string name="apple_library_search_in">%1$s içinde ara</string>
     <string name="apple_request_rejected">Apple Music isteği reddetti. Apple Music eklentisinin oturumunu kontrol edip tekrar deneyin.</string>
     <string name="apple_destination_unsupported">Bu Apple Music sayfası burada desteklenmiyor</string>
@@ -374,7 +374,7 @@
     <string name="starting">Başlıyor</string>
     <string name="shared_link">Paylaşılan bağlantı</string>
     <string name="nothing_downloading">İnen bir şey yok</string>
-    <string name="library_empty">Kitaplığınızda henüz bir şey yok</string>
+    <string name="library_empty">Arşivinizde henüz bir şey yok</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
     <string name="no_results">Sonuç yok\nYazımı kontrol edin veya başka kelimeler deneyin.</string>
     <string name="downloaded_playlist_empty">Bu cihazda bu çalma listesinden bir şey kalmadı</string>
@@ -692,7 +692,7 @@
     <string name="cached_songs_subtitle">Şarkı önbelleğindeki YouTube şarkıları</string>
     <string name="cached_songs_empty">Önbellekte henüz şarkı yok. YouTube\'dan çaldığınız şarkılar burada görünür.</string>
     <string name="show_cache_folder">Önbellekteki şarkılar klasörünü göster</string>
-    <string name="show_cache_folder_subtitle">Kitaplığa, önbellekte tutulan YouTube şarkılarıyla bir klasör ekler</string>
+    <string name="show_cache_folder_subtitle">Arşive, önbellekte tutulan YouTube şarkılarıyla bir klasör ekler</string>
     <string name="song_cache_unlimited">Sınırsız</string>
     <string name="song_cache_unlimited_subtitle">Sınır yok. Önbellekteki ses, depolama alanınız dolana kadar büyüyebilir.</string>
     <string name="clear_song_cache_title">Şarkı önbelleği temizlensin mi?</string>
@@ -1516,7 +1516,7 @@
     <string name="sound_graphics_preset">Grafik ön ayarı</string>
     <string name="sound_backup_and_restore">Yedekleme ve geri yükleme</string>
     <string name="sound_header_cache">Önbellek</string>
-    <string name="sound_header_library">Kitaplık</string>
+    <string name="sound_header_library">Arşiv</string>
     <string name="sound_hide_music">Müzik gizle</string>
     <string name="sound_troubleshooting">Sorun giderme</string>
     <string name="sound_header_streaming">Yayın</string>
@@ -1532,9 +1532,9 @@
     <string name="ui_this_phone_drops_x_of_its_frames_on_this_pag">Bu telefon bu sayfada karelerin %%%1$d kadarını kaçırıyor. Buzlu cam aynı görünümü daha az yükle verir.</string>
     <string name="ui_solid">Düz</string>
     <string name="ui_looking_for_a_record">Bir albüm aranıyor…</string>
-    <string name="ui_connect_them_for_your_own_library_and_likes">Kendi kitaplığınız ve favorileriniz için bağlayın. Bunu sonra Ayarlar\'dan da yapabilirsiniz.</string>
+    <string name="ui_connect_them_for_your_own_library_and_likes">Kendi arşiviniz ve favorileriniz için bağlayın. Bunu sonra Ayarlar\'dan da yapabilirsiniz.</string>
     <string name="ui_signed_in_as_x">%1$s olarak giriş yapıldı</string>
-    <string name="ui_sign_in_for_your_library_likes_and_history">Kitaplık, favoriler ve geçmiş için giriş yapın</string>
+    <string name="ui_sign_in_for_your_library_likes_and_history">Arşiv, favoriler ve geçmiş için giriş yapın</string>
     <string name="ui_sign_in_for_your_playlists_and_saved_songs">Çalma listeleri ve kayıtlı şarkılar için giriş yapın</string>
     <string name="ui_connect">Bağla</string>
     <string name="ui_you_re_all_set">Her şey hazır</string>
@@ -1602,7 +1602,7 @@
     <string name="ui_no_episodes_are_available_for_this_account">Bu hesap için bölüm yok.</string>
     <string name="ui_music_video">Müzik videosu</string>
     <string name="ui_this_music_video_cannot_be_played">Bu müzik videosu oynatılamıyor.</string>
-    <string name="ui_in_library">Kitaplıkta</string>
+    <string name="ui_in_library">Arşivde</string>
     <string name="ui_cast_crew">Oyuncular ve ekip</string>
     <string name="ui_related">Benzer</string>
     <string name="ui_information">Bilgi</string>
@@ -1671,7 +1671,7 @@
     <string name="ui_when_opened">Açılınca</string>
     <string name="ui_allow_access">Erişime izin ver</string>
     <string name="ui_bring_your_playlists">Çalma listelerinizi getirin</string>
-    <string name="ui_from_spotify_youtube_music_apple_music_jiosa">Spotify, YouTube Music, Apple Music, JioSaavn veya Deezer\'dan. Her şarkı Apple Music\'te bulunur ve kitaplığınıza eklenir.</string>
+    <string name="ui_from_spotify_youtube_music_apple_music_jiosa">Spotify, YouTube Music, Apple Music, JioSaavn veya Deezer\'dan. Her şarkı Apple Music\'te bulunur ve arşivinize eklenir.</string>
     <string name="ui_paste_a_playlist_link">Çalma listesi bağlantısı yapıştırın</string>
     <string name="ui_paste">Yapıştır</string>
     <string name="ui_bring_it_over">Getir</string>
@@ -1682,8 +1682,8 @@
     <string name="ui_reading_the_playlist">Çalma listesi okunuyor…</string>
     <string name="ui_x_of_x_songs_looked_up">%2$d şarkının %1$d tanesi arandı</string>
     <string name="ui_stopped_after_x_songs">%1$d şarkıdan sonra durdu</string>
-    <string name="ui_x_songs_in_your_library_x_not_in_apple_music">%1$d şarkı kitaplığınızda, %2$d tanesi Apple Music\'te yok</string>
-    <string name="ui_x_songs_in_your_library">%1$d şarkı kitaplığınızda</string>
+    <string name="ui_x_songs_in_your_library_x_not_in_apple_music">%1$d şarkı arşivinizde, %2$d tanesi Apple Music\'te yok</string>
+    <string name="ui_x_songs_in_your_library">%1$d şarkı arşivinizde</string>
     <string name="ui_x_playlists">%1$d çalma listesi</string>
     <string name="ui_check_x_songs">%1$d şarkıyı kontrol et</string>
     <string name="ui_see_what_is_missing">Eksikleri gör</string>
@@ -1706,7 +1706,7 @@
     <string name="plans_start_now">Şimdi başla</string>
     <string name="plans_free_days">%1$d gün ücretsiz. Ödeme gerekmez.</string>
     <string name="plans_trial_ready">Ücretsiz günleriniz hazır. Başlamak için panelden Apple Music\'i bağlayın.</string>
-    <string name="ui_one_song_in_library">1 şarkı kitaplığınızda</string>
+    <string name="ui_one_song_in_library">1 şarkı arşivinizde</string>
     <string name="ui_check_one_song">1 şarkıyı kontrol et</string>
     <string name="ui_bring_one_playlist">1 çalma listesini getir</string>
     <string name="playlist_deleted">Çalma listesi silindi</string>
@@ -1716,14 +1716,14 @@
     <string name="ui_q_dolby">Şarkıda varsa Atmos, yoksa Lossless</string>
     <string name="ui_q_small_file">AAC 256 kbps, en az yeri kaplar</string>
     <string name="ui_q_lossless_file">24 bit/192 kHz\'e kadar; Hi-Res şarkılar daha büyüktür</string>
-    <string name="ui_t_radio_added">Kitaplığınızda Radyo\'ya eklendi</string>
+    <string name="ui_t_radio_added">Arşivinizde Radyo\'ya eklendi</string>
     <string name="ui_t_radio_removed">Radyo\'dan kaldırıldı</string>
     <string name="ui_t_videos_added">Filmler ve videolar\'a eklendi</string>
     <string name="ui_t_videos_removed">Filmler ve videolar\'dan kaldırıldı</string>
     <string name="ui_t_image_too_big">Bu resim okunamadı veya 30 MB\'tan büyük</string>
     <string name="ui_t_pin_limit">En çok %1$s öğe sabitleyebilirsiniz</string>
-    <string name="ui_t_library_added">Kitaplığınıza eklendi</string>
-    <string name="ui_t_library_removed">Kitaplığınızdan kaldırıldı</string>
+    <string name="ui_t_library_added">Arşivinize eklendi</string>
+    <string name="ui_t_library_removed">Arşivinizden kaldırıldı</string>
     <string name="ui_t_library_refused">Apple Music değişikliği kabul etmedi. Tekrar deneyin.</string>
     <string name="shortcut_resume">Dinlemeye devam et</string>
     <string name="preset_light">Açık</string>
@@ -1808,7 +1808,7 @@
     <string name="ui_s_lyr_red">Kayda göre Apple zamanlaması, hece hece</string>
     <string name="ui_s_lyr_pax">Apple Music zamanlaması, kelime kelime</string>
     <string name="ui_s_lyr_lib">Yalnızca tam satırlar, ama her zaman var</string>
-    <string name="saved_to_apple_library">Apple Music kitaplığınıza kaydedildi</string>
+    <string name="saved_to_apple_library">Apple Music arşivinize kaydedildi</string>
     <string name="hour_of_day">%1$s %2$d</string>
     <string name="preset_custom">Özel</string>
     <string name="sound_x_resampler_off">Yeniden örnekleyici: devre dışı</string>
@@ -2000,7 +2000,7 @@
         <item quantity="other">%1$d şarkı yükleniyor</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="other">%1$d şarkı</item>
+        <item quantity="other">%1$d parça</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="other">%1$d parça</item>
@@ -2070,7 +2070,7 @@
         <item quantity="other">%1$s çalma</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="other">%1$s şarkı</item>
+        <item quantity="other">%1$s parça</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="other">%1$d aylık dinleme</item>

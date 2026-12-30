@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Зараз відтворюється</string>
+    <string name="playback_channel_name">Відтворюється</string>
     <string name="download_notification_title">Викачування</string>
     <string name="cancel">Скасувати</string>
     <string name="save">Зберегти</string>
@@ -55,9 +55,9 @@
     <string name="connected">Зʼєднано</string>
     <string name="system_log_copy">Скопіювати</string>
     <string name="system_log_share">Поширити</string>
-    <string name="apple_new_tab">Створити</string>
+    <string name="apple_new_tab">Новинки</string>
     <string name="apple_library_empty">Немає музики</string>
-    <string name="now_playing">Зараз відтворюється</string>
+    <string name="now_playing">Відтворюється</string>
     <string name="selected">Вибрано</string>
     <string name="select_all">Вибрати всі</string>
     <string name="password">Пароль</string>
@@ -68,7 +68,7 @@
     <string name="play_next">Відтворювати далі</string>
     <string name="queue">Черга</string>
     <string name="widget_play">Відтворити</string>
-    <string name="widget_pause">Призупинити</string>
+    <string name="widget_pause">Пауза</string>
     <string name="widget_next">Далі</string>
     <string name="widget_previous">Назад</string>
     <string name="widget_artwork">Обкладинка альбому</string>
@@ -93,13 +93,13 @@
     <string name="add_to_queue">Додати до черги</string>
     <string name="create_playlist">Створити підбірку</string>
     <string name="delete">Видалити</string>
-    <string name="disconnect">Від’єднати</string>
+    <string name="disconnect">Відʼєднати</string>
     <string name="dislike">Пропонувати менше</string>
     <string name="done">Готово</string>
     <string name="download">Викачати</string>
     <string name="downloaded">Викачані</string>
-    <string name="pause">Призупинити</string>
-    <string name="cast_dialog_title">Google Cast</string>
+    <string name="pause">Пауза</string>
+    <string name="cast_dialog_title">Транслювати</string>
     <string name="cast_searching">Пошук пристроїв…</string>
     <string name="cast_device_connecting">Зʼєднування</string>
     <string name="cast_device_connected">Підбір акторів</string>
@@ -138,7 +138,7 @@
         <item quantity="zero">%1$d хвилин</item>
     </plurals>
     <string name="lyrics_share_title">Поширити текст</string>
-    <string name="minutes">хв</string>
+    <string name="minutes">Хв</string>
     <string name="minutes_grouped_short">%1$s хв</string>
     <string name="minutes_short">%1$d хв</string>
     <plurals name="replay_minutes_unit">
@@ -166,9 +166,9 @@
     <string name="sort_library">Сортування</string>
     <string name="album">Альбом</string>
     <string name="artist">Виконавець</string>
-    <string name="webdav_disconnect">Від’єднати</string>
+    <string name="webdav_disconnect">Відʼєднати</string>
     <string name="webdav_skip">Пропустити</string>
-    <string name="smb_disconnect">Від’єднати</string>
+    <string name="smb_disconnect">Відʼєднати</string>
     <string name="playlist">Підбірка</string>
     <string name="collaborate">Співпраця</string>
     <string name="downloading">Викачування</string>
@@ -176,7 +176,7 @@
     <string name="this_month">Цього місяця</string>
     <string name="listen_together_remove">Вилучити</string>
     <string name="listen_together_join_action">Приєднатися</string>
-    <string name="listen_together_now_playing">Зараз відтворюється</string>
+    <string name="listen_together_now_playing">Відтворюється</string>
     <string name="listen_together_not_now">Не зараз</string>
     <string name="listen_together_share_link">Надіслати посилання</string>
     <string name="flow_recent">Недавні</string>
@@ -202,7 +202,7 @@
     <string name="sound_default">Типово</string>
     <string name="sound_close">Закрити</string>
     <string name="sound_cancel">Скасувати</string>
-    <string name="sound_none">Нічого</string>
+    <string name="sound_none">Немає</string>
     <string name="sound_delete_profile">Видалити профіль?</string>
     <string name="sound_delete">Видалити</string>
     <string name="sound_equalizer">Еквалайзер</string>
@@ -211,8 +211,8 @@
     <string name="sound_system_default">Основна системна</string>
     <string name="sound_back">Назад</string>
     <string name="sound_crossfade">Плавний перехід</string>
-    <string name="sound_pause">Призупинити</string>
-    <string name="sound_speaker">Колонка</string>
+    <string name="sound_pause">Пауза</string>
+    <string name="sound_speaker">Динамік</string>
     <string name="sound_connected">Зʼєднано</string>
     <string name="sound_error">Помилка</string>
     <string name="sound_custom">Власний</string>
@@ -251,7 +251,7 @@
     <string name="ui_episodes">Епізоди</string>
     <string name="ui_season_x">Сезон %1$s</string>
     <string name="ui_music_video">Відеокліп</string>
-    <string name="ui_in_library">у медіатеці</string>
+    <string name="ui_in_library">У медіатеці</string>
     <string name="ui_cast_crew">Актори і знімальна група</string>
     <string name="ui_information">Інформація</string>
     <string name="ui_subtitles">Субтитри</string>

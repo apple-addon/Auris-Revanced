@@ -39,20 +39,20 @@
     <string name="top_songs">टॉप गाने</string>
     <string name="suggested">सुझाए गए</string>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d गाना</item>
-        <item quantity="other">%1$d गाने</item>
+        <item quantity="one">%1$d गीत</item>
+        <item quantity="other">%1$d गीत</item>
     </plurals>
     <plurals name="artist_count">
         <item quantity="one">%1$d कलाकार</item>
         <item quantity="other">%1$d कलाकार</item>
     </plurals>
     <plurals name="album_count">
-        <item quantity="one">%1$d एल्बम</item>
-        <item quantity="other">%1$d एल्बम</item>
+        <item quantity="one">%1$d ऐल्बम</item>
+        <item quantity="other">%1$d ऐल्बम</item>
     </plurals>
-    <string name="songs">गाने</string>
+    <string name="songs">गीत</string>
     <string name="artists">कलाकार</string>
-    <string name="albums">एल्बम</string>
+    <string name="albums">ऐल्बम</string>
     <string name="clear">साफ़ करें</string>
     <string name="storage_required_save">गाने सेव करने के लिए स्टोरेज एक्सेस ज़रूरी है</string>
     <string name="storage_required_read">लोकल ऑडियो फ़ाइलें पढ़ने के लिए स्टोरेज अनुमति ज़रूरी है</string>
@@ -97,13 +97,13 @@
     <string name="failed">विफल</string>
     <string name="widget_square_label">अभी चल रहा है 2×2</string>
     <string name="widget_wide_label">अभी चल रहा है 4×2</string>
-    <string name="widget_square_description">प्लेबैक नियंत्रणों के साथ एल्बम आर्ट, चौकोर आकार में।</string>
-    <string name="widget_wide_description">ट्रैक और प्लेबैक नियंत्रणों के साथ एल्बम आर्ट, पूरी चौड़ाई में।</string>
+    <string name="widget_square_description">प्लेबैक नियंत्रणों के साथ ऐल्बम आर्ट, चौकोर आकार में।</string>
+    <string name="widget_wide_description">ट्रैक और प्लेबैक नियंत्रणों के साथ ऐल्बम आर्ट, पूरी चौड़ाई में।</string>
     <string name="widget_play">चलाएं</string>
     <string name="widget_pause">रोकें</string>
     <string name="widget_next">अगला</string>
     <string name="widget_previous">पिछला</string>
-    <string name="widget_artwork">एल्बम आर्ट</string>
+    <string name="widget_artwork">ऐल्बम आर्ट</string>
     <string name="widget_nothing_played">अभी तक कुछ नहीं चलाया गया</string>
     <string name="widget_preview_title">गाने का शीर्षक</string>
     <string name="widget_preview_artist">कलाकार</string>
@@ -123,7 +123,7 @@
     <string name="import_backup_title">बैकअप इंपोर्ट करें?</string>
     <string name="choose_file">फ़ाइल चुनें</string>
     <string name="top_artists">टॉप कलाकार</string>
-    <string name="top_albums">टॉप एल्बम</string>
+    <string name="top_albums">टॉप ऐल्बम</string>
     <string name="cancel_all">सभी रद्द करें</string>
     <string name="app_language">ऐप की भाषा</string>
     <string name="app_language_description">Appix द्वारा उपयोग की जाने वाली भाषा चुनें।</string>
@@ -162,7 +162,7 @@
     <string name="clear_song_cache">गाना कैश साफ़ करें</string>
     <string name="clear_song_cache_subtitle">डाउनलोड किए गए ऑडियो द्वारा इस्तेमाल की गई जगह खाली करता है</string>
     <string name="clear_image_cache">इमेज कैश साफ़ करें</string>
-    <string name="clear_image_cache_subtitle">एल्बम आर्ट द्वारा इस्तेमाल की गई जगह खाली करता है</string>
+    <string name="clear_image_cache_subtitle">ऐल्बम आर्ट द्वारा इस्तेमाल की गई जगह खाली करता है</string>
     <string name="play_next_on_swipe">स्वाइप करने पर आगे चलाएं</string>
     <string name="dont_repeat_songs">मौजूदा सेशन में गाने न दोहराएं</string>
     <string name="stop_music_on_close">हाल के ऐप्स से बंद करने पर संगीत रोकें</string>
@@ -285,7 +285,7 @@
     <string name="your_playlists">आपकी प्लेलिस्ट</string>
     <string name="who_can_see_it">इसे कौन देख सकता है</string>
     <string name="about_artist">कलाकार के बारे में</string>
-    <string name="about_album">एल्बम के बारे में</string>
+    <string name="about_album">ऐल्बम के बारे में</string>
     <string name="nothing_matches">यहां कुछ भी “%1$s” से मेल नहीं खाता</string>
     <string name="close_search">खोज बंद करें</string>
     <string name="less">कम</string>
@@ -312,7 +312,7 @@
     <string name="no_tracks_here">यहां कोई ट्रैक नहीं है</string>
     <string name="not_connected">कनेक्टेड नहीं</string>
     <string name="one_hour">1 घंटा</string>
-    <string name="open_album">एल्बम खोलें</string>
+    <string name="open_album">ऐल्बम खोलें</string>
     <string name="open_artist">कलाकार खोलें</string>
     <string name="pause_after_a_while">थोड़ी देर बाद प्लेबैक रोकें</string>
     <string name="pause_after_song">यह गाना खत्म होने पर रुक जाएगा</string>
@@ -392,7 +392,7 @@
     <string name="close_replay">Replay बंद करें</string>
     <string name="couldnt_draw_picture">तस्वीर नहीं बन सकी</string>
     <string name="default_replay_holder">Appix श्रोता</string>
-    <string name="different_albums">अलग-अलग एल्बम</string>
+    <string name="different_albums">अलग-अलग ऐल्बम</string>
     <string name="hour_am">%1$d AM</string>
     <string name="hour_pm">%1$d PM</string>
     <string name="listen_most_around">आप सबसे ज़्यादा %1$s के आसपास सुनते हैं।</string>
@@ -417,14 +417,14 @@
     </plurals>
     <string name="replay_private_counting">आपने जो सुना, उसी से बना।</string>
     <string name="replay_share_card_description">आपकी मुख्य सुनने की झलकियों के साथ एक पॉलिश्ड कार्ड।</string>
-    <string name="replay_share_summary_description">गाने, कलाकार, एल्बम, शैलियां और आदतों के साथ पूरी तस्वीर।</string>
+    <string name="replay_share_summary_description">गाने, कलाकार, ऐल्बम, शैलियां और आदतों के साथ पूरी तस्वीर।</string>
     <string name="saved">सेव किया गया</string>
     <string name="saved_bang">सहेजा गया!</string>
     <string name="share_my_replay">मेरा Replay शेयर करें</string>
     <string name="share_your_lyrics">शब्द कार्ड भेजें</string>
     <string name="share_your_replay">अपना Replay शेयर करें</string>
     <string name="tap_share_for_picture">तस्वीर बनाने के लिए शेयर पर टैप करें</string>
-    <string name="top_album">टॉप एल्बम</string>
+    <string name="top_album">टॉप ऐल्बम</string>
     <string name="top_artist">टॉप कलाकार</string>
     <string name="top_song">टॉप गाना</string>
     <string name="when_you_listen_the_most">जब आप सबसे ज़्यादा सुनते हैं</string>
@@ -440,15 +440,15 @@
         <item quantity="other">%1$s प्ले</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s गाना</item>
-        <item quantity="other">%1$s गाने</item>
+        <item quantity="one">%1$s गीत</item>
+        <item quantity="other">%1$s गीत</item>
     </plurals>
     <string name="sort_music">संगीत क्रमबद्ध करें</string>
     <string name="sort_title_ascending">वर्णानुक्रम (A से Z)</string>
     <string name="sort_title_descending">वर्णानुक्रम (Z से A)</string>
     <string name="sort_date_added">जोड़ने की तारीख (नए सबसे पहले)</string>
     <string name="sort_date_modified">बदलाव की तारीख (नए सबसे पहले)</string>
-    <string name="album">एल्बम</string>
+    <string name="album">ऐल्बम</string>
     <string name="artist">कलाकार</string>
     <string name="webdav">WebDAV</string>
     <string name="webdav_subtitle">आपके सर्वर पर संगीत</string>
@@ -505,7 +505,7 @@
         <item quantity="one">%1$d महीने का सुनना</item>
         <item quantity="other">%1$d महीनों का सुनना</item>
     </plurals>
-    <string name="no_local_albums">यहां अभी तक कुछ भी किसी एल्बम या प्लेलिस्ट का हिस्सा नहीं है। पूरा एल्बम या प्लेलिस्ट डाउनलोड करें और यह यहां दिखेगा।</string>
+    <string name="no_local_albums">यहां अभी तक कुछ भी किसी ऐल्बम या प्लेलिस्ट का हिस्सा नहीं है। पूरा ऐल्बम या प्लेलिस्ट डाउनलोड करें और यह यहां दिखेगा।</string>
     <string name="play_your_replay">अपना Replay चलाएं</string>
     <string name="counted_on_device_with_bitchord">Appix ने गिना</string>
     <string name="this_month">इस महीने</string>
@@ -960,7 +960,7 @@
     <string name="local_playlist_subtitle">आपकी प्लेलिस्ट</string>
     <string name="lossless_output_permission_denied">नज़दीकी डिवाइस अनुमति बंद है</string>
     <string name="lossless_output_permission_denied_detail">सेटिंग्स खोलने और नज़दीकी डिवाइस अनुमति देने के लिए टैप करें — इसके बिना आपका ब्लूटूथ कोडेक नहीं पढ़ा जा सकता</string>
-    <string name="recent_album">हाल का एल्बम</string>
+    <string name="recent_album">हाल का ऐल्बम</string>
     <string name="recent_ep">हाल की EP</string>
     <string name="recent_single">हाल का सिंगल</string>
     <string name="spotify">Spotify</string>
@@ -1875,7 +1875,7 @@
     <string name="ui_glass_strength">ग्लास की तीव्रता</string>
     <string name="ui_this_phone_drops_x_of_its_frames_on_this_pag">इस पेज पर यह फ़ोन %1$d%% फ़्रेम छोड़ रहा है। फ़्रॉस्टेड ग्लास कम मेहनत में यही रूप देता है।</string>
     <string name="ui_solid">ठोस</string>
-    <string name="ui_looking_for_a_record">एक एल्बम खोजा जा रहा है…</string>
+    <string name="ui_looking_for_a_record">एक ऐल्बम खोजा जा रहा है…</string>
     <string name="ui_connect_them_for_your_own_library_and_likes">अपनी लाइब्रेरी और पसंद के लिए इन्हें जोड़ें। यह बाद में सेटिंग्स से भी हो सकता है।</string>
     <string name="ui_signed_in_as_x">%1$s के रूप में साइन इन</string>
     <string name="ui_sign_in_for_your_library_likes_and_history">अपनी लाइब्रेरी, पसंद और इतिहास के लिए साइन इन करें</string>
@@ -2221,7 +2221,7 @@
     <string name="replay_line_minutes">आपने संगीत के साथ *%1$s* बिताए।</string>
     <string name="replay_line_songs">आपने कुल *%1$s* सुने।</string>
     <string name="replay_line_artist">*एक कलाकार* को आपने बार-बार सुना।</string>
-    <string name="replay_line_album">*एक एल्बम* ने आपका ध्यान खींचा।</string>
+    <string name="replay_line_album">*एक ऐल्बम* ने आपका ध्यान खींचा।</string>
     <string name="replay_line_habits">*%1$s*, *%2$s*: यह रहा आपका सफ़र।</string>
     <string name="replay_line_summary">संगीत में आपका *%1$s*।</string>
     <string name="replay_line_summary_all">आपका *अब तक* का संगीत।</string>

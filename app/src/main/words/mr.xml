@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">आता प्ले करत आहे</string>
+    <string name="playback_channel_name">आत्ता प्ले होत आहे</string>
     <string name="download_notification_title">डाउनलोड होत आहे</string>
     <string name="cancel">रद्द करा</string>
-    <string name="save">सेव्ह करा</string>
+    <string name="save">जतन करा</string>
     <string name="close">बंद करा</string>
     <string name="back">मागे</string>
     <string name="settings">सेटिंग</string>
@@ -57,7 +57,7 @@
     <string name="system_log_share">शेअर करा</string>
     <string name="apple_new_tab">नवीन</string>
     <string name="apple_library_empty">कोणतेही संगीत नाही</string>
-    <string name="now_playing">आता प्ले करत आहे</string>
+    <string name="now_playing">आत्ता प्ले होत आहे</string>
     <string name="selected">सिलेक्ट केलेले</string>
     <string name="select_all">सर्व सिलेक्ट करा</string>
     <string name="password">पासवर्ड</string>
@@ -116,7 +116,7 @@
     <string name="name">नाव</string>
     <string name="remove">काढून टाका</string>
     <string name="remove_from_playlist">प्लेलिस्टमधून काढून टाका</string>
-    <string name="save_order">सेव्ह करा</string>
+    <string name="save_order">जतन करा</string>
     <string name="share">शेअर करा</string>
     <string name="sleep_timer">स्लीप टायमर</string>
     <string name="undo_dislike">‘ह्यासारखे कमी सुचवा’ पूर्ववत करा</string>
@@ -174,7 +174,7 @@
     <string name="this_month">हा महिना</string>
     <string name="listen_together_remove">काढून टाका</string>
     <string name="listen_together_join_action">जॉइन करा</string>
-    <string name="listen_together_now_playing">आता प्ले करत आहे</string>
+    <string name="listen_together_now_playing">आत्ता प्ले होत आहे</string>
     <string name="listen_together_not_now">आत्ता नाही</string>
     <string name="listen_together_share_link">लिंक शेअर करा</string>
     <string name="flow_recent">अलीकडील</string>
@@ -224,7 +224,7 @@
     <string name="sound_not_selected">निवडला नाही</string>
     <string name="sound_reset">रीसेट करा</string>
     <string name="sound_volume">व्हॉल्यूम</string>
-    <string name="sound_save">सेव्ह करा</string>
+    <string name="sound_save">जतन करा</string>
     <string name="sound_name">नाव</string>
     <string name="sound_search">सर्च करा</string>
     <string name="sound_light">सौम्य</string>
@@ -254,7 +254,7 @@
     <string name="ui_in_library">लायब्ररीमध्ये</string>
     <string name="ui_cast_crew">कास्ट व क्रू</string>
     <string name="ui_information">माहिती</string>
-    <string name="ui_subtitles">उपशीर्षके</string>
+    <string name="ui_subtitles">उपशीर्षक</string>
     <string name="ui_muted">म्यूट केलेले</string>
     <string name="ui_resume">सुरू ठेवा</string>
     <string name="ui_time_left">%1$s बाकी</string>
@@ -276,7 +276,7 @@
     <string name="ui_video_extras">व्हिडिओ एक्स्ट्राज</string>
     <string name="history_today">आज</string>
     <string name="ui_view_credits">क्रेडिट बघा</string>
-    <string name="ui_stop">थांबा</string>
+    <string name="ui_stop">थांबवा</string>
     <string name="quality_data_saver">डेटा सेव्हर</string>
     <string name="ui_t_library_added">लायब्ररीमध्ये समाविष्ट केले गेले</string>
     <string name="ui_t_library_removed">लायब्ररीमधून काढून टाकले</string>

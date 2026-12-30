@@ -17,7 +17,7 @@
     <string name="close">بند کریں</string>
     <string name="back">واپس</string>
     <string name="settings">ترتیبات</string>
-    <string name="search">تلاش</string>
+    <string name="search">تلاش کریں</string>
     <string name="clear_search">تلاش صاف کریں</string>
     <string name="library">لائبریری</string>
     <string name="home">ہوم</string>
@@ -25,7 +25,7 @@
     <string name="play">چلائیں</string>
     <string name="downloads">ڈاؤن لوڈز</string>
     <string name="local_music">مقامی موسیقی</string>
-    <string name="playlists">پلے لسٹس</string>
+    <string name="playlists">پلے لسٹ</string>
     <string name="new_playlist">نئی پلے لسٹ</string>
     <string name="sign_in">سائن ان کریں</string>
     <string name="sign_out">سائن آؤٹ کریں</string>
@@ -60,8 +60,8 @@
     <string name="top_songs">مقبول ترین گانے</string>
     <string name="suggested">تجویز کردہ</string>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d گانا</item>
-        <item quantity="other">%1$d گانے</item>
+        <item quantity="one">‏%1$d گانا</item>
+        <item quantity="other">‏%1$d گانے</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="one">%1$d ٹریک</item>
@@ -77,7 +77,7 @@
     </plurals>
     <string name="songs">گانے</string>
     <string name="artists">فنکار</string>
-    <string name="albums">البمز</string>
+    <string name="albums">البم</string>
     <string name="clear">صاف کریں</string>
     <string name="settings_search_hint">ترتیبات میں تلاش کریں</string>
     <string name="settings_search_empty">“%1$s” سے کوئی ترتیب نہیں ملتی</string>
@@ -609,8 +609,8 @@
         <item quantity="other">%1$s بار چلا</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s گانا</item>
-        <item quantity="other">%1$s گانے</item>
+        <item quantity="one">‏%1$s گانا</item>
+        <item quantity="other">‏%1$s گانے</item>
     </plurals>
     <string name="sort_music">موسیقی ترتیب دیں</string>
     <string name="sort_title_ascending">حروف تہجی (A سے Z)</string>

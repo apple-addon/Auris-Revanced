@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Prehráva sa</string>
-    <string name="download_notification_title">Sťahovanie</string>
+    <string name="playback_channel_name">Práve hrá</string>
+    <string name="download_notification_title">Sťahujem</string>
     <string name="cancel">Zrušiť</string>
     <string name="save">Uložiť</string>
     <string name="close">Zatvoriť</string>
@@ -55,21 +55,21 @@
     <string name="connected">Pripojené</string>
     <string name="system_log_copy">Kopírovať</string>
     <string name="system_log_share">Zdieľať</string>
-    <string name="apple_new_tab">Nový</string>
+    <string name="apple_new_tab">Nové</string>
     <string name="apple_library_empty">Žiadna hudba</string>
-    <string name="now_playing">Prehráva sa</string>
+    <string name="now_playing">Práve hrá</string>
     <string name="selected">Vybrané</string>
     <string name="select_all">Označiť všetko</string>
     <string name="password">Heslo</string>
     <string name="username">Užívateľské meno</string>
     <string name="download_now">STIAHNUŤ TERAZ</string>
     <string name="try_again">Skúsiť to znovu</string>
-    <string name="announcement_learn_more">Ďalšie informácie</string>
-    <string name="play_next">Prehrať Ďalšie</string>
+    <string name="announcement_learn_more">Zistiť viac</string>
+    <string name="play_next">Prehrať ako ďalšie</string>
     <string name="queue">Poradie</string>
     <string name="widget_play">Prehrať</string>
     <string name="widget_pause">Pozastaviť</string>
-    <string name="widget_next">Ďalšia</string>
+    <string name="widget_next">Ďalej</string>
     <string name="widget_previous">Predchádzajúca</string>
     <string name="widget_artwork">Obrázok albumu</string>
     <string name="widget_preview_artist">Interpret</string>
@@ -84,7 +84,7 @@
     <string name="crossfade_duration">Dĺžka prelínania</string>
     <string name="theme">Vzhľad</string>
     <string name="motion_off">Vypnuté</string>
-    <string name="off">Vypnuté</string>
+    <string name="off">Vyp.</string>
     <string name="light">Svetlý</string>
     <string name="dark">Tmavý</string>
     <string name="enable">Povoliť</string>
@@ -98,7 +98,7 @@
     <string name="download">Stiahnuť</string>
     <string name="downloaded">Stiahnuté</string>
     <string name="pause">Pozastaviť</string>
-    <string name="cast_dialog_title">Prenos</string>
+    <string name="cast_dialog_title">Prenášať</string>
     <string name="cast_searching">Hľadajú sa zariadenia…</string>
     <string name="cast_device_connecting">Pripájam</string>
     <string name="cast_stop">Zastaviť prenos</string>
@@ -168,7 +168,7 @@
     <string name="this_month">Tento mesiac</string>
     <string name="listen_together_remove">Odstrániť</string>
     <string name="listen_together_join_action">Pripojiť sa</string>
-    <string name="listen_together_now_playing">Prehráva sa</string>
+    <string name="listen_together_now_playing">Práve hrá</string>
     <string name="listen_together_not_now">Teraz nie</string>
     <string name="listen_together_share_link">Zdieľať odkaz</string>
     <string name="flow_recent">Posledné</string>
@@ -230,7 +230,6 @@
     <string name="sound_reduce_now_playing_motion">Spomaliť pohyb v\u00a0sekcii Práve hrá</string>
     <string name="sound_header_library">Knižnica</string>
     <string name="sound_header_streaming">Streamovanie</string>
-    <string name="ui_connect">Pripojiť</string>
     <string name="ui_start_listening">Začať počúvať</string>
     <string name="ui_continue">Pokračovať</string>
     <string name="ui_anyone_with_the_link_can_join">Pripojiť sa môže každý, kto má odkaz</string>
@@ -242,7 +241,7 @@
     <string name="ui_episodes">Epizódy</string>
     <string name="ui_season_x">%1$s. séria</string>
     <string name="ui_music_video">Hudobné video</string>
-    <string name="ui_in_library">v\u00a0knižnici</string>
+    <string name="ui_in_library">V\u00a0knižnici</string>
     <string name="ui_cast_crew">Herci a\u00a0štáb</string>
     <string name="ui_information">Informácie</string>
     <string name="ui_subtitles">Titulky</string>

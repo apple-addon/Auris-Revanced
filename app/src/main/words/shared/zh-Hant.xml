@@ -18,13 +18,13 @@
     <string name="lyrics_offset_reset">重置</string>
     <string name="mono">單聲道</string>
     <string name="more">較多</string>
-    <string name="now_playing">現正播放</string>
+    <string name="now_playing">播放中</string>
     <string name="open_lyrics">歌詞</string>
     <string name="pause">暫停</string>
     <string name="play">播放</string>
     <string name="queue">佇列</string>
     <string name="stereo">立體聲</string>
-    <string name="widget_next">繼續</string>
+    <string name="widget_next">下一步</string>
     <string name="widget_previous">返回</string>
     <string name="albums">專輯</string>
     <string name="artists">藝人</string>

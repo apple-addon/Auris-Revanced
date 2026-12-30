@@ -2,7 +2,7 @@
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
     <string name="playback_channel_name">এখন চলছে</string>
-    <string name="download_notification_title">ডাউনলোড হচ্ছে</string>
+    <string name="download_notification_title">ডাউনলোড করা হচ্ছে</string>
     <string name="cancel">বাতিল করুন</string>
     <string name="save">সেভ করুন</string>
     <string name="close">বন্ধ করুন</string>
@@ -16,7 +16,7 @@
     <string name="downloads">ডাউনলোড</string>
     <string name="playlists">প্লেলিস্ট</string>
     <string name="new_playlist">নতুন প্লেলিস্ট</string>
-    <string name="sign_in">সাইন-ইন করুন</string>
+    <string name="sign_in">সাইন ইন</string>
     <string name="sign_out">সাইন আউট করুন</string>
     <string name="retry">আবার চেষ্টা করুন</string>
     <string name="shuffle">শাফল করুন</string>
@@ -66,7 +66,7 @@
     <string name="try_again">আবার চেষ্টা করুন</string>
     <string name="announcement_ok">ঠিক আছে</string>
     <string name="announcement_learn_more">আরও জানুন</string>
-    <string name="play_next">পরেরটি চালান</string>
+    <string name="play_next">পরবর্তীটি চালান</string>
     <string name="queue">তালিকা</string>
     <string name="widget_play">চালান</string>
     <string name="widget_pause">পজ করুন</string>
@@ -93,7 +93,7 @@
     <string name="add_to_queue">সারিতে যোগ করুন</string>
     <string name="create_playlist">প্লেলিস্ট তৈরি করুন</string>
     <string name="delete">ডিলিট করুন</string>
-    <string name="disconnect">সংযোগ বিচ্ছিন্ন</string>
+    <string name="disconnect">ডিসকানেক্ট করুন</string>
     <string name="dislike">কম পরামর্শ পান</string>
     <string name="done">সম্পন্ন</string>
     <string name="download">ডাউনলোড করুন</string>
@@ -164,9 +164,9 @@
     <string name="sort_library">বাছাই করুন</string>
     <string name="album">অ্যালবাম</string>
     <string name="artist">শিল্পী</string>
-    <string name="webdav_disconnect">সংযোগ বিচ্ছিন্ন</string>
+    <string name="webdav_disconnect">ডিসকানেক্ট করুন</string>
     <string name="webdav_skip">স্কিপ করুন</string>
-    <string name="smb_disconnect">সংযোগ বিচ্ছিন্ন</string>
+    <string name="smb_disconnect">ডিসকানেক্ট করুন</string>
     <string name="playlist">প্লেলিস্ট</string>
     <string name="collaborate">কোলাবোরেট</string>
     <string name="downloading">ডাউনলোড হচ্ছে</string>
@@ -233,7 +233,7 @@
     <string name="sound_open_x">%1$s খুলুন</string>
     <string name="sound_studio">স্টুডিও</string>
     <string name="sound_auto">অটো</string>
-    <string name="addon_guide_sign_in">সাইন-ইন করুন</string>
+    <string name="addon_guide_sign_in">সাইন ইন</string>
     <string name="addon_guide_plan">একটি প্ল্যান নির্বাচন করুন</string>
     <string name="sound_header_lyrics">গানের কথা</string>
     <string name="sound_reduce_now_playing_motion">“এখন চলছে” গানটির গতি কমান</string>

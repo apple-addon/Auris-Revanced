@@ -208,7 +208,7 @@
     <string name="library_extras">Extra</string>
     <string name="library_local">Locale</string>
     <string name="apple_title_top_picks_for_you">I consigliati per te</string>
-    <string name="apple_title_made_for_you">Creati per te</string>
+    <string name="apple_title_made_for_you">Per te</string>
     <string name="apple_title_recently_played">Ascoltati di recente</string>
     <string name="apple_title_recently_added">Aggiunti di recente</string>
     <string name="apple_title_new_releases_for_you">Novità per te</string>
@@ -228,7 +228,7 @@
     <string name="apple_title_top_playlists">Playlist top</string>
     <string name="apple_title_top_music_videos">Video musicali top</string>
     <string name="apple_title_top_videos">Video top</string>
-    <string name="apple_title_top_results">Risultati migliori</string>
+    <string name="apple_title_top_results">Migliori risultati</string>
     <string name="apple_title_top_charts">Classifiche</string>
     <string name="apple_title_latest_songs">Ultimi brani</string>
     <string name="apple_title_best_new_songs">I migliori brani nuovi</string>
@@ -249,7 +249,7 @@
     <string name="apple_title_stations">Stazioni</string>
     <string name="apple_title_related">Correlati</string>
     <string name="apple_title_related_albums">Album correlati</string>
-    <string name="apple_title_you_might_also_like">Potrebbe piacerti anche</string>
+    <string name="apple_title_you_might_also_like">Potrebbero piacerti anche</string>
     <string name="apple_title_now_in_spatial_audio">Ora in audio spaziale</string>
     <string name="apple_title_coming_soon">In arrivo</string>
     <string name="apple_title_browse_by_category">Sfoglia per categoria</string>
@@ -289,7 +289,7 @@
     <string name="apple_title_playlist">Playlist</string>
     <string name="apple_title_station">Stazione</string>
     <string name="apple_title_music_video">Video musicale</string>
-    <string name="apple_title_video_extras">Extra video</string>
+    <string name="apple_title_video_extras">Contenuti video extra</string>
     <string name="back_to_cover">Torna alla copertina</string>
     <string name="apple_title_c_popular">Popolare</string>
     <string name="apple_title_c_this_week">Questa settimana</string>

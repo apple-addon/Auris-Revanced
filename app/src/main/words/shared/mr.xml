@@ -6,7 +6,6 @@
     <string name="autoplay_queue_description">असेच संगीत प्ले केले जात राहील</string>
     <string name="cancel">रद्द करा</string>
     <string name="dismiss">डिसमिस करा</string>
-    <string name="cast">कास्‍ट करा</string>
     <string name="cast_casting">कास्टिंग</string>
     <string name="cast_connecting">कनेक्ट होत आहे</string>
     <string name="clear">क्लिअर करा</string>
@@ -16,7 +15,7 @@
     <string name="lyrics_offset_reset">रीसेट करा</string>
     <string name="mono">मोनो</string>
     <string name="more">अधिक</string>
-    <string name="now_playing">आता प्ले करत आहे</string>
+    <string name="now_playing">आत्ता प्ले होत आहे</string>
     <string name="open_lyrics">बोल</string>
     <string name="pause">पॉज करा</string>
     <string name="play">प्ले करा</string>

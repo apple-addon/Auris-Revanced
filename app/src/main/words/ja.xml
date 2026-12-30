@@ -101,7 +101,7 @@
     <string name="provider_square_cover_colours_subtitle">正方形のカバーにも全画面カバーと同じ背景を使います。オフにするとカバー自体の色を使います。</string>
     <string name="provider_apple_page_palette">Apple Musicのページの色</string>
     <string name="provider_apple_page_palette_subtitle">カバーの色に染まるAppleのページを使います。オフにするとAppixの色になります。</string>
-    <string name="apple_new_tab">見つける</string>
+    <string name="apple_new_tab">新着</string>
     <string name="apple_library_empty">音楽がありません</string>
     <string name="apple_library_empty_playlists">Apple Musicのライブラリにプレイリストがありません</string>
     <string name="apple_library_search_in">%1$sで検索</string>

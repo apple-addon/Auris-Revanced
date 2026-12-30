@@ -16,7 +16,7 @@
     <string name="search">חיפוש</string>
     <string name="clear_search">ניקוי החיפוש</string>
     <string name="library">ספרייה</string>
-    <string name="home">בית</string>
+    <string name="home">עמוד הבית</string>
     <string name="radio">רדיו</string>
     <string name="play">נגינה</string>
     <string name="downloads">הורדות</string>
@@ -56,7 +56,7 @@
     <string name="top_songs">שירים מובילים</string>
     <string name="suggested">הצעות</string>
     <string name="songs">שירים</string>
-    <string name="artists">אמנים</string>
+    <string name="artists">אומנים</string>
     <string name="albums">אלבומים</string>
     <string name="clear">ניקוי</string>
     <string name="settings_search_hint">חיפוש בהגדרות</string>
@@ -101,7 +101,7 @@
     <string name="provider_square_cover_colours_subtitle">העטיפה המרובעת מקבלת אותו רקע כמו עטיפת המסך המלא. כשכבוי, משתמשים בצבעי העטיפה עצמה.</string>
     <string name="provider_apple_page_palette">צבעי הדפים של Apple Music</string>
     <string name="provider_apple_page_palette_subtitle">משתמש בדפים ובמעברי הצבע של Apple בצבעי העטיפה. כשכבוי, בצבעים של Appix.</string>
-    <string name="apple_new_tab">חדש</string>
+    <string name="apple_new_tab">חדשה</string>
     <string name="apple_library_empty">אין מוזיקה</string>
     <string name="apple_library_empty_playlists">אין פלייליסטים בספריית Apple Music שלכם</string>
     <string name="apple_library_search_in">חיפוש ב-%1$s</string>
@@ -2001,8 +2001,8 @@
         <item quantity="other">מעלה %1$d שירים</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">שיר אחד</item>
-        <item quantity="other">%1$d שירים</item>
+        <item quantity="one">שיר %1$d</item>
+        <item quantity="other">‏%1$d שירים</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="one">שיר אחד</item>
@@ -2090,8 +2090,8 @@
         <item quantity="other">%1$s השמעות</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">שיר אחד</item>
-        <item quantity="other">%1$s שירים</item>
+        <item quantity="one">שיר %1$s</item>
+        <item quantity="other">‏%1$s שירים</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">חודש אחד של האזנה</item>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">S\'està reproduint</string>
+    <string name="playback_channel_name">Ara sona</string>
     <string name="download_notification_title">Descarregant</string>
     <string name="cancel">Cancel·la</string>
     <string name="save">Desa</string>
@@ -55,16 +55,15 @@
     <string name="connected">Connectat</string>
     <string name="system_log_copy">Copia</string>
     <string name="system_log_share">Comparteix</string>
-    <string name="apple_new_tab">Nova</string>
+    <string name="apple_new_tab">Novetats</string>
     <string name="apple_library_empty">No hi ha música</string>
-    <string name="now_playing">S\'està reproduint</string>
+    <string name="now_playing">Ara sona</string>
     <string name="selected">Seleccionat</string>
     <string name="select_all">Selecciona-ho tot</string>
     <string name="password">Contrasenya</string>
     <string name="username">Nom d’usuari</string>
     <string name="download_now">DESCARREGA‑HO ARA</string>
     <string name="try_again">Reintenta</string>
-    <string name="announcement_ok">D’acord</string>
     <string name="announcement_learn_more">Més informació</string>
     <string name="play_next">Reprodueix a continuació</string>
     <string name="queue">Cua</string>
@@ -84,7 +83,7 @@
     <string name="crossfade_duration">Durada de la fosa encadenada</string>
     <string name="theme">Tema</string>
     <string name="motion_off">Desactivat</string>
-    <string name="off">Desactivat</string>
+    <string name="off">No</string>
     <string name="lossless">Sense pèrdua</string>
     <string name="light">Clar</string>
     <string name="dark">Fosc</string>
@@ -173,7 +172,7 @@
     <string name="this_month">Aquest mes</string>
     <string name="listen_together_remove">Elimina</string>
     <string name="listen_together_join_action">Uneix‑m’hi</string>
-    <string name="listen_together_now_playing">S\'està reproduint</string>
+    <string name="listen_together_now_playing">Ara sona</string>
     <string name="listen_together_not_now">Ara no</string>
     <string name="listen_together_share_link">Comparteix l\'enllaç</string>
     <string name="flow_recent">Recents</string>
@@ -197,7 +196,6 @@
     <string name="addon_copy">Copia</string>
     <string name="sound_default">Per omissió</string>
     <string name="sound_close">Tanca</string>
-    <string name="sound_ok">D’acord</string>
     <string name="sound_cancel">Cancel·la</string>
     <string name="sound_none">Cap</string>
     <string name="sound_delete_profile">Vols eliminar el perfil?</string>
@@ -234,7 +232,6 @@
     <string name="sound_reduce_now_playing_motion">Redueix el moviment a “S’està reproduint”</string>
     <string name="sound_header_library">Biblioteca</string>
     <string name="sound_header_streaming">Estríming</string>
-    <string name="ui_connect">Connecta</string>
     <string name="ui_start_listening">Comença a escoltar</string>
     <string name="ui_continue">Continua</string>
     <string name="ui_anyone_with_the_link_can_join">Tothom que tingui l’enllaç podrà unir‑s’hi.</string>
@@ -246,7 +243,7 @@
     <string name="ui_episodes">Episodis</string>
     <string name="ui_season_x">Temporada %1$s</string>
     <string name="ui_music_video">Videoclip</string>
-    <string name="ui_in_library">a la biblioteca</string>
+    <string name="ui_in_library">A la biblioteca</string>
     <string name="ui_cast_crew">Repartiment i equip tècnic</string>
     <string name="ui_information">Informació</string>
     <string name="ui_subtitles">Subtítols</string>
@@ -288,7 +285,6 @@
     </plurals>
     <string name="ui_acc_playing_now">Ara sona</string>
     <string name="ui_acc_switch">Interruptor</string>
-    <string name="ui_acc_ok">D’acord</string>
     <string name="ui_acc_remove_x">Suprimeix %1$s</string>
     <string name="concerts_your_city">Concerts a prop</string>
     <string name="messages">Missatges</string>

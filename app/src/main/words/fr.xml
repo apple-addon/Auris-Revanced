@@ -55,7 +55,7 @@
     <string name="download_all">Tout télécharger</string>
     <string name="top_songs">Meilleures chansons</string>
     <string name="suggested">Suggestions</string>
-    <string name="songs">Chansons</string>
+    <string name="songs">Morceaux</string>
     <string name="artists">Artistes</string>
     <string name="albums">Albums</string>
     <string name="clear">Effacer</string>
@@ -101,7 +101,7 @@
     <string name="provider_square_cover_colours_subtitle">La pochette carrée a le même fond que la pochette plein écran. Désactivé, elle garde ses propres couleurs.</string>
     <string name="provider_apple_page_palette">Couleurs des pages Apple Music</string>
     <string name="provider_apple_page_palette_subtitle">Utilise les pages et dégradés d’Apple teintés par la pochette. Désactivé, les couleurs d’Appix.</string>
-    <string name="apple_new_tab">Nouveau</string>
+    <string name="apple_new_tab">Nouveautés</string>
     <string name="apple_library_empty">Pas de musique</string>
     <string name="apple_library_empty_playlists">Aucune playlist dans votre bibliothèque Apple Music</string>
     <string name="apple_library_search_in">Rechercher dans %1$s</string>
@@ -2001,8 +2001,8 @@
         <item quantity="other">Envoi de %1$d titres</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d chanson</item>
-        <item quantity="other">%1$d chansons</item>
+        <item quantity="one">%1$d morceau</item>
+        <item quantity="other">%1$d morceaux</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="one">%1$d piste</item>
@@ -2091,8 +2091,8 @@
         <item quantity="other">%1$s écoutes</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s chanson</item>
-        <item quantity="other">%1$s chansons</item>
+        <item quantity="one">%1$s morceau</item>
+        <item quantity="other">%1$s morceaux</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="other">%1$d mois d’écoute</item>

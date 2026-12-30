@@ -11,13 +11,12 @@
     <string name="cast_connecting">இணைக்கிறது</string>
     <string name="clear">அழி</string>
     <string name="data_saver">டேட்டா சேமிப்பு</string>
-    <string name="hi_res_lossless">Hi Res Lossless</string>
     <string name="high_quality">உயர் தரம்</string>
     <string name="like">பிடித்தவை</string>
     <string name="lyrics_offset_reset">மீட்டமை</string>
     <string name="mono">மோனோ</string>
     <string name="more">மேலும்</string>
-    <string name="now_playing">இப்போது பிளே ஆவது</string>
+    <string name="now_playing">பிளே ஆகிறது</string>
     <string name="open_lyrics">பாடல் வரிகள்</string>
     <string name="pause">இடைநிறுத்து</string>
     <string name="play">பிளே செய்</string>

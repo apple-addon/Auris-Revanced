@@ -97,7 +97,7 @@
     <string name="this_phone">Ten telefon</string>
     <string name="this_device">To urządzenie</string>
     <string name="albums">Albumy</string>
-    <string name="artists">Artyści</string>
+    <string name="artists">Wykonawcy</string>
     <string name="card_plays_format">%1$s odtworzeń</string>
     <string name="card_songs_format">%1$s utworów</string>
     <string name="card_views_format">%1$s wyświetleń</string>
@@ -208,7 +208,7 @@
     <string name="library_extras">Dodatki</string>
     <string name="library_local">Lokalne</string>
     <string name="apple_title_top_picks_for_you">Wybrane dla Ciebie</string>
-    <string name="apple_title_made_for_you">Dla Ciebie</string>
+    <string name="apple_title_made_for_you">Specjalnie dla Ciebie</string>
     <string name="apple_title_recently_played">Ostatnio odtwarzane</string>
     <string name="apple_title_recently_added">Ostatnio dodane</string>
     <string name="apple_title_new_releases_for_you">Nowości dla Ciebie</string>
@@ -229,7 +229,7 @@
     <string name="apple_title_top_music_videos">Top teledyski</string>
     <string name="apple_title_top_videos">Top wideo</string>
     <string name="apple_title_top_results">Najlepsze wyniki</string>
-    <string name="apple_title_top_charts">Listy przebojów</string>
+    <string name="apple_title_top_charts">Najlepsze</string>
     <string name="apple_title_latest_songs">Najnowsze utwory</string>
     <string name="apple_title_best_new_songs">Najlepsze nowe utwory</string>
     <string name="apple_title_new_music">Nowa muzyka</string>
@@ -243,13 +243,13 @@
     <string name="apple_title_music_videos">Teledyski</string>
     <string name="apple_title_playlists">Playlisty</string>
     <string name="apple_title_artist_playlists">Playlisty artysty</string>
-    <string name="apple_title_similar_artists">Podobni artyści</string>
-    <string name="apple_title_songs">Piosenki</string>
-    <string name="apple_title_artists">Artyści</string>
+    <string name="apple_title_similar_artists">Podobni wykonawcy</string>
+    <string name="apple_title_songs">Utwory</string>
+    <string name="apple_title_artists">Wykonawcy</string>
     <string name="apple_title_stations">Stacje</string>
     <string name="apple_title_related">Podobne</string>
     <string name="apple_title_related_albums">Powiązane albumy</string>
-    <string name="apple_title_you_might_also_like">Może Ci się też spodobać</string>
+    <string name="apple_title_you_might_also_like">Możesz też polubić</string>
     <string name="apple_title_now_in_spatial_audio">Teraz w dźwięku przestrzennym</string>
     <string name="apple_title_coming_soon">Wkrótce</string>
     <string name="apple_title_browse_by_category">Przeglądaj według kategorii</string>
@@ -264,7 +264,7 @@
     <string name="apple_title_updated_playlist">Zaktualizowana playlista</string>
     <string name="apple_title_new_album">Nowy album</string>
     <string name="apple_title_listen_now">Słuchaj teraz</string>
-    <string name="apple_title_more_by">Więcej: %1$s</string>
+    <string name="apple_title_more_by">Więcej od: %1$s</string>
     <string name="apple_title_more_from">Więcej z: %1$s</string>
     <string name="apple_title_more_like">Podobne do: %1$s</string>
     <string name="seek_forward">Do przodu o %1$d s</string>

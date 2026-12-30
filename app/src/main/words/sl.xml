@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Apple's own words, written by apple-words.py; what is not here is shown in English. -->
 <resources>
-    <string name="playback_channel_name">Zdaj se predvaja</string>
+    <string name="playback_channel_name">Predvaja se</string>
     <string name="download_notification_title">Prenašanje</string>
     <string name="cancel">Prekliči</string>
     <string name="save">Shrani</string>
@@ -56,7 +56,7 @@
     <string name="system_log_share">Deli</string>
     <string name="apple_new_tab">Novo</string>
     <string name="apple_library_empty">Ni glasbe</string>
-    <string name="now_playing">Zdaj se predvaja</string>
+    <string name="now_playing">Predvaja se</string>
     <string name="selected">Izbrano</string>
     <string name="select_all">Izberi vse</string>
     <string name="password">Geslo</string>
@@ -171,7 +171,7 @@
     <string name="this_month">Ta mesec</string>
     <string name="listen_together_remove">Odstrani</string>
     <string name="listen_together_join_action">Pridruži se</string>
-    <string name="listen_together_now_playing">Zdaj se predvaja</string>
+    <string name="listen_together_now_playing">Predvaja se</string>
     <string name="listen_together_not_now">Ne zdaj</string>
     <string name="listen_together_share_link">Deli povezavo</string>
     <string name="flow_recent">Nedavno</string>
@@ -245,7 +245,7 @@
     <string name="ui_episodes">Epizode</string>
     <string name="ui_season_x">Sezona %1$s</string>
     <string name="ui_music_video">Glasbeni video</string>
-    <string name="ui_in_library">v knjižnici</string>
+    <string name="ui_in_library">V knjižnici</string>
     <string name="ui_cast_crew">Igralci in ekipa</string>
     <string name="ui_information">Informacije</string>
     <string name="ui_subtitles">Podnapisi</string>

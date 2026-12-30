@@ -6,12 +6,11 @@
     <string name="autoplay_queue_description">একই ধরনের সঙ্গীত চলতে থাকবে</string>
     <string name="cancel">বাতিল করুন</string>
     <string name="dismiss">বাতিল করুন</string>
-    <string name="cast">কাস্ট করুন</string>
+    <string name="cast">কাস্ট</string>
     <string name="cast_casting">কাস্টিং</string>
     <string name="cast_connecting">কানেক্ট করা হচ্ছে</string>
     <string name="clear">মুছে ফেলুন</string>
     <string name="data_saver">ডেটা সেভার</string>
-    <string name="hi_res_lossless">Hi Res Lossless</string>
     <string name="high_quality">উচ্চ গুণমান</string>
     <string name="like">ফেভারিট করুন</string>
     <string name="lyrics_offset_reset">রিসেট করুন</string>
@@ -30,7 +29,7 @@
     <string name="downloaded">ডাউনলোড করা হয়েছে</string>
     <string name="library">লাইব্রেরি</string>
     <string name="new_playlist">নতুন প্লেলিস্ট</string>
-    <string name="play_next">পরেরটি চালান</string>
+    <string name="play_next">পরবর্তীটি চালান</string>
     <string name="playlist">প্লেলিস্ট</string>
     <string name="playlist_action">প্লেলিস্ট</string>
     <string name="playlists">প্লেলিস্ট</string>
@@ -53,7 +52,7 @@
     <string name="shelf_recents">সাম্প্রতিক</string>
     <string name="shelf_song_item">গান</string>
     <string name="shelf_trending">জনপ্রিয়</string>
-    <string name="sign_in">সাইন-ইন করুন</string>
+    <string name="sign_in">সাইন ইন</string>
     <string name="add_to_queue">সারিতে যোগ করুন</string>
     <string name="queue_search_back">ফিরে যান</string>
     <string name="queue_search_hint">গানে খুঁজুন</string>

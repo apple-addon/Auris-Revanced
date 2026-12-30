@@ -108,7 +108,7 @@
     <string name="explore_hint">อารมณ์และแนวเพลง</string>
     <string name="podcasts_empty">ยังไม่มีพ็อดคาสท์ ติดตามรายการใน YouTube Music แล้วจะแสดงที่นี่</string>
     <string name="your_shows">รายการของคุณ</string>
-    <string name="library">คลังเพลง</string>
+    <string name="library">คลัง</string>
     <string name="library_sign_in_description">ลงชื่อเข้าใช้บัญชี Google เพื่อดูเพลงที่ถูกใจ เพลย์ลิสต์ และประวัติ YouTube Music ของคุณ</string>
     <string name="new_playlist">เพลย์ลิสต์ใหม่</string>
     <string name="new_folder">โฟลเดอร์ใหม่</string>
@@ -208,7 +208,7 @@
     <string name="library_extras">เนื้อหาพิเศษ</string>
     <string name="library_local">ในเครื่อง</string>
     <string name="apple_title_top_picks_for_you">เลือกมาเพื่อคุณ</string>
-    <string name="apple_title_made_for_you">จัดทำเพื่อคุณ</string>
+    <string name="apple_title_made_for_you">เหมาะสำหรับคุณ</string>
     <string name="apple_title_recently_played">เล่นล่าสุด</string>
     <string name="apple_title_recently_added">เพิ่มล่าสุด</string>
     <string name="apple_title_new_releases_for_you">เพลงออกใหม่สำหรับคุณ</string>
@@ -228,8 +228,8 @@
     <string name="apple_title_top_playlists">เพลย์ลิสต์ยอดนิยม</string>
     <string name="apple_title_top_music_videos">มิวสิกวิดีโอยอดนิยม</string>
     <string name="apple_title_top_videos">วิดีโอยอดนิยม</string>
-    <string name="apple_title_top_results">ผลลัพธ์อันดับต้น</string>
-    <string name="apple_title_top_charts">ชาร์ตยอดนิยม</string>
+    <string name="apple_title_top_results">ผลค้นหาอันดับสูงสุด</string>
+    <string name="apple_title_top_charts">อันดับยอดนิยม</string>
     <string name="apple_title_latest_songs">เพลงล่าสุด</string>
     <string name="apple_title_best_new_songs">เพลงใหม่ที่ดีที่สุด</string>
     <string name="apple_title_new_music">เพลงใหม่</string>
@@ -237,10 +237,10 @@
     <string name="apple_title_essential_albums">อัลบั้มที่ต้องฟัง</string>
     <string name="apple_title_singles_eps">ซิงเกิลและ EP</string>
     <string name="apple_title_live_albums">อัลบั้มแสดงสด</string>
-    <string name="apple_title_compilations">รวมเพลง</string>
+    <string name="apple_title_compilations">ชุดรวมเพลง</string>
     <string name="apple_title_appears_on">ปรากฏใน</string>
     <string name="apple_title_featured_on">อยู่ในเพลย์ลิสต์</string>
-    <string name="apple_title_music_videos">มิวสิกวิดีโอ</string>
+    <string name="apple_title_music_videos">มิวสิควิดีโอ</string>
     <string name="apple_title_playlists">เพลย์ลิสต์</string>
     <string name="apple_title_artist_playlists">เพลย์ลิสต์ของศิลปิน</string>
     <string name="apple_title_similar_artists">ศิลปินที่คล้ายกัน</string>
@@ -249,7 +249,7 @@
     <string name="apple_title_stations">สถานี</string>
     <string name="apple_title_related">ที่เกี่ยวข้อง</string>
     <string name="apple_title_related_albums">อัลบั้มที่เกี่ยวข้อง</string>
-    <string name="apple_title_you_might_also_like">คุณอาจชอบ</string>
+    <string name="apple_title_you_might_also_like">รายการที่คุณน่าจะชอบ</string>
     <string name="apple_title_now_in_spatial_audio">พร้อมเสียงตามตำแหน่งแล้ว</string>
     <string name="apple_title_coming_soon">เร็วๆ นี้</string>
     <string name="apple_title_browse_by_category">เลือกดูตามหมวดหมู่</string>
@@ -277,8 +277,8 @@
     <string name="apple_title_videos">วิดีโอ</string>
     <string name="apple_title_curators">ผู้คัดสรร</string>
     <string name="apple_title_curator">ผู้คัดสรร</string>
-    <string name="apple_title_genres">แนวเพลง</string>
-    <string name="apple_title_genre">แนวเพลง</string>
+    <string name="apple_title_genres">ประเภท</string>
+    <string name="apple_title_genre">ประเภท</string>
     <string name="apple_title_podcasts">พ็อดคาสท์</string>
     <string name="apple_title_podcast">พ็อดคาสท์</string>
     <string name="apple_title_episode">ตอน</string>
@@ -288,7 +288,7 @@
     <string name="apple_title_song">เพลง</string>
     <string name="apple_title_playlist">เพลย์ลิสต์</string>
     <string name="apple_title_station">สถานี</string>
-    <string name="apple_title_music_video">มิวสิกวิดีโอ</string>
+    <string name="apple_title_music_video">มิวสิควิดีโอ</string>
     <string name="apple_title_video_extras">วิดีโอพิเศษ</string>
     <string name="back_to_cover">กลับไปที่ปก</string>
     <string name="apple_title_c_popular">ยอดนิยม</string>
