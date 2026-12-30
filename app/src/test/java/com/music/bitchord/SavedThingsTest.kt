@@ -1,5 +1,7 @@
 package com.music.bitchord
 
+import com.music.bitchord.data.apple.Watching
+import com.music.bitchord.data.apple.WatchedTitle
 import com.music.bitchord.data.stats.HiddenHistory
 import android.app.Application
 import com.music.bitchord.auth.AppLoginSession
@@ -85,6 +87,10 @@ class SavedThingsTest {
         private var blocked: Set<String> = emptySet()
         private var presets: Map<String, String> = emptyMap()
         private var theme: String? = null
+        private var watched: List<WatchedTitle> = emptyList()
+
+        private fun watching(list: List<WatchedTitle>) =
+            Watching.take(app, Watching.titles(app).value.associate { it.place to null } + list.associateBy { it.place })
 
         fun use(block: suspend () -> Unit) = runBlocking {
             server.phone = number
@@ -93,7 +99,9 @@ class SavedThingsTest {
             AppSettings.setBlockedArtists(blocked)
             PawsEqStore.takeRaw(app, PawsEqStore.raw(app).mapValues { null } + presets)
             AppSettings.takePrefs(mapOf("accent_choice" to theme))
+            watching(watched)
             block()
+            watched = Watching.titles(app).value
             lists = LocalPlaylistStore.playlists.value
             pins = AppSettings.applePins.value
             blocked = AppSettings.blockedArtists.value
@@ -113,6 +121,7 @@ class SavedThingsTest {
         val hidden get() = blocked
         val equalizers get() = presets.keys
         val accent get() = theme
+        val goesOn get() = watched.map { "${it.id} at ${it.positionMs / 60_000L}" }
     }
 
     private fun song(id: String) = Song(videoId = id, title = "Song $id", artist = "Artist", thumbnailUrl = "https://a/$id.jpg", albumName = "Album")
@@ -125,6 +134,77 @@ class SavedThingsTest {
         FlowStore.init(app)
         ListeningStats.init(app)
         SavedThings.attach(app) { account, body -> server.answer(account, body) }
+    }
+
+    private fun title(id: String, minutes: Int, at: Long, show: String = "") = WatchedTitle(
+        kind = if (show.isEmpty()) "movie" else "episode", id = id, title = id, showId = show, positionMs = minutes * 60_000L,
+        durationMs = 100 * 60_000L, at = at,
+    )
+
+    private fun saw(title: WatchedTitle) = Watching.take(app, mapOf(title.place to title))
+
+    @Test
+    fun `a film goes on where another phone left it`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        val b = Phone(2, server)
+        a.use { saw(title("film", 30, at = 1_000L)); saw(title("e1", 10, at = 2_000L, show = "series")); a.sync() }
+        b.use { b.sync() }
+        assertEquals(listOf("e1 at 10", "film at 30"), b.goesOn)
+        // The next episode takes the series' one place, on both.
+        b.use { saw(title("e2", 5, at = 3_000L, show = "series")); b.sync() }
+        a.use { a.sync() }
+        assertEquals(listOf("e2 at 5", "film at 30"), a.goesOn)
+        // Seen to its end: gone everywhere.
+        a.use { Watching.forget(app, "film"); a.sync() }
+        b.use { b.sync() }
+        assertEquals(listOf("e2 at 5"), b.goesOn)
+    }
+
+    @Test
+    fun `the later viewing counts, not the later talk`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        val b = Phone(2, server)
+        b.use { b.sync() }
+        // Watched on the second phone last, but the first one told the account later than the second one asked.
+        b.use { saw(title("film", 50, at = 9_000L)) }
+        a.use { saw(title("film", 20, at = 1_000L)); a.sync() }
+        b.use { b.sync(); b.sync() }
+        assertEquals(listOf("film at 50"), b.goesOn)
+        a.use { a.sync() }
+        assertEquals(listOf("film at 50"), a.goesOn)
+    }
+
+    @Test
+    fun `a phone whose old version passed over the films gets them all`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        val b = Phone(2, server)
+        a.use { saw(title("film", 30, at = 1_000L)); a.sync() }
+        // An older app had read the account up to its end without knowing this kind.
+        b.state = b.state.copy(rev = server.rev, joined = true, account = "of me", version = SavedState.VERSION)
+        b.use { b.sync() }
+        assertEquals(listOf("film at 30"), b.goesOn)
+        b.use { val before = server.sent; b.sync(); assertEquals(before, server.sent) }
+    }
+
+    @Test
+    fun `another account does not see what was watched`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        a.use {
+            saw(title("film", 30, at = 1_000L)); a.sync()
+            // Begun after the last talk, and then somebody else signs in.
+            saw(title("secret", 3, at = 2_000L))
+            val session = AppLoginSession(provider = "google", subject = "you by google", sessionToken = "you1")
+            a.state = checkNotNull(SavedThings.meet(a.state, session))
+        }
+        assertEquals(emptyList<String>(), a.goesOn)
     }
 
     @Test

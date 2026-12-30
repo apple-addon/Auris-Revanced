@@ -9,6 +9,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.auth.AppLoginSession
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.apple.Watching
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.module.AurisModuleIdentity
@@ -106,6 +107,7 @@ internal object SavedThings {
         SavedCards("pin", { AppSettings.applePins.value }, AppSettings::setApplePins),
         SavedCards("video", { AppSettings.appleSavedVideos.value }, AppSettings::setAppleSavedVideos),
         SavedCards("radio", { AppSettings.appleSavedRadio.value }, AppSettings::setAppleSavedRadio),
+        SavedWatching,
         SavedBlocked,
         SavedHidden,
         SavedPresets,
@@ -142,6 +144,7 @@ internal object SavedThings {
                 AppSettings.appleSavedRadio.drop(1),
                 AppSettings.blockedArtists.drop(1),
                 AppSettings.applePlaylistOrder.drop(1),
+                Watching.worthTelling.drop(1),
                 AppSettings.networkRecovered,
                 SourceRegistry.configs.map { PortableIds.own() }.distinctUntilChanged().drop(1),
             ).collect { soon() }
@@ -172,6 +175,11 @@ internal object SavedThings {
     }
 
     fun now() = soon(0L)
+
+    /** A page opens that shows what other phones may have changed: asked for, if that was not just done. */
+    fun look() {
+        if (System.currentTimeMillis() - lastTry > BETWEEN_VISITS_MS) soon(0L)
+    }
 
     /** Off: nothing goes up or down any more. What is on the phone stays. */
     fun turn(on: Boolean) {
@@ -291,11 +299,16 @@ internal object SavedThings {
         // defaults never win over what the listener set up elsewhere.
         if (!state.joined) {
             val (rev, theirs) = exchange(state.rev, emptyList(), session)
-            state = accept(state, theirs, looking + SavedHistory(from.install), emptyMap(), joining = true).copy(rev = rev, joined = true)
+            state = accept(state, theirs, looking + SavedHistory(from.install), emptyMap(), joining = true)
+                .copy(rev = rev, joined = true, known = setOf(SavedWatching.KIND))
             SavedState.write(app, state)
         }
         if (!clockSeen) exchange(state.rev, emptyList(), session).let { (rev, theirs) ->
             state = accept(state, theirs, kinds + SavedHistory(from.install), emptyMap()).copy(rev = rev)
+        }
+        if (SavedWatching.KIND !in state.known) {
+            val theirs = exchange(0, emptyList(), session).theirs.filterKeys(SavedWatching::looksAt)
+            state = accept(state, theirs, listOf(SavedWatching), emptyMap()).let { it.copy(known = it.known + SavedWatching.KIND) }
         }
         val here = gather(looking, state)
         state = state.noting(here, { key -> looking.any { it.looksAt(key) } }, began)
@@ -338,9 +351,18 @@ internal object SavedThings {
             val all = theirs.filterKeys { it.substringBefore('/') in kind.kinds }
             if (all.isEmpty()) continue
             val here = kind.here(app, from.places)
+            // Changed again while phone and account talked, or simply later here.
+            val later = all.filter { (key, value) ->
+                val now = here[key]
+                now != null && value != null && kind.looksAt(key) &&
+                    (before[key] != null && now != before[key] || kind.newer(now, value))
+            }
+            // Agreed is what the account has, so that this phone's own goes up at the next visit.
+            later.forEach { (key, value) -> agreed[key] = Agreed(SavedState.hashOf(value!!), SavedState.placeOf(value)) }
             val mine = all.filter { (key, value) ->
                 val now = here[key]
                 when {
+                    key in later -> false
                     // A phone that was set up already keeps its settings when it joins; a new
                     // one has none of its own and gets them all. Later changes reach both.
                     joining && key.startsWith("setting/") && now != null -> false
@@ -350,7 +372,7 @@ internal object SavedThings {
                     else -> now == null || SavedState.hashOf(now) != SavedState.hashOf(value)
                 }
             }
-            all.keys.filter { it !in mine }.forEach { key -> here[key]?.let { agreed[key] = Agreed(SavedState.hashOf(it), SavedState.placeOf(it)) } }
+            all.keys.filter { it !in mine && it !in later }.forEach { key -> here[key]?.let { agreed[key] = Agreed(SavedState.hashOf(it), SavedState.placeOf(it)) } }
             if (mine.isEmpty()) continue
             val places = from.places + mine.mapNotNull { (key, value) -> SavedState.placeOf(value)?.let { key to it } }
             kind.take(app, mine, places)
@@ -369,8 +391,9 @@ internal object SavedThings {
     internal suspend fun leave(state: SavedState): SavedState? {
         val here = gather(kinds + SavedHistory(state.install), state)
         val noted = state.noting(here, { true }, System.currentTimeMillis())
-        val unsaved = noted.unsent.count { (key, change) -> change.hash != null && key.substringBefore('/') !in setOf("setting", "flow", "order", "history") }
-        clear(state.agreed.keys, state)
+        val unsaved = noted.unsent.count { (key, change) -> change.hash != null && key.substringBefore('/') !in setOf(SavedWatching.KIND, "setting", "flow", "order", "history") }
+        // Where somebody was in a film is no question for the next one: it goes with them.
+        clear(state.agreed.keys + noted.unsent.keys.filter(SavedWatching::looksAt), state)
         if (unsaved == 0) return SavedState.anew()
         // Asked, never thrown away unasked.
         SavedState.write(app, noted.copy(agreed = emptyMap()))

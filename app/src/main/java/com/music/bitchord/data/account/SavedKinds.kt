@@ -1,5 +1,7 @@
 package com.music.bitchord.data.account
 
+import com.music.bitchord.data.apple.Watching
+import com.music.bitchord.data.apple.WatchedTitle
 import kotlinx.serialization.json.longOrNull
 import com.music.bitchord.data.stats.HiddenHistory
 import com.music.bitchord.data.stats.StoredBucket
@@ -33,6 +35,9 @@ internal interface SavedKind {
 
     /** Takes over what other phones changed; null deletes. */
     suspend fun take(context: Context, changes: Map<String, JsonElement?>, places: Map<String, Double>)
+
+    /** Whether what is [here] is newer than what comes, by a time of its own: then it stays and goes up. */
+    fun newer(here: JsonElement, comes: JsonElement): Boolean = false
 }
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
@@ -148,6 +153,33 @@ internal class SavedCards(
     private fun keyOf(card: ShelfItem): String? =
         (card.browseId?.takeIf { it.isNotBlank() } ?: card.videoId?.takeIf { it.isNotBlank() } ?: card.stationId?.takeIf { it.isNotBlank() })
             ?.let { "$kind/${PortableIds.outgoing(it)}".take(224) }
+}
+
+/** Films and series that were begun, and how far they were seen: they go on on any phone. One entry a film, one a series. */
+internal object SavedWatching : SavedKind {
+    const val KIND = "watching"
+    override val kinds = setOf(KIND)
+
+    override suspend fun here(context: Context, places: Map<String, Double>): Map<String, JsonElement> =
+        Watching.titles(context).value.associate { title ->
+            "$KIND/${title.place}".take(224) to json.encodeToJsonElement(WatchedTitle.serializer(), title).portable()
+        }
+
+    override suspend fun take(context: Context, changes: Map<String, JsonElement?>, places: Map<String, Double>) {
+        val titles = HashMap<String, WatchedTitle?>()
+        changes.forEach { (key, value) ->
+            // One that cannot be read (a later version's) is left alone, not taken for a deletion.
+            val title = value?.let {
+                runCatching { json.decodeFromJsonElement(WatchedTitle.serializer(), it.ours()) }.getOrNull() ?: return@forEach
+            }
+            titles[key.removePrefix("$KIND/")] = title
+        }
+        Watching.take(context, titles)
+    }
+
+    override fun newer(here: JsonElement, comes: JsonElement): Boolean = at(here) > at(comes)
+
+    private fun at(title: JsonElement): Long = ((title as? JsonObject)?.get("at") as? JsonPrimitive)?.longOrNull ?: 0L
 }
 
 /** Names alone: the artists the listener does not want to hear. */

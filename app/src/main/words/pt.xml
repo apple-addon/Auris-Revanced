@@ -1853,7 +1853,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">Os aparelhos conectados à sua conta. Três podem tocar ao mesmo tempo.</string>
     <string name="ui_acc_another_player">Outro player</string>
     <string name="ui_acc_your_things_on_every_phone">Suas coisas em todos os telefones</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists criadas no app, favoritos, fixados, vídeos e estações salvos, predefinições, configurações e histórico de audição.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists criadas no app, favoritos, fixados, vídeos e estações salvos, filmes e séries começados, predefinições, configurações e histórico de audição.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Desligado: nada mais é salvo com sua conta.</string>
     <string name="ui_acc_saving">Salvando…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Ainda não salvo. Vai tentar de novo sozinho.</string>

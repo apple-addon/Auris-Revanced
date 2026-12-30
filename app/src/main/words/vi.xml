@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">Các thiết bị đăng nhập tài khoản của bạn. Ba thiết bị phát cùng lúc được.</string>
     <string name="ui_acc_another_player">Trình phát khác</string>
     <string name="ui_acc_your_things_on_every_phone">Nội dung của bạn trên mọi điện thoại</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlist tạo trong ứng dụng, yêu thích, mục đã ghim, video và đài đã lưu, thiết lập, cài đặt và lịch sử nghe.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlist tạo trong ứng dụng, yêu thích, mục đã ghim, video và đài đã lưu, phim và loạt phim đang xem dở, thiết lập, cài đặt và lịch sử nghe.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Tắt: không còn gì được lưu cùng tài khoản.</string>
     <string name="ui_acc_saving">Đang lưu…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Chưa lưu. Sẽ tự thử lại.</string>

@@ -993,7 +993,6 @@ private fun AppleItem.libraryRow(
 ): ShelfItem? {
     if (title.isBlank()) return null
     rememberLook(destination)
-    MosaicLooks.remember(destination, mosaicArtworkURLs)
     return ShelfItem(
         title = title,
         subtitle = if (includeCredit) artist else "",
@@ -1008,7 +1007,7 @@ private fun AppleItem.libraryRow(
         motionPreviewUrl = motionPreviewURL,
         motionTallPreviewUrl = motionTallPreviewURL,
         motionInLists = motionInLists,
-        mosaicArtworkUrls = mosaicArtworkURLs,
+        mosaicArtworkUrls = MosaicLooks.stay(destination, mosaicArtworkURLs, artworkURL),
         isFavoritesPlaylist = isFavorites,
     )
 }

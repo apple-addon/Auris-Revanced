@@ -299,7 +299,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Tap again" to R.string.tap_again,
     "Remove" to R.string.remove,
     "Your things on every phone" to R.string.ui_acc_your_things_on_every_phone,
-    "Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history." to R.string.ui_acc_playlists_made_in_the_app_favourites_pins_sa,
+    "Playlists made in the app, favourites, pins, saved videos and stations, films and series you have begun, presets, settings and listening history." to R.string.ui_acc_playlists_made_in_the_app_favourites_pins_sa,
     "Off: nothing is saved with your account any more." to R.string.ui_acc_off_nothing_is_saved_with_your_account_any_m,
     "Saving…" to R.string.ui_acc_saving,
     "Not saved yet. It is tried again by itself." to R.string.ui_acc_not_saved_yet_it_is_tried_again_by_itself,

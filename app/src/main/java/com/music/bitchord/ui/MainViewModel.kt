@@ -497,15 +497,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.music.bitchord.data.apple.AppleSources.libraryAll(handle, "playlists")
                     .getOrDefault(emptyList())
                     .map { item ->
-                        com.music.bitchord.data.apple.MosaicLooks.remember(
-                            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + item.id, item.mosaicArtworkURLs,
+                        val covers = com.music.bitchord.data.apple.MosaicLooks.stay(
+                            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + item.id, item.mosaicArtworkURLs, item.artworkURL,
                         )
                         UserPlaylist(
                             playlistId = item.id,
                             title = item.title,
                             subtitle = item.artist.ifBlank { item.album },
                             thumbnailUrl = item.artworkURL,
-                            mosaicArtworkUrls = item.mosaicArtworkURLs,
+                            mosaicArtworkUrls = covers,
                         )
                     }
             }
@@ -1261,19 +1261,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             com.music.bitchord.ui.components.VideoSession.active.collectLatest { active ->
-                if (active == null) return@collectLatest
+                if (active == null) return@collectLatest com.music.bitchord.data.apple.Watching.left()
+                var ran = false
                 while (true) {
                     delay(5_000L)
-                    noteWatched(active.player)
+                    val runs = active.player.isPlaying
+                    // Once more as it stands still: that is where another phone goes on.
+                    if (runs || ran) noteWatched(active.player, stands = !runs)
+                    ran = runs
                 }
             }
         }
     }
 
-    private fun noteWatched(player: androidx.media3.common.Player) {
+    private fun noteWatched(player: androidx.media3.common.Player, stands: Boolean) {
         val playback = (_appleTvPlayback.value as? UiState.Success)?.data ?: return
         val (kind, id, _) = lastTvRequest ?: return
-        if (kind != "movie" && kind != "episode" || !player.isPlaying || tvExtra?.first == id) return
+        if (kind != "movie" && kind != "episode" || tvExtra?.first == id) return
         if (!com.music.bitchord.ui.components.VideoSession.plays(playback.manifestURL)) return
         val show = watchedShow?.takeIf { kind == "episode" && it.episodes.any { episode -> episode.id == id } }
         val at = show?.episodes?.indexOfFirst { it.id == id } ?: -1
@@ -1292,6 +1296,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 positionMs = player.currentPosition,
                 durationMs = player.duration.takeIf { it > 0L } ?: playback.durationMs,
             ),
+            stands = stands,
             next = show?.episodes?.getOrNull(at + 1)?.let { episode ->
                 com.music.bitchord.data.apple.WatchedTitle(
                     kind = "episode", id = episode.id, title = episode.title, showId = show.id, showTitle = show.title,

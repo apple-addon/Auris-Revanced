@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">Die Geräte, die in deinem Konto angemeldet sind. Drei davon können gleichzeitig spielen.</string>
     <string name="ui_acc_another_player">Ein anderer Player</string>
     <string name="ui_acc_your_things_on_every_phone">Deine Sachen auf jedem Handy</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">In der App erstellte Playlists, Favoriten, Angepinntes, gespeicherte Videos und Sender, Presets, Einstellungen und Hörverlauf.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">In der App erstellte Playlists, Favoriten, Angepinntes, gespeicherte Videos und Sender, angefangene Filme und Serien, Presets, Einstellungen und Hörverlauf.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Aus: Mit deinem Konto wird nichts mehr gespeichert.</string>
     <string name="ui_acc_saving">Wird gespeichert …</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Noch nicht gespeichert. Es wird von selbst erneut versucht.</string>

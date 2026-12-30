@@ -10733,11 +10733,12 @@ private fun rememberTvStageDoings(viewModel: MainViewModel): com.music.bitchord.
     }
 }
 
-/** What was begun on this phone and not seen to its end. */
+/** What was begun on a phone of this account and not seen to its end. */
 @Composable
 private fun rememberTvWatching(viewModel: MainViewModel): com.music.bitchord.ui.screens.TvWatching {
     val context = LocalContext.current
     val titles by remember(context) { com.music.bitchord.data.apple.Watching.titles(context) }.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { com.music.bitchord.data.account.SavedThings.look() }
     return remember(titles) {
         com.music.bitchord.ui.screens.TvWatching(
             titles = titles,

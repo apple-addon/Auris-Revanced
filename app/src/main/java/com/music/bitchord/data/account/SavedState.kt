@@ -38,6 +38,8 @@ internal data class SavedState(
     val install: String = "",
     val lastAt: Long = 0,
     val historyAt: Long = 0,
+    /** Kinds that came to the app later and were read once from the beginning: an older version had passed over them. */
+    val known: Set<String> = emptySet(),
 ) {
     /** Notes what is different from what was agreed. A change keeps the time it was first seen at. */
     fun noting(here: Map<String, JsonElement>, looksAt: (String) -> Boolean, now: Long): SavedState {

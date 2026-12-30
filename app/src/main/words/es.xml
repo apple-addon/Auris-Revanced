@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">Los dispositivos con tu cuenta. Tres de ellos pueden reproducir a la vez.</string>
     <string name="ui_acc_another_player">Otro reproductor</string>
     <string name="ui_acc_your_things_on_every_phone">Tus cosas en todos tus teléfonos</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Listas creadas en la app, favoritos, fijados, vídeos y emisoras guardados, preajustes, ajustes e historial de escucha.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Listas creadas en la app, favoritos, fijados, vídeos y emisoras guardados, películas y series empezadas, preajustes, ajustes e historial de escucha.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Desactivado: ya no se guarda nada con tu cuenta.</string>
     <string name="ui_acc_saving">Guardando…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Aún sin guardar. Se volverá a intentar solo.</string>
