@@ -195,6 +195,8 @@ fun AudiophileAudioSettingsScreen(
     if (uiState.page != AudiophileAudioPage.AUDIO_INFO) underInfo[0] = uiState.page
     @Suppress("NAME_SHADOWING")
     val uiState = if (uiState.page == AudiophileAudioPage.AUDIO_INFO) uiState.copy(page = underInfo[0]) else uiState
+    val names = remember { HashMap<AudiophileAudioPage, String>() }
+    if (uiState.page != AudiophileAudioPage.AUDIO_INFO) names[uiState.page] = title
     val pane = com.music.bitchord.ui.components.LocalSidePane.current
     if (pane != null) {
         val name = audioText(title).takeIf { uiState.page != AudiophileAudioPage.HOME }
@@ -242,10 +244,12 @@ fun AudiophileAudioSettingsScreen(
             },
         ) {
             // Beside the list of Settings the list has both.
+            // The page that goes keeps its own name and its field until it is gone: with the next one's it jumped as it left.
+            val here = LocalShownAudiophilePage.current ?: uiState.page
             if (pane == null) Column {
-                com.music.bitchord.ui.components.PageTitle(audioText(title))
+                com.music.bitchord.ui.components.PageTitle(audioText(names[here] ?: title))
                 // On its first page alone, as in Settings; what is looked for stays there while it is typed.
-                if (uiState.page == AudiophileAudioPage.HOME || searchQuery.isNotEmpty()) com.music.bitchord.ui.components.SearchField(
+                if (here == AudiophileAudioPage.HOME || searchQuery.isNotEmpty()) com.music.bitchord.ui.components.SearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onSubmit = {},
@@ -381,6 +385,7 @@ fun AudiophileAudioSettingsScreen(
                             }
                         },
                 ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalShownAudiophilePage provides shownPage) {
                 pageStates.SaveableStateProvider(shownKey) {
                 when (shownPage) {
                     AudiophileAudioPage.HOME -> AudiophileHomePage(
@@ -463,6 +468,7 @@ fun AudiophileAudioSettingsScreen(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
+                }
                 }
                 }
                 }
@@ -573,15 +579,35 @@ private fun AudioInfoDialog(
     }
 }
 
+/** The page that is drawn; two are while one opens over the other. */
+private val LocalShownAudiophilePage = androidx.compose.runtime.staticCompositionLocalOf<AudiophileAudioPage?> { null }
+
 @Composable
 internal fun AudiophileHomePage(
     navigation: AudiophileNavigationCallbacks,
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
 ) {
-    // Where the sound goes first, then what changes it, then how songs
-    // join, then the pages nobody opens twice.
+    // The equalizer first: under the outputs it lay behind the small player on a phone (2026-12-30).
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
+        item {
+            AudioSettingsGroupCard(header = "Sound") {
+                AudioSettingNavRow(
+                    title = "Equalizer",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Equalizer,
+                    subtitle = "EQ presets and bands, bass & treble, compressor, reverb, AutoEQ",
+                    onClick = onOpenPowerampEq,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Sound Character",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Tune,
+                    subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
+                    onClick = onOpenHibyMseb,
+                    showChevron = false,
+                )
+            }
+        }
         item {
             AudioSettingsGroupCard(header = "Output") {
                 AudioSettingNavRow(
@@ -610,24 +636,6 @@ internal fun AudiophileHomePage(
                     leadingIcon = androidx.compose.material.icons.Icons.Rounded.MultilineChart,
                     subtitle = "Output sample rate, SoX filter, dither",
                     onClick = navigation.onOpenResampler,
-                    showChevron = false,
-                )
-            }
-        }
-        item {
-            AudioSettingsGroupCard(header = "Sound") {
-                AudioSettingNavRow(
-                    title = "Equalizer",
-                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Equalizer,
-                    subtitle = "EQ presets and bands, bass & treble, compressor, reverb, AutoEQ",
-                    onClick = onOpenPowerampEq,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Sound Character",
-                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Tune,
-                    subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
-                    onClick = onOpenHibyMseb,
                     showChevron = false,
                 )
             }

@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">Вперёд на %1$d с</string>
     <string name="ui_back_x_seconds">Назад на %1$d с</string>
     <string name="ui_saved_videos">Сохранённые видео</string>
+    <string name="ui_continue_watching">Продолжить просмотр</string>
+    <string name="ui_resume">Продолжить</string>
+    <string name="ui_time_left">Осталось %1$s</string>
+    <string name="ui_episode_number">Серия %1$s</string>
+    <string name="ui_explore">Обзор</string>
+    <string name="ui_saved_videos_empty">Здесь появляются фильмы, сериалы и видео, добавленные в медиатеку.</string>
+    <string name="ui_trailers">Трейлеры</string>
+    <string name="ui_bonus_content">Бонусные материалы</string>
+    <string name="ui_tv_show_one">Сериал</string>
+    <string name="ui_movie_one">Фильм</string>
     <string name="ui_extras">Дополнительно</string>
     <string name="ui_all">Все</string>
     <string name="ui_playback_speed">Скорость воспроизведения</string>

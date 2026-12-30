@@ -1733,6 +1733,16 @@
     <string name="ui_forward_x_seconds">%1$d سیکنڈ آگے</string>
     <string name="ui_back_x_seconds">%1$d سیکنڈ پیچھے</string>
     <string name="ui_saved_videos">محفوظ ویڈیوز</string>
+    <string name="ui_continue_watching">دیکھنا جاری رکھیں</string>
+    <string name="ui_resume">جاری رکھیں</string>
+    <string name="ui_time_left">%1$s باقی</string>
+    <string name="ui_episode_number">قسط %1$s</string>
+    <string name="ui_explore">دریافت کریں</string>
+    <string name="ui_saved_videos_empty">جو فلمیں، شوز اور ویڈیوز آپ اپنی لائبریری میں شامل کرتے ہیں وہ یہاں نظر آتے ہیں۔</string>
+    <string name="ui_trailers">ٹریلرز</string>
+    <string name="ui_bonus_content">اضافی مواد</string>
+    <string name="ui_tv_show_one">ٹی وی شو</string>
+    <string name="ui_movie_one">فلم</string>
     <string name="ui_extras">ایکسٹراز</string>
     <string name="ui_all">سبھی</string>
     <string name="ui_playback_speed">پلے بیک کی رفتار</string>

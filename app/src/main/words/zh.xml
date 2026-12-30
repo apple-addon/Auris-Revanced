@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">快进 %1$d 秒</string>
     <string name="ui_back_x_seconds">快退 %1$d 秒</string>
     <string name="ui_saved_videos">已保存的视频</string>
+    <string name="ui_continue_watching">继续观看</string>
+    <string name="ui_resume">继续播放</string>
+    <string name="ui_time_left">剩余%1$s</string>
+    <string name="ui_episode_number">第%1$s集</string>
+    <string name="ui_explore">探索</string>
+    <string name="ui_saved_videos_empty">你添加到资料库的电影、节目和视频会显示在这里。</string>
+    <string name="ui_trailers">预告片</string>
+    <string name="ui_bonus_content">花絮</string>
+    <string name="ui_tv_show_one">电视节目</string>
+    <string name="ui_movie_one">电影</string>
     <string name="ui_extras">花絮</string>
     <string name="ui_all">全部</string>
     <string name="ui_playback_speed">播放速度</string>

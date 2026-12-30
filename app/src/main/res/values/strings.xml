@@ -1821,6 +1821,16 @@
     <string name="ui_forward_x_seconds">Forward %1$d seconds</string>
     <string name="ui_back_x_seconds">Back %1$d seconds</string>
     <string name="ui_saved_videos">Saved Videos</string>
+    <string name="ui_continue_watching">Continue Watching</string>
+    <string name="ui_resume">Resume</string>
+    <string name="ui_time_left">%1$s left</string>
+    <string name="ui_episode_number">Episode %1$s</string>
+    <string name="ui_explore">Explore</string>
+    <string name="ui_saved_videos_empty">Films, shows and videos you add to your library appear here.</string>
+    <string name="ui_trailers">Trailers</string>
+    <string name="ui_bonus_content">Bonus Content</string>
+    <string name="ui_tv_show_one">TV Show</string>
+    <string name="ui_movie_one">Movie</string>
     <string name="ui_extras">Extras</string>
     <string name="ui_all">All</string>
     <string name="ui_playback_speed">Playback speed</string>

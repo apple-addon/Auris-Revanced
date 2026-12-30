@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.screens.episodeMark
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,7 +128,7 @@ fun AppleTvShowDialog(
 }
 
 @Composable
-private fun TvShowPage(
+internal fun TvShowPage(
     show: AppleTvShow,
     about: com.music.bitchord.data.apple.AppleTvMovieDetail?,
     artworkUrl: String?,
@@ -138,11 +139,17 @@ private fun TvShowPage(
     onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)?,
     onPlayExtra: (String) -> Unit,
     onOpenList: (TvListTarget) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val seasons = remember(show.id, show.episodes) {
         show.episodes.mapNotNull { it.seasonNumber }.distinct().sorted()
     }
-    var selectedSeason by remember(show.id) { mutableStateOf(seasons.firstOrNull()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val watched by remember(context) { com.music.bitchord.data.apple.Watching.titles(context) }.collectAsStateWithLifecycle()
+    // Where this series goes on: the episode begun, or the one after the last seen.
+    val begun = watched.firstOrNull { it.kind == "episode" && (it.showId == show.id || show.episodes.any { e -> e.id == it.id }) }
+    val next = show.episodes.firstOrNull { it.id == begun?.id } ?: show.episodes.firstOrNull()
+    var selectedSeason by remember(show.id) { mutableStateOf(next?.seasonNumber ?: seasons.firstOrNull()) }
     val episodes = remember(show.episodes, selectedSeason) {
         selectedSeason?.let { season -> show.episodes.filter { it.seasonNumber == season } }
             ?: show.episodes
@@ -156,31 +163,33 @@ private fun TvShowPage(
         else -> ""
     }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
-        item(key = "tv-show:hero") {
-            TitleHero(artworkUrl = artworkUrl, title = title, onDismiss = onDismiss)
-        }
-        item(key = "tv-show:heading") {
-            TitleHeading(
-                title = title,
-                info = about?.let { titleInfoLine(it, extra = episodeCount) } ?: episodeCount,
-            )
-        }
-        item(key = "tv-show:badges") { TitleBadges(about) }
-        item(key = "tv-show:actions") {
-            TitleActions(
-                onPlay = show.episodes.firstOrNull()?.let { first -> { onPlayEpisode(first) } },
-                isSaved = isSaved,
-                onToggleSaved = onToggleSaved,
-            )
-        }
-        item(key = "tv-show:about") {
-            TitleAbout(show.description.ifBlank { about?.description.orEmpty() })
-        }
-        item(key = "tv-show:cast") {
-            TitleCastRow(about?.people.orEmpty(), onOpenList)
+        item(key = "tv-show:top") {
+            Column {
+                TitleTop(
+                    id = show.id,
+                    title = title,
+                    artworkUrl = artworkUrl,
+                    detail = about,
+                    info = about?.let { titleInfoLine(it, extra = episodeCount) } ?: episodeCount,
+                    length = episodeCount,
+                    onDismiss = onDismiss,
+                    onPlay = next?.let { { onPlayEpisode(it) } },
+                    playText = when {
+                        next == null || next === show.episodes.firstOrNull() && begun == null -> uiText("Play")
+                        else -> listOfNotNull(
+                            uiText(if (begun != null && begun.positionMs > 0L) "Resume" else "Play"),
+                            episodeMark(next.seasonNumber, next.episodeNumber),
+                        ).joinToString(" ")
+                    },
+                    isSaved = isSaved,
+                    onToggleSaved = onToggleSaved,
+                    about = show.description.ifBlank { about?.description.orEmpty() },
+                )
+            }
         }
         item(key = "tv-show:episodes-title") {
             TitleSectionTitle(uiText("Episodes"))
@@ -209,9 +218,23 @@ private fun TvShowPage(
                 }
             }
         }
-        items(episodes, key = { episode -> episode.id }) { episode ->
-            Box(Modifier.padding(horizontal = PAGE_GUTTER)) {
-                TvEpisodeRow(episode = episode, onClick = { onPlayEpisode(episode) })
+        item(key = "tv-show:episodes") {
+            val row = androidx.compose.foundation.lazy.rememberLazyListState()
+            // It begins at the episode Play means.
+            LaunchedEffect(episodes, next?.id) {
+                row.scrollToItem(episodes.indexOfFirst { it.id == next?.id }.coerceAtLeast(0))
+            }
+            LazyRow(
+                state = row,
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(episodes, key = { episode -> episode.id }) { episode ->
+                    TvEpisodeCard(
+                        episode, seen = watched.firstOrNull { it.id == episode.id }?.part ?: 0f,
+                        onClick = { onPlayEpisode(episode) },
+                    )
+                }
             }
         }
         if (show.episodes.isEmpty()) {
@@ -225,72 +248,14 @@ private fun TvShowPage(
             }
         }
         item(key = "tv-show:extras") { Column { TitleExtraRows(about, onPlayExtra) } }
+        item(key = "tv-show:cast") {
+            TitleCastRow(about?.people.orEmpty(), onOpenList)
+        }
         item(key = "tv-show:related") {
             TitleRelatedRow(about?.related.orEmpty(), onOpenRelated)
         }
         item(key = "tv-show:collections") { TitleCollections(about, onOpenList) }
         item(key = "tv-show:information") { TitleInformation(about) }
-    }
-}
-
-@Composable
-private fun TvEpisodeRow(
-    episode: AppleTvEpisode,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            model = episode.artworkURL,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .width(128.dp)
-                .height(72.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White.copy(alpha = 0.06f)),
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = episode.title.ifBlank { uiText("Episode") },
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val label = buildList {
-                val season = episode.seasonNumber
-                val number = episode.episodeNumber
-                if (season != null && number != null) add("S$season E$number")
-                if (episode.durationMs > 0L) add(tvTime(episode.durationMs))
-            }.joinToString("  ·  ")
-            if (label.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.62f),
-                )
-            }
-            if (episode.description.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = episode.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 

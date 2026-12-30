@@ -58,6 +58,7 @@ private object Landed : kotlinx.coroutines.CancellationException("landed") {
 }
 
 /** How long the panel takes to fade off the bar once a close has landed. */
+private const val FINGER_WAIT_MS = 500L
 private const val HANDOVER_FADE_MS = 180
 
 /** How far down a Back swipe takes the open player before it is let go, as a share of its travel. */
@@ -190,6 +191,12 @@ class PlayerSheetMotion(
             delay(FORGET_TOUCH_MS)
             untouch()
         }
+    }
+
+    private var finger by androidx.compose.runtime.mutableStateOf(false)
+
+    override fun finger(down: Boolean) {
+        finger = down
     }
 
     /** The finger went elsewhere, or lifted without a tap. */
@@ -550,6 +557,9 @@ class PlayerSheetMotion(
                 targetValue = 0f,
                 animationSpec = tween(HANDOVER_FADE_MS, easing = LinearEasing),
             ) { value, _ -> dock.panelFade = value }
+            // A finger that came down on it in its last moments still has its tap to give: with the player gone from under it
+            // the tap was nobody's, and the bar did nothing (2026-12-30).
+            if (finger) withTimeoutOrNull(FINGER_WAIT_MS) { snapshotFlow { finger }.first { !it } }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             // Caught on its way out — the bar tapped again: the player stays.
             dock.panelFade = 1f

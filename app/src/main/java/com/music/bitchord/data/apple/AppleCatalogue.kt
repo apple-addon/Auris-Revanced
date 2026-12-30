@@ -2003,6 +2003,8 @@ data class AppleTvPlusPage(
     /** The page's own title (a room's name, "All Apple Originals"). */
     @kotlinx.serialization.SerialName("title") val title: String = "",
     @kotlinx.serialization.SerialName("shelves") val shelves: List<AppleTvPlusShelf> = emptyList(),
+    /** The titles Apple puts across the top of the page. */
+    @kotlinx.serialization.SerialName("stage") val stage: AppleTvPlusShelf? = null,
 )
 
 /** One row of Apple TV+ titles, in Apple's own order. */
@@ -2015,6 +2017,9 @@ data class AppleTvPlusShelf(
     @kotlinx.serialization.SerialName("rooms") val rooms: List<AppleTvPlusRoom> = emptyList(),
     /** Set when Apple has more than this first page: the shelf gets "See All". */
     @kotlinx.serialization.SerialName("nextToken") val nextToken: String? = null,
+    /** How Apple draws it: "chart", "lockup", "epicShowcase", "epicStageWithUpsell"… */
+    @kotlinx.serialization.SerialName("display") val display: String = "",
+    @kotlinx.serialization.SerialName("subtitle") val subtitle: String = "",
 )
 
 /** One Apple TV+ category room (Drama Series, Comedies, Kids & Family…). */
@@ -2023,6 +2028,7 @@ data class AppleTvPlusRoom(
     @kotlinx.serialization.SerialName("id") val id: String = "",
     @kotlinx.serialization.SerialName("title") val title: String = "",
     @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("posterURL") val posterURL: String? = null,
 )
 
 /**
@@ -2050,6 +2056,16 @@ data class AppleTvPlusItem(
     @kotlinx.serialization.SerialName("availability") val availability: String = "",
     /** "Coming 29 Jan 2027"… */
     @kotlinx.serialization.SerialName("note") val note: String = "",
+    /** What Apple's own TV app shows of it (since 2026-12-30): the poster, the tall picture, its name as it is drawn. */
+    @kotlinx.serialization.SerialName("posterURL") val posterURL: String? = null,
+    @kotlinx.serialization.SerialName("heroURL") val heroURL: String? = null,
+    @kotlinx.serialization.SerialName("heroWideURL") val heroWideURL: String? = null,
+    @kotlinx.serialization.SerialName("logoURL") val logoURL: String? = null,
+    @kotlinx.serialization.SerialName("logoWidth") val logoWidth: Int = 0,
+    @kotlinx.serialization.SerialName("logoHeight") val logoHeight: Int = 0,
+    @kotlinx.serialization.SerialName("genre") val genre: String = "",
+    @kotlinx.serialization.SerialName("rating") val rating: String = "",
+    @kotlinx.serialization.SerialName("badge") val badge: String = "",
 ) {
     val playable: Boolean get() = availability.isEmpty() || availability == "play"
 }
@@ -2434,6 +2450,12 @@ data class AppleTvMovieDetail(
     @kotlinx.serialization.SerialName("info") val info: List<AppleTvInfo> = emptyList(),
     /** "Explore the Collection on Apple TV". */
     @kotlinx.serialization.SerialName("collections") val collections: List<AppleTvCollection> = emptyList(),
+    @kotlinx.serialization.SerialName("posterURL") val posterURL: String? = null,
+    @kotlinx.serialization.SerialName("heroURL") val heroURL: String? = null,
+    @kotlinx.serialization.SerialName("heroWideURL") val heroWideURL: String? = null,
+    @kotlinx.serialization.SerialName("logoURL") val logoURL: String? = null,
+    @kotlinx.serialization.SerialName("logoWidth") val logoWidth: Int = 0,
+    @kotlinx.serialization.SerialName("logoHeight") val logoHeight: Int = 0,
 )
 
 /** A room of Apple TV a title belongs to, by the room's [id]. */

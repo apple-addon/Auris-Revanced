@@ -158,6 +158,35 @@ class PlayerSheetMotionTest {
         assertFalse("and goes when nothing comes of it", shown)
     }
 
+    /** 760 ms after Back in the user's film: down on the last frame of the fade, and the tap came after it. */
+    @Test
+    fun aFingerDownInTheLastFrameStillHasItsTap() = runBlocking(clock) {
+        val player = motion(CoroutineScope(coroutineContext))
+        landed(player)
+        player.finger(true)
+        frames(60)
+        assertTrue("it is there as long as the finger is", shown)
+        player.open()
+        player.finger(false)
+        frames(200)
+        assertTrue(shown && dock.panelStands)
+        assertEquals(0f, player.position(), 0f)
+        assertEquals(1f, dock.panelFade, 0f)
+    }
+
+    @Test
+    fun aFingerThatWantsNothingLetsItGo() = runBlocking(clock) {
+        val player = motion(CoroutineScope(coroutineContext))
+        landed(player)
+        player.finger(true)
+        frames(60)
+        player.finger(false)
+        // The app does this with every frame.
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        frames(20)
+        assertFalse(shown)
+    }
+
     @Test
     fun aFingerPullsItUpWhileItFades() = runBlocking(clock) {
         val player = motion(CoroutineScope(coroutineContext))

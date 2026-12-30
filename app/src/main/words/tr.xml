@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">%1$d saniye ileri</string>
     <string name="ui_back_x_seconds">%1$d saniye geri</string>
     <string name="ui_saved_videos">Kayıtlı videolar</string>
+    <string name="ui_continue_watching">İzlemeye Devam Et</string>
+    <string name="ui_resume">Devam Et</string>
+    <string name="ui_time_left">%1$s kaldı</string>
+    <string name="ui_episode_number">Bölüm %1$s</string>
+    <string name="ui_explore">Keşfet</string>
+    <string name="ui_saved_videos_empty">Arşivine eklediğin filmler, diziler ve videolar burada görünür.</string>
+    <string name="ui_trailers">Fragmanlar</string>
+    <string name="ui_bonus_content">Ekstra İçerik</string>
+    <string name="ui_tv_show_one">Dizi</string>
+    <string name="ui_movie_one">Film</string>
     <string name="ui_extras">Ekstralar</string>
     <string name="ui_all">Tümü</string>
     <string name="ui_playback_speed">Oynatma hızı</string>

@@ -603,8 +603,143 @@ class ScreenLab {
                 results = UiState.Loading, query = "", onQueryChange = {}, onRetry = {}, onItemClick = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
             )
         },
+        "tvplus_home" to { Pictured { TvPlus(tvPage()) } },
+        "tvplus_rows" to { Pictured { TvPlus(tvPage(), from = 2) } },
+        "tvplus_rows2" to { Pictured { TvPlus(tvPage(), from = 6) } },
+        "tvplus_watching" to { Pictured { TvPlus(tvPage(), from = 1, begun = true) } },
+        "tvplus_old" to { Pictured { TvPlus(tvPage().plain()) } },
+        "tv_show" to { Pictured { TvShow(0) } },
+        "tv_show_more" to { Pictured { TvShow(1) } },
+        "tv_show_end" to { Pictured { TvShow(6) } },
+        "place_extras" to { Pictured { Extras(tvPage()) } },
+        "place_extras_first" to { Pictured { Extras(null) } },
+        "place_saved" to { Pictured { SavedVideos(savedTitles()) } },
+        "place_saved_none" to { SavedVideos(emptyList()) },
+        "place_radio" to { Pictured { RadioPlace(true) } },
+        "place_radio_none" to { Pictured { RadioPlace(false) } },
+        "place_local" to {
+            Pictured {
+                Album(
+                    DetailPage(
+                        "apple:library:local", "Local", "", null, UiState.Success(emptyList()), BrowseType.OTHER, appleCatalogue = true,
+                        sections = listOf(
+                            HomeShelf("Local", listOf("All Songs" to "local:all", "Downloaded" to "local:downloads", "Quick Share" to "local:folder:1", "Recordings" to "local:folder:2")
+                                .map { (name, id) -> ShelfItem(name, "17 tracks", tvPage().shelves.first().items.first().posterURL, null, id) }),
+                        ),
+                    ),
+                )
+            }
+        },
         "quality" to { Sheet { QualitySheet(QualityTarget.WIFI, AudioQuality.LOSSLESS) {} } },
     )
+
+    // Apple TV's pages. With SCREEN_LAB_TV=FOLDER they are drawn from Apple's own answer and pictures (browse.json, show.json,
+    // about.json, pics/<md5 of the address>); without it from a few made-up titles.
+    private val tvDir = System.getenv("SCREEN_LAB_TV")?.let(::File)?.takeIf { File(it, "browse.json").exists() }
+    private val tvJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+    private fun tvPage(): AppleTvPlusPage = tvDir?.let { tvJson.decodeFromString(AppleTvPlusPage.serializer(), File(it, "browse.json").readText()) } ?: run {
+        val items = listOf("Severance", "Slow Horses", "Silo", "Shrinking", "The Morning Show").mapIndexed { i, name ->
+            AppleTvPlusItem(
+                id = "umc.$i", kind = if (i == 2) "movie" else "show", type = "TV Show", title = name, subtitle = "Drama", genre = "Drama", rating = "A",
+                artworkURL = "wide$i", wideArtworkURL = "wide$i", posterURL = "tall$i", heroURL = "tall$i", heroWideURL = "wide$i",
+            )
+        }
+        AppleTvPlusPage(
+            stage = AppleTvPlusShelf(id = "s", title = "Featured", items = items, display = "epicStage"),
+            shelves = listOf(
+                AppleTvPlusShelf(id = "a", title = "Top 10 TV Shows", items = items, display = "chart", nextToken = "x"),
+                AppleTvPlusShelf(id = "b", title = "For You", subtitle = "We think you will love our editors’ favourites.", items = items, display = "lockup"),
+                AppleTvPlusShelf(id = "c", title = "Make It a Movie Night", items = items, display = "epicShowcase"),
+            ),
+        )
+    }
+
+    private fun AppleTvPlusItem.bare() = copy(posterURL = null, heroURL = null, heroWideURL = null, logoURL = null, artworkURL = wideArtworkURL)
+    private fun AppleTvPlusPage.plain() = copy(stage = null, shelves = shelves.map { s -> s.copy(display = "", items = s.items.map { it.bare() }, rooms = s.rooms.map { it.copy(posterURL = null) }) })
+
+    @Composable
+    private fun Pictured(content: @Composable () -> Unit) {
+        val dir = tvDir ?: return Drawn(content)
+        val preview = coil3.compose.AsyncImagePreviewHandler { request ->
+            val name = java.security.MessageDigest.getInstance("MD5").digest(request.data.toString().toByteArray()).joinToString("") { "%02x".format(it) }
+            val file = File(dir, "pics/$name").takeIf { it.exists() }
+            val picture = file?.let { android.graphics.BitmapFactory.decodeFile(it.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }) }
+            (picture ?: android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF35506B.toInt()) }).asImage()
+        }
+        androidx.compose.runtime.CompositionLocalProvider(coil3.compose.LocalAsyncImagePreviewHandler provides preview, androidx.compose.ui.platform.LocalInspectionMode provides true, content = content)
+    }
+
+    @Composable
+    private fun TvPlus(page: AppleTvPlusPage, from: Int = 0, begun: Boolean = false) = AppleTvPlusScreen(
+        home = UiState.Success(page), results = UiState.Loading, query = "", onQueryChange = {}, onRetry = {}, onItemClick = {},
+        listState = rememberLazyListState(from), contentPadding = PaddingValues(top = 100.dp, bottom = 150.dp),
+        watching = com.music.bitchord.ui.screens.TvWatching(
+            if (!begun) emptyList() else listOf(
+                com.music.bitchord.data.apple.WatchedTitle("episode", "e", "Pilot", "s", "Ted Lasso", 1, 3, tvShow().episodes.firstOrNull()?.artworkURL, 900_000, 1_800_000),
+                com.music.bitchord.data.apple.WatchedTitle("episode", "f", "Next", "t", "Slow Horses", 2, 4, page.shelves.first().items.first().wideArtworkURL, 0, 1_800_000),
+            ),
+        ),
+    )
+
+    private fun tvShow() = tvDir?.let { tvJson.decodeFromString(com.music.bitchord.data.apple.AppleTvShow.serializer(), File(it, "show.json").readText()) }
+        ?: com.music.bitchord.data.apple.AppleTvShow(
+            id = "umc.1", title = "Slow Horses", description = "Agents nobody wants.", artworkURL = "wide1",
+            episodes = List(6) { com.music.bitchord.data.apple.AppleTvEpisode(id = "e$it", title = "Episode name", seasonNumber = 1 + it / 3, episodeNumber = 1 + it % 3, durationMs = 1_860_000, description = "A long line about what happens in it, longer than two lines are.", artworkURL = "wide$it") },
+        )
+
+    @Composable
+    private fun TvShow(from: Int) {
+        val about = tvDir?.let { tvJson.decodeFromString(com.music.bitchord.data.apple.AppleTvMovieDetail.serializer(), File(it, "about.json").readText()) }
+            ?: com.music.bitchord.data.apple.AppleTvMovieDetail(id = "umc.1", title = "Slow Horses", genres = listOf("Drama", "Thriller"), year = "2022", rating = "A", heroURL = "tall1", posterURL = "tall1", badges = listOf("4K", "Dolby Vision", "CC"))
+        val show = tvShow()
+        com.music.bitchord.ui.components.TitleBackdrop(artworkUrl = show.artworkURL, key = show.id) {
+            com.music.bitchord.ui.components.TvShowPage(
+                show = show, about = about, artworkUrl = show.artworkURL, onDismiss = {}, onPlayEpisode = {}, isSaved = false, onToggleSaved = {},
+                onOpenRelated = {}, onPlayExtra = {}, onOpenList = {}, listState = rememberLazyListState(from),
+            )
+        }
+    }
+
+    private fun savedTitles(): List<ShelfItem> = tvPage().shelves.flatMap { it.items }.distinctBy { it.id }.take(4).map {
+        ShelfItem(it.title, it.subtitle, it.wideArtworkURL, null, (if (it.kind == "show") AppleSources.TV_SHOW_PREFIX else AppleSources.TV_MOVIE_PREFIX) + it.id)
+    } + tvPage().shelves.last { it.items.isNotEmpty() }.items.take(4).mapIndexed { i, it -> ShelfItem(it.title, "Apple Music", it.posterURL, null, AppleSources.TV_MOVIE_PREFIX + "10$i") } +
+        ShelfItem("Starboy (feat. Daft Punk)", "The Weeknd", tvPage().shelves.first().items.last().wideArtworkURL, null, AppleSources.MUSIC_VIDEO_PREFIX + "5")
+
+    @Composable
+    private fun SavedVideos(saved: List<ShelfItem>) = com.music.bitchord.ui.screens.SavedVideosPage(
+        com.music.bitchord.ui.uiText("Saved Videos"), saved, {}, {}, {}, {}, rememberLazyListState(), PaddingValues(top = 100.dp, bottom = 150.dp),
+    )
+
+    @Composable
+    private fun RadioPlace(starred: Boolean) {
+        val art = tvPage().shelves.first().items.mapNotNull { it.posterURL }
+        val live = listOf("Apple Music 1", "Apple Music Hits", "Apple Music Chill").mapIndexed { i, name -> ShelfItem(name, "Apple Music", art.getOrNull(i), null, null, stationId = "ra.$i", isLive = true) }
+        com.music.bitchord.ui.screens.RadioPlacePage(
+            DetailPage(
+                "apple:library:radio", com.music.bitchord.ui.uiText("Radio"), "", null, UiState.Success(emptyList()), BrowseType.OTHER,
+                sections = if (!starred) emptyList() else listOf(
+                    HomeShelf(com.music.bitchord.ui.appText("Live Stations"), live),
+                    HomeShelf(com.music.bitchord.ui.appText("Shows and Interviews"), live.map { it.copy(title = "The Zane Lowe Show", stationId = it.stationId + "x", isLive = false) }),
+                ),
+            ),
+            live, {}, {}, rememberLazyListState(), PaddingValues(top = 100.dp, bottom = 150.dp), androidx.compose.ui.Modifier,
+        )
+    }
+
+    @Composable
+    private fun Extras(page: AppleTvPlusPage?) {
+        val films = tvPage().shelves.last { it.items.isNotEmpty() }.items.take(5).mapIndexed { i, it -> ShelfItem(it.title, "Apple Music", it.posterURL, null, "m$i") }
+        com.music.bitchord.ui.screens.ExtrasPage(
+            com.music.bitchord.ui.uiText("Extras"), page,
+            listOf(
+                com.music.bitchord.ui.screens.ExtrasRow("movies", com.music.bitchord.ui.uiText("Movies"), films.takeIf { page != null }),
+                com.music.bitchord.ui.screens.ExtrasRow("documentaries", com.music.bitchord.ui.uiText("Documentaries"), films.takeIf { page != null }),
+            ),
+            {}, {}, {}, rememberLazyListState(), PaddingValues(top = 100.dp, bottom = 150.dp),
+            searchBar = { com.music.bitchord.ui.screens.TvCatalogueSearchField("", {}) }, results = null,
+        )
+    }
 
     private val cards = listOf(
         BrowseItem(AppleSources.ALBUM_PREFIX + "1440873107", "Starboy", "The Weeknd", null, BrowseType.ALBUM),

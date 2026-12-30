@@ -2,6 +2,12 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.pagePlace
+import com.music.bitchord.ui.motion.titleHead
+import com.music.bitchord.ui.motion.pageZoom
+import com.music.bitchord.ui.motion.ignoresEarlyTaps
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.appText
@@ -92,6 +98,8 @@ fun AppleTvPlusScreen(
     modifier: Modifier = Modifier,
     /** Holding a card: its menu (Add to Library). */
     onItemLongPress: ((AppleTvPlusItem) -> Unit)? = null,
+    stage: TvStageDoings = TvStageDoings(),
+    watching: TvWatching = TvWatching(),
 ) {
     // Buy/rent, other channels, other regions and upcoming titles cannot
     // play here: they open Apple's own page for the title instead.
@@ -104,76 +112,113 @@ fun AppleTvPlusScreen(
         }
     }
     // A shelf's "See All", a room, a section, or everything, over the home.
-    var route by TvPlusMemory.route
-    val routeStack = TvPlusMemory.stack
-    route?.let { open ->
-        val back = {
-            TvPlusMemory.forget(open)
-            route = routeStack.removeLastOrNull()
+    val route by TvPlusMemory.route
+    androidx.activity.compose.BackHandler(enabled = route != null) { backInTvPlus() }
+    val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+    val tier = com.music.bitchord.ui.motion.LocalPageTier.current
+    val fill = MaterialTheme.colorScheme.background
+    // Its pages open over each other and go back as every other page of the app does.
+    androidx.compose.animation.AnimatedContent(
+        targetState = route,
+        transitionSpec = com.music.bitchord.latestTransitionSpec { com.music.bitchord.ui.motion.pageStack(back = TvPlusMemory.goesBack) },
+        modifier = modifier.fillMaxSize(),
+        label = "tvPlusPage",
+    ) { open ->
+        val turn = transition
+        val hidden = androidx.compose.animation.EnterExitState.PostExit
+        val shown = androidx.compose.animation.EnterExitState.Visible
+        val place = turn.pagePlace(motionMode, tier) { TvPlusMemory.goesBack }
+        com.music.bitchord.ui.motion.InnerTitlePage(
+            place = { place.value },
+            goes = turn.targetState == hidden && !TvPlusMemory.goesBack,
+            tier = tier,
+        ) { titleBox ->
+            Box(
+                titleBox
+                    .fillMaxSize()
+                    .pageZoom(tier, leaving = { turn.targetState != shown }) { place.value }
+                    .ignoresEarlyTaps { place.value }
+                    .drawBehind { drawRect(fill) },
+            ) {
+                if (open == null) {
+                    TvPlusHome(
+                        home, results, query, onQueryChange, onRetry, playOrOpen, onItemLongPress, listState, contentPadding,
+                        stage, watching,
+                    )
+                } else {
+                    // Its own state per page: shared, going back from a room shelf's
+                    // grid kept the grid's one-shelf page and drew the room as that list.
+                    androidx.compose.runtime.key(open) {
+                        TvPlusCollectionPage(
+                            route = open,
+                            onOpen = TvPlusMemory::open,
+                            onItemClick = playOrOpen,
+                            onItemLongPress = onItemLongPress,
+                            contentPadding = contentPadding,
+                        )
+                    }
+                }
+            }
         }
-        androidx.activity.compose.BackHandler { back() }
-        // Its own state per page: shared, going back from a room shelf's
-        // grid kept the grid's one-shelf page and drew the room as that list.
-        androidx.compose.runtime.key(open) {
-            TvPlusCollectionPage(
-                route = open,
-                onBack = back,
-                onOpen = { next -> routeStack.add(open); route = next },
-                onItemClick = playOrOpen,
-                onItemLongPress = onItemLongPress,
-                contentPadding = contentPadding,
-                modifier = modifier,
-            )
-        }
-        return
     }
+}
+
+/** The pages of the Library whose name goes up with the list. Inside Apple TV+ the bar's shade stands as on every other page. */
+internal fun scrollsItsName(browseId: String): Boolean = when (browseId) {
+    "apple:tvplus" -> TvPlusMemory.route.value == null
+    "apple:library:radio", "apple:library:extras", com.music.bitchord.ui.SAVED_VIDEOS_HOME_ID -> true
+    else -> false
+}
+
+/** The page open inside Apple TV+, as a key; null for its first one. */
+internal fun openTvPlusPage(): Any? = TvPlusMemory.route.value
+
+/** One page back inside Apple TV+; false when its first page is open, and the app's own Back is meant. */
+internal fun backInTvPlus(): Boolean = TvPlusMemory.back()
+
+@Composable
+private fun TvPlusHome(
+    home: UiState<AppleTvPlusPage>,
+    results: UiState<AppleTvPlusPage>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onRetry: () -> Unit,
+    onItemClick: (AppleTvPlusItem) -> Unit,
+    onItemLongPress: ((AppleTvPlusItem) -> Unit)?,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    stage: TvStageDoings,
+    watching: TvWatching,
+) {
     val focusManager = LocalFocusManager.current
     LeaveFieldBehindPages(focusManager)
     val searching = query.isNotBlank()
     val state = if (searching) results else home
-
+    val page = (state as? UiState.Success)?.data
+    LearnTvArt(page)
+    // Apple's page begins with a picture as high as three quarters of the window; the page's name stands on it, beside the
+    // back button, and stays where it is while the picture is not there yet.
+    val top = if (searching) null else page?.let { it.stage ?: it.shelves.firstOrNull()?.takeIf(AppleTvPlusShelf::isStage) }
+        ?.takeIf { it.items.isNotEmpty() }
     LazyColumn(
         state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = contentPadding,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
     ) {
-        item(key = "tvplus:title") {
-            AppleLargeTitle(title = "Apple TV+".inOrder())
+        item(key = "tvplus:stage") {
+            Box {
+                if (top != null) TvStage(top.items, stage, onItemClick)
+                TvPlusName(if (top != null) Color.White else MaterialTheme.colorScheme.onBackground)
+            }
         }
         item(key = "tvplus:search") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-                placeholder = { Text(uiText("Search Apple TV+")) },
-                leadingIcon = {
-                    Icon(Icons.Rounded.Search, contentDescription = null)
-                },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = uiText("Clear"))
-                        }
-                    }
-                } else {
-                    null
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = { focusManager.clearFocus() },
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
+            com.music.bitchord.ui.components.SearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSubmit = { focusManager.clearFocus() },
+                focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
+                placeholder = uiText("Search Apple TV+"),
+                modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 14.dp, bottom = 6.dp),
             )
         }
         when (state) {
@@ -203,7 +248,10 @@ fun AppleTvPlusScreen(
             }
 
             is UiState.Success -> {
-                val shelves = state.data.shelves
+                val shelves = state.data.shelves.filterNot { !searching && it.isStage() }
+                if (!searching && watching.titles.isNotEmpty()) {
+                    item(key = "tvplus:watching") { TvWatchingRow(watching) }
+                }
                 if (shelves.isEmpty()) {
                     item(key = "tvplus:empty") {
                         MessageState(
@@ -224,15 +272,8 @@ fun AppleTvPlusScreen(
                             TvPlusRoomsRow(
                                 rowState = TvPlusMemory.list("home:rooms:${shelf.id}"),
                                 shelf = shelf,
-                                onRoom = { room -> route = TvPlusRoute.Room(room.id, room.title) },
-                                onAll = { route = TvPlusRoute.All },
-                            )
-                        } else if (title.equals("Featured", ignoreCase = true)) {
-                            TvPlusHeroShelf(
-                                shelf = shelf,
-                                onItemClick = onItemClick,
-                                onItemLongPress = onItemLongPress,
-                                rowState = TvPlusMemory.list("home:hero:${shelf.id}"),
+                                onRoom = { room -> TvPlusMemory.open(TvPlusRoute.Room(room.id, room.title)) },
+                                onAll = { TvPlusMemory.open(TvPlusRoute.All) },
                             )
                         } else {
                             TvPlusShelfRow(
@@ -243,7 +284,7 @@ fun AppleTvPlusScreen(
                                 onItemClick = onItemClick,
                                 onItemLongPress = onItemLongPress,
                                 onSeeAll = if (shelf.nextToken != null && !searching) {
-                                    { route = TvPlusRoute.Shelf(shelf.id, title) }
+                                    { TvPlusMemory.open(TvPlusRoute.Shelf(shelf.id, title)) }
                                 } else {
                                     null
                                 },
@@ -256,38 +297,77 @@ fun AppleTvPlusScreen(
     }
 }
 
+/** The titles across the top of Apple's page; an addon that names no display calls the row "Featured". */
+internal fun AppleTvPlusShelf.isStage(): Boolean =
+    display.startsWith("epicStage") || display.isEmpty() && title.equals("Featured", ignoreCase = true)
+
+/** The pages one opens from here begin with the pictures the rows have. */
+@Composable
+internal fun LearnTvArt(page: AppleTvPlusPage?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(page) {
+        if (page != null) com.music.bitchord.data.apple.TvArt.learn(context, page)
+    }
+}
+
+/** The page's name, on the level of its buttons. */
+@Composable
+private fun TvPlusName(color: Color) {
+    val words = com.music.bitchord.ui.motion.rememberTitleWords()
+    val row = com.music.bitchord.ui.components.TopBarContentHeight
+    val menuButton = com.music.bitchord.ui.components.LocalMenuButtonRoom.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = com.music.bitchord.ui.components.topBarHeight() - row)
+            .height(row)
+            .startsAfter { com.music.bitchord.ui.components.WAY_BACK + menuButton() },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = "Apple TV+".inOrder(),
+            style = MaterialTheme.typography.displayLarge,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.titleHead(words),
+            onTextLayout = words.read,
+        )
+    }
+}
+
+/** What was begun on this phone and not seen to its end. */
+@Composable
+private fun TvWatchingRow(watching: TvWatching) = Column(Modifier.fillMaxWidth()) {
+    AppleSectionHeader(title = uiText("Continue Watching"))
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(TvLook.Gap),
+    ) {
+        items(watching.titles, key = { it.id }) { title ->
+            Box(Modifier.animateItem()) {
+                TvContinueCard(title, onClick = { watching.onGoOn(title) }, onForget = { watching.onForget(title) })
+            }
+        }
+    }
+    Spacer(Modifier.height(TvRowBottom))
+}
+
+/** 35 dp from one row's pictures to the next row's name, as on Apple's; [AppleSectionHeader] brings 13 of them. */
+private val TvRowBottom = 22.dp
+
 /** The search field of Library > Apple TV+, styled as Apple TV+'s own. */
 @Composable
 fun TvCatalogueSearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
     LeaveFieldBehindPages(focusManager)
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-        placeholder = { Text(uiText("Movies, TV shows, documentaries")) },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = uiText("Clear"))
-                }
-            }
-        } else {
-            null
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        ),
+    com.music.bitchord.ui.components.SearchField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSubmit = { focusManager.clearFocus() },
+        focusRequester = remember { androidx.compose.ui.focus.FocusRequester() },
+        placeholder = uiText("Movies, TV shows, documentaries"),
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 2.dp, bottom = 8.dp),
     )
 }
 
@@ -347,91 +427,6 @@ fun androidx.compose.foundation.lazy.LazyListScope.tvCatalogueShelves(
 }
 
 @Composable
-private fun TvPlusHeroShelf(
-    shelf: AppleTvPlusShelf,
-    onItemClick: (AppleTvPlusItem) -> Unit,
-    onItemLongPress: ((AppleTvPlusItem) -> Unit)? = null,
-    rowState: LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
-) {
-    Column(Modifier.fillMaxWidth()) {
-        AppleSectionHeader(title = shelf.title)
-        LazyRow(
-            state = rowState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            items(
-                items = shelf.items,
-                key = { item -> "tvplus:hero:${item.kind}:${item.id}" },
-            ) { item ->
-                Column(
-                    modifier = Modifier
-                        .width(300.dp)
-                        .combinedClickable(
-                            onClick = { onItemClick(item) },
-                            onLongClick = onItemLongPress?.let { { it(item) } },
-                        ),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                    ) {
-                        val art = item.wideArtworkURL ?: item.artworkURL
-                        if (art != null) {
-                            AsyncImage(
-                                model = art,
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.35f to Color.Transparent,
-                                        1f to Color.Black.copy(alpha = 0.82f),
-                                    ),
-                                ),
-                        )
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(14.dp),
-                        ) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val meta = item.subtitle.ifBlank { item.type }
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.74f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
 private fun TvPlusShelfRow(
     shelf: AppleTvPlusShelf,
     onItemClick: (AppleTvPlusItem) -> Unit,
@@ -443,92 +438,41 @@ private fun TvPlusShelfRow(
     // title is what decides whether this shelf gets the ranked portrait card
     // or the standard wide one.
     val title = shelf.title.replace('\u00A0', ' ').trim()
-    val ranked = title.startsWith("Top 10", ignoreCase = true)
+    val ranked = shelf.display == "chart" || title.startsWith("Top 10", ignoreCase = true)
+    val window = com.music.bitchord.ui.components.windowWidth()
+    val posters = remember(shelf.items) { shelf.items.havePosters() }
+    val showcase = shelf.display == "epicShowcase" && posters
     Column(Modifier.fillMaxWidth()) {
         AppleSectionHeader(title = title, onSeeAll = onSeeAll)
+        if (shelf.subtitle.isNotBlank()) {
+            Text(
+                text = shelf.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 12.dp),
+            )
+        }
         LazyRow(
             state = rowState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(TvLook.Gap),
         ) {
             itemsIndexed(
                 items = shelf.items,
                 key = { _, item -> "tvplus:item:${item.kind}:${item.id}" },
             ) { index, item ->
-                if (ranked) {
-                    RankedTvPlusCard(item = item, rank = index + 1, onClick = { onItemClick(item) }, onLongClick = onItemLongPress?.let { { it(item) } })
-                } else {
-                    PosterTvPlusCard(item = item, onClick = { onItemClick(item) }, onLongClick = onItemLongPress?.let { { it(item) } })
+                val rank = if (ranked) index + 1 else 0
+                val open = { onItemClick(item) }
+                val hold: (() -> Unit)? = onItemLongPress?.let { { it(item) } }
+                when {
+                    showcase -> TvShowcase(item, open, hold, Modifier.width((window - PAGE_GUTTER * 2).coerceAtMost(344.dp)))
+                    posters -> TvPoster(item, open, hold, Modifier.width(TvLook.poster(window)), rank)
+                    else -> PosterTvPlusCard(item, open, hold, rank)
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun RankedTvPlusCard(
-    item: AppleTvPlusItem,
-    rank: Int,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    if (item.isWideArt()) {
-        // Apple's catalogue API: its 16:9 TV+ card, the rank beside it.
-        Row(
-            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Text(
-                text = rank.toString(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
-                fontWeight = FontWeight.Black,
-                fontSize = 54.sp,
-                modifier = Modifier.width(if (rank >= 10) 64.dp else 38.dp),
-            )
-            TvPlusWideArt(item = item, modifier = Modifier.width(220.dp))
-        }
-        return
-    }
-    Row(
-        modifier = Modifier
-            .height(174.dp)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(
-            text = rank.toString(),
-            style = MaterialTheme.typography.displayMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
-            fontWeight = FontWeight.Black,
-            fontSize = 54.sp,
-            modifier = Modifier.width(38.dp),
-        )
-        Box(
-            modifier = Modifier
-                .width(112.dp)
-                .height(168.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (item.artworkURL != null) {
-                AsyncImage(
-                    model = item.artworkURL,
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.Tv,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-        }
+        Spacer(Modifier.height(TvRowBottom))
     }
 }
 
@@ -537,9 +481,10 @@ private fun PosterTvPlusCard(
     item: AppleTvPlusItem,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    rank: Int = 0,
 ) {
     if (item.isWideArt()) {
-        TvPlusWideCard(item = item, onClick = onClick, onLongClick = onLongClick, modifier = Modifier.width(240.dp))
+        TvPlusWideCard(item, onClick, onLongClick, Modifier.width(TvLook.ContinueWidth), rank)
         return
     }
     Column(
@@ -596,7 +541,7 @@ private fun PosterTvPlusCard(
 private fun AppleTvPlusItem.isWideArt(): Boolean = artworkURL?.contains("600x900") != true
 
 /** Where "See All", a room card or "All Apple Originals" leads. */
-private sealed interface TvPlusRoute {
+internal sealed interface TvPlusRoute {
     val title: String
     data class Shelf(val id: String, override val title: String) : TvPlusRoute
     data class Room(val id: String, override val title: String) : TvPlusRoute
@@ -617,9 +562,28 @@ private sealed interface TvPlusRoute {
  * it, every list's and row's scroll, and pages already read. Cleared when
  * Apple TV+ is opened afresh ([resetAppleTvPlusMemory]).
  */
-private object TvPlusMemory {
+internal object TvPlusMemory {
     val route = androidx.compose.runtime.mutableStateOf<TvPlusRoute?>(null)
-    val stack = mutableListOf<TvPlusRoute>()
+    private val stack = mutableListOf<TvPlusRoute>()
+
+    /** Which way the last change of page went. */
+    var goesBack = false
+        private set
+
+    fun open(next: TvPlusRoute) {
+        route.value?.let(stack::add)
+        goesBack = false
+        route.value = next
+    }
+
+    fun back(): Boolean {
+        val open = route.value ?: return false
+        forget(open)
+        goesBack = true
+        route.value = stack.removeLastOrNull()
+        return true
+    }
+
     private val lists = HashMap<String, LazyListState>()
     val pages = HashMap<TvPlusRoute, AppleTvPlusPage>()
     val extraItems = HashMap<TvPlusRoute, androidx.compose.runtime.snapshots.SnapshotStateList<AppleTvPlusItem>>()
@@ -636,6 +600,7 @@ private object TvPlusMemory {
     }
 
     fun reset() {
+        goesBack = false
         route.value = null
         stack.clear()
         lists.clear()
@@ -677,9 +642,13 @@ private fun TvPlusWideCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    rank: Int = 0,
 ) {
     Column(modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        TvPlusWideArt(item = item, modifier = Modifier.fillMaxWidth())
+        Box {
+            TvPlusWideArt(item = item, modifier = Modifier.fillMaxWidth())
+            if (rank > 0) Box(Modifier.matchParentSize().clip(RoundedCornerShape(10.dp))) { TvRank(rank) }
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = item.title,
@@ -757,7 +726,19 @@ private fun TvPlusRoomsRow(
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleSectionHeader(title = shelf.title.replace('\u00A0', ' ').trim())
-        LazyRow(
+        if (shelf.rooms.any { it.posterURL != null }) {
+            val width = Modifier.width(TvLook.poster(com.music.bitchord.ui.components.windowWidth()))
+            LazyRow(
+                state = rowState,
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(TvLook.Gap),
+            ) {
+                item(key = "tvplus:room:all") { TvRoomPoster(uiText("All on Apple TV"), null, onAll, width) }
+                items(items = shelf.rooms, key = { room -> "tvplus:room:${room.id}" }) { room ->
+                    TvRoomPoster(room.title, room.posterURL ?: room.artworkURL, { onRoom(room) }, width)
+                }
+            }
+        } else LazyRow(
             state = rowState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -821,7 +802,7 @@ private fun TvPlusRoomsRow(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(TvRowBottom))
     }
 }
 
@@ -832,7 +813,6 @@ private fun TvPlusRoomsRow(
 @Composable
 private fun TvPlusCollectionPage(
     route: TvPlusRoute,
-    onBack: () -> Unit,
     onOpen: (TvPlusRoute) -> Unit,
     onItemClick: (AppleTvPlusItem) -> Unit,
     onItemLongPress: ((AppleTvPlusItem) -> Unit)?,
@@ -919,25 +899,24 @@ private fun TvPlusCollectionPage(
                 }
         }
     }
-    val columns = com.music.bitchord.ui.components.WideGrid.wide(com.music.bitchord.ui.components.windowWidth())
+    LearnTvArt((page as? UiState.Success)?.data)
+    val window = com.music.bitchord.ui.components.windowWidth()
+    val posters = remember(page) {
+        (page as? UiState.Success)?.data?.shelves?.flatMap { it.items }?.havePosters() == true
+    }
+    val columns = if (posters) com.music.bitchord.ui.components.WideGrid.posters(window) else com.music.bitchord.ui.components.WideGrid.wide(window)
     LazyColumn(
         state = TvPlusMemory.list("page:$route"),
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = contentPadding,
     ) {
-        item(key = "tvplus:page:back") {
-            Row(
-                Modifier.padding(start = 4.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = uiText("Back"))
-                }
-            }
-        }
         item(key = "tvplus:page:title") {
             val loaded = (page as? UiState.Success)?.data?.title?.takeIf { it.isNotBlank() }
-            AppleLargeTitle(title = (loaded ?: uiText(route.title)).replace('\u00A0', ' '))
+            AppleLargeTitle(
+                // Its row's own words while it opens: they fly here, and Apple's own page may call itself otherwise.
+                title = uiText(route.title).ifBlank { loaded.orEmpty() }.replace("\uFEFF", "").replace('\u00A0', ' ').trim(),
+                topPadding = 2.dp, bottomPadding = 10.dp, subPage = true,
+            )
         }
         when (val state = page) {
             is UiState.Loading -> item(key = "tvplus:page:loading") {
@@ -1012,7 +991,12 @@ private fun TvPlusCollectionPage(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 rows[r].forEach { item ->
-                                    TvPlusWideCard(
+                                    if (posters) TvPoster(
+                                        item = item,
+                                        onClick = { onItemClick(item) },
+                                        onLongClick = onItemLongPress?.let { { it(item) } },
+                                        modifier = Modifier.weight(1f),
+                                    ) else TvPlusWideCard(
                                         item = item,
                                         onClick = { onItemClick(item) },
                                         onLongClick = onItemLongPress?.let { { it(item) } },

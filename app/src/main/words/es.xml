@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">Avanzar %1$d segundos</string>
     <string name="ui_back_x_seconds">Retroceder %1$d segundos</string>
     <string name="ui_saved_videos">Vídeos guardados</string>
+    <string name="ui_continue_watching">Seguir viendo</string>
+    <string name="ui_resume">Reanudar</string>
+    <string name="ui_time_left">Quedan %1$s</string>
+    <string name="ui_episode_number">Episodio %1$s</string>
+    <string name="ui_explore">Explorar</string>
+    <string name="ui_saved_videos_empty">Aquí aparecen las películas, series y vídeos que añades a tu biblioteca.</string>
+    <string name="ui_trailers">Tráileres</string>
+    <string name="ui_bonus_content">Contenido extra</string>
+    <string name="ui_tv_show_one">Serie</string>
+    <string name="ui_movie_one">Película</string>
     <string name="ui_extras">Extras</string>
     <string name="ui_all">Todo</string>
     <string name="ui_playback_speed">Velocidad</string>

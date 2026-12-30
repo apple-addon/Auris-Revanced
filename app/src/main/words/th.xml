@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">ไปข้างหน้า %1$d วินาที</string>
     <string name="ui_back_x_seconds">ย้อนกลับ %1$d วินาที</string>
     <string name="ui_saved_videos">วิดีโอที่บันทึก</string>
+    <string name="ui_continue_watching">ดูต่อ</string>
+    <string name="ui_resume">เล่นต่อ</string>
+    <string name="ui_time_left">เหลือ %1$s</string>
+    <string name="ui_episode_number">ตอนที่ %1$s</string>
+    <string name="ui_explore">สำรวจ</string>
+    <string name="ui_saved_videos_empty">ภาพยนตร์ รายการ และวิดีโอที่คุณเพิ่มในคลังจะแสดงที่นี่</string>
+    <string name="ui_trailers">ตัวอย่าง</string>
+    <string name="ui_bonus_content">เนื้อหาพิเศษ</string>
+    <string name="ui_tv_show_one">รายการทีวี</string>
+    <string name="ui_movie_one">ภาพยนตร์</string>
     <string name="ui_extras">เนื้อหาพิเศษ</string>
     <string name="ui_all">ทั้งหมด</string>
     <string name="ui_playback_speed">ความเร็วการเล่น</string>

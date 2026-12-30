@@ -1198,6 +1198,98 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleTvPlayback.value = null
     }
 
+    /** The series the open episode is of: what comes after it stands in Continue Watching once it is seen. */
+    private var watchedShow: AppleTvShow? = null
+
+    init {
+        viewModelScope.launch {
+            com.music.bitchord.ui.components.VideoSession.active.collectLatest { active ->
+                if (active == null) return@collectLatest
+                while (true) {
+                    delay(5_000L)
+                    noteWatched(active.player)
+                }
+            }
+        }
+    }
+
+    private fun noteWatched(player: androidx.media3.common.Player) {
+        val playback = (_appleTvPlayback.value as? UiState.Success)?.data ?: return
+        val (kind, id, _) = lastTvRequest ?: return
+        if (kind != "movie" && kind != "episode" || !player.isPlaying) return
+        if (!com.music.bitchord.ui.components.VideoSession.plays(playback.manifestURL)) return
+        val show = watchedShow?.takeIf { kind == "episode" && it.episodes.any { episode -> episode.id == id } }
+        val at = show?.episodes?.indexOfFirst { it.id == id } ?: -1
+        val before = com.music.bitchord.data.apple.Watching.titles(getApplication()).value.firstOrNull { it.id == id }
+        com.music.bitchord.data.apple.Watching.note(
+            getApplication(),
+            now = com.music.bitchord.data.apple.WatchedTitle(
+                kind = kind,
+                id = id,
+                title = playback.title.ifBlank { before?.title.orEmpty() },
+                showId = show?.id ?: before?.showId.orEmpty(),
+                showTitle = playback.showTitle.ifBlank { show?.title ?: before?.showTitle.orEmpty() },
+                season = playback.seasonNumber ?: show?.episodes?.getOrNull(at)?.seasonNumber ?: before?.season,
+                episode = playback.episodeNumber ?: show?.episodes?.getOrNull(at)?.episodeNumber ?: before?.episode,
+                artworkURL = playback.artworkURL ?: before?.artworkURL ?: show?.episodes?.getOrNull(at)?.artworkURL,
+                positionMs = player.currentPosition,
+                durationMs = player.duration.takeIf { it > 0L } ?: playback.durationMs,
+            ),
+            next = show?.episodes?.getOrNull(at + 1)?.let { episode ->
+                com.music.bitchord.data.apple.WatchedTitle(
+                    kind = "episode", id = episode.id, title = episode.title, showId = show.id, showTitle = show.title,
+                    season = episode.seasonNumber, episode = episode.episodeNumber,
+                    artworkURL = episode.artworkURL, durationMs = episode.durationMs,
+                )
+            },
+        )
+    }
+
+    /** A film or an episode from its page: from where it was left. */
+    fun playAppleTv(kind: String, contentId: String) {
+        (_appleTvShow.value as? UiState.Success)?.data?.let { watchedShow = it }
+        loadAppleTvPlayback(
+            kind, contentId, startPositionMs = com.music.bitchord.data.apple.Watching.positionOf(getApplication(), contentId),
+        )
+    }
+
+    /** A card of Continue Watching. */
+    fun goOnWatching(title: com.music.bitchord.data.apple.WatchedTitle) {
+        if (title.kind == "episode" && title.showId.isNotBlank() && watchedShow?.id != title.showId) viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            val catalogue = com.music.bitchord.data.apple.AppleCatalogue
+            (catalogue.keptTvShow(handle.baseUrl, title.showId) ?: catalogue.tvShow(handle.baseUrl, title.showId).getOrNull())
+                ?.let { watchedShow = it }
+        }
+        loadAppleTvPlayback(title.kind, title.id, startPositionMs = title.positionMs)
+    }
+
+    /** Play on the picture over Apple TV+: a film itself, a series at the episode it goes on with. */
+    fun playAppleTvTitle(item: com.music.bitchord.data.apple.AppleTvPlusItem) {
+        if (item.kind != "show") return playAppleTv("movie", item.id)
+        val begun = com.music.bitchord.data.apple.Watching.titles(getApplication()).value.firstOrNull { it.showId == item.id }
+        if (begun != null) return goOnWatching(begun)
+        if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
+        _appleTvPlayback.value = UiState.Loading
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+            val catalogue = com.music.bitchord.data.apple.AppleCatalogue
+            val show = handle?.let {
+                catalogue.keptTvShow(it.baseUrl, item.id)?.takeIf { kept -> kept.episodes.isNotEmpty() }
+                    ?: catalogue.tvShow(it.baseUrl, item.id).getOrNull()
+            }
+            // Closed while the series was read.
+            if (_appleTvPlayback.value !is UiState.Loading) return@launch
+            val first = show?.episodes?.firstOrNull()
+            if (first == null) {
+                _appleTvPlayback.value = UiState.Error(appText("This video could not be opened."))
+            } else {
+                watchedShow = show
+                loadAppleTvPlayback("episode", first.id)
+            }
+        }
+    }
+
     /**
      * The HD licence was refused (Apple's policy for this phone or output is
      * stricter than its Widevine level suggests): the same title again at

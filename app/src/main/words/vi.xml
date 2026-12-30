@@ -1624,6 +1624,16 @@
     <string name="ui_forward_x_seconds">Tới %1$d giây</string>
     <string name="ui_back_x_seconds">Lùi %1$d giây</string>
     <string name="ui_saved_videos">Video đã lưu</string>
+    <string name="ui_continue_watching">Xem tiếp</string>
+    <string name="ui_resume">Tiếp tục</string>
+    <string name="ui_time_left">Còn %1$s</string>
+    <string name="ui_episode_number">Tập %1$s</string>
+    <string name="ui_explore">Khám phá</string>
+    <string name="ui_saved_videos_empty">Phim, chương trình và video bạn thêm vào thư viện sẽ xuất hiện ở đây.</string>
+    <string name="ui_trailers">Đoạn giới thiệu</string>
+    <string name="ui_bonus_content">Nội dung bổ sung</string>
+    <string name="ui_tv_show_one">Chương trình TV</string>
+    <string name="ui_movie_one">Phim</string>
     <string name="ui_extras">Nội dung thêm</string>
     <string name="ui_all">Tất cả</string>
     <string name="ui_playback_speed">Tốc độ phát</string>

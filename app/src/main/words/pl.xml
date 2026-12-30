@@ -1627,6 +1627,16 @@
     <string name="ui_forward_x_seconds">Do przodu o %1$d s</string>
     <string name="ui_back_x_seconds">Do tyłu o %1$d s</string>
     <string name="ui_saved_videos">Zapisane wideo</string>
+    <string name="ui_continue_watching">Oglądaj dalej</string>
+    <string name="ui_resume">Wznów</string>
+    <string name="ui_time_left">Pozostało %1$s</string>
+    <string name="ui_episode_number">Odcinek %1$s</string>
+    <string name="ui_explore">Odkrywaj</string>
+    <string name="ui_saved_videos_empty">Tutaj pojawiają się filmy, seriale i wideo dodane do biblioteki.</string>
+    <string name="ui_trailers">Zwiastuny</string>
+    <string name="ui_bonus_content">Materiały dodatkowe</string>
+    <string name="ui_tv_show_one">Serial</string>
+    <string name="ui_movie_one">Film</string>
     <string name="ui_extras">Dodatki</string>
     <string name="ui_all">Wszystko</string>
     <string name="ui_playback_speed">Szybkość odtwarzania</string>

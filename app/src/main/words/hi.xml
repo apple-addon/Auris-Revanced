@@ -1968,6 +1968,16 @@
     <string name="ui_forward_x_seconds">%1$d सेकंड आगे</string>
     <string name="ui_back_x_seconds">%1$d सेकंड पीछे</string>
     <string name="ui_saved_videos">सेव किए गए वीडियो</string>
+    <string name="ui_continue_watching">देखना जारी रखें</string>
+    <string name="ui_resume">जारी रखें</string>
+    <string name="ui_time_left">%1$s बाकी</string>
+    <string name="ui_episode_number">एपिसोड %1$s</string>
+    <string name="ui_explore">एक्सप्लोर करें</string>
+    <string name="ui_saved_videos_empty">आप जो फ़िल्में, शो और वीडियो अपनी लाइब्रेरी में जोड़ते हैं, वे यहाँ दिखते हैं।</string>
+    <string name="ui_trailers">ट्रेलर</string>
+    <string name="ui_bonus_content">बोनस कॉन्टेंट</string>
+    <string name="ui_tv_show_one">टीवी शो</string>
+    <string name="ui_movie_one">फ़िल्म</string>
     <string name="ui_extras">एक्स्ट्रा</string>
     <string name="ui_all">सभी</string>
     <string name="ui_playback_speed">प्लेबैक की रफ़्तार</string>

@@ -46,18 +46,18 @@ class AudiophileLayoutTest {
     )
 
     @Test
-    fun `home lists pages under output, sound, playback and advanced`() {
+    fun `home lists pages under sound, output, playback and advanced`() {
         showScreen(AudiophileAudioPage.HOME)
 
         val titles = listOf(
+            "Sound",
+            "Equalizer",
+            "Sound Character",
             "Output",
             "Audio Outputs",
             "Bit Perfect",
             "Volume Control (DVC)",
             "Resampler & Dither",
-            "Sound",
-            "Equalizer",
-            "Sound Character",
             "Playback",
             "Calls & Interruptions",
             "Info & advanced",
