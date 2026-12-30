@@ -105,6 +105,8 @@ class SongActionsMenuInteractionTest {
         var dislike = 0
         var addToPlaylist = 0
         var saveCoverArt = 0
+        var library = 0
+        var station = 0
         var copyLog = 0
         var lyricsOffset = 0
         var revert = 0
@@ -135,6 +137,8 @@ class SongActionsMenuInteractionTest {
         likeStatus: LikeStatus = LikeStatus.INDIFFERENT,
         resolvingLinks: Boolean = false,
         withPlayerRows: Boolean = false,
+        inLibrary: Boolean? = null,
+        canSuggestLess: Boolean? = null,
     ) {
         compose.setContent {
             MaterialTheme {
@@ -150,6 +154,10 @@ class SongActionsMenuInteractionTest {
                         // have every optional row on screen at once.
                         onRollbackToOriginal = if (withPlayerRows) ({ ran.revert++ }) else null,
                         onLyricsOffset = if (withPlayerRows) ({ ran.lyricsOffset++ }) else null,
+                        canSuggestLess = canSuggestLess,
+                        inLibrary = inLibrary == true,
+                        onToggleLibrary = if (inLibrary != null) ({ ran.library++ }) else null,
+                        onStation = if (inLibrary != null) ({ ran.station++ }) else null,
                         onSaveArtwork = { ran.saveCoverArt++ },
                         onCopyLog = if (withPlayerRows) ({ ran.copyLog++ }) else null,
                         onPlayNext = { ran.playNext++ },
@@ -198,6 +206,38 @@ class SongActionsMenuInteractionTest {
         assertEquals(1, ran.addToQueue)
         assertEquals("open album must carry the track's own album id", "album-1", ran.albumId)
         assertEquals("open artist must carry the track's own artist id", "artist-1", ran.artistId)
+    }
+
+    /** Apple's own menu has both, ours had neither until 30 December 2026. */
+    @Test
+    fun aSongOfAppleGoesIntoTheLibraryAndHasAStation() {
+        setMenu(inLibrary = false)
+        compose.onNodeWithText(label(R.string.add_to_library)).performClick()
+        compose.onNodeWithText(label(R.string.create_station)).performClick()
+        assertEquals(1, ran.library)
+        assertEquals(1, ran.station)
+    }
+
+    @Test
+    fun aSongThatIsInTheLibraryIsTakenOut() {
+        setMenu(inLibrary = true)
+        compose.onNodeWithText(label(R.string.add_to_library)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.remove_from_library)).performClick()
+        assertEquals(1, ran.library)
+    }
+
+    @Test
+    fun suggestLessNeedsNoGoogleAccountWhereAppleTakesIt() {
+        setMenu(signedIn = false, canSuggestLess = true)
+        compose.onNodeWithText(dislike).performClick()
+        assertEquals(1, ran.dislike)
+    }
+
+    @Test
+    fun aSongAppleDoesNotHaveOffersNeither() {
+        setMenu()
+        compose.onNodeWithText(label(R.string.add_to_library)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.create_station)).assertDoesNotExist()
     }
 
     /**

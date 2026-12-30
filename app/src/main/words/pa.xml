@@ -297,6 +297,7 @@
     <string name="ui_acc_ok">ਠੀਕ ਹੈ</string>
     <string name="ui_acc_remove_x">%1$s ਹਟਾਓ</string>
     <string name="concerts_your_city">ਨੇੜਲੇ ਸੰਗੀਤ ਸਮਾਰੋਹ</string>
+    <string name="create_station">ਸਟੇਸ਼ਨ ਬਣਾਓ</string>
     <string name="messages">ਸੁਨੇਹੇ</string>
     <string name="cover_take_photo">ਤਸਵੀਰ ਖਿੱਚੋ</string>
     <string name="cover_page">ਪਲੇਲਿਸਟ ਕਵਰ %1$d/%2$d</string>

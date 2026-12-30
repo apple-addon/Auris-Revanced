@@ -1898,6 +1898,7 @@
     <string name="song_stopped">לא ניתן לנגן את ”%1$s“. לחצו על נגן כדי לנסות שוב.</string>
     <string name="video_slow_line">החיבור איטי. נפתחת תמונה קטנה יותר.</string>
     <string name="play_station">ניגון התחנה</string>
+    <string name="create_station">יצירת תחנה</string>
     <string name="playlist_no_songs_yet">אין עדיין שירים בפלייליסט הזה. הוסיפו מהתפריט של כל שיר.</string>
     <string name="sound_bt_codec">קודק Bluetooth</string>
     <string name="sound_bt_codec_allow">הקישו כדי לאשר מכשירים בקרבת מקום; אחר כך יוצג הקודק</string>

@@ -297,6 +297,7 @@
     <string name="ui_acc_ok">ঠিক আছে</string>
     <string name="ui_acc_remove_x">%1$s সরিয়ে দিন</string>
     <string name="concerts_your_city">কাছাকাছি আয়োজিত কনসার্ট</string>
+    <string name="create_station">স্টেশন তৈরি করুন</string>
     <string name="messages">মেসেজ</string>
     <string name="cover_take_photo">ছবি তুলুন</string>
     <string name="cover_page">প্লেলিস্ট কভার %1$d/%2$d</string>

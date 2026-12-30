@@ -270,6 +270,7 @@
     <string name="ui_acc_switch">Overschakelen</string>
     <string name="ui_acc_remove_x">%1$s verwijderen</string>
     <string name="concerts_your_city">Concerten in de buurt</string>
+    <string name="create_station">Maak station aan</string>
     <string name="messages">Berichten</string>
     <string name="cover_take_photo">Maak foto</string>
     <string name="cover_page">Afspeellijstomslag %1$d van %2$d</string>

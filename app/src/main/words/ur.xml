@@ -2011,6 +2011,7 @@
     <string name="song_stopped">“%1$s” نہیں چل سکا۔ دوبارہ کوشش کے لیے چلائیں دبائیں۔</string>
     <string name="video_slow_line">کنکشن سست ہے۔ چھوٹی تصویر کھولی جا رہی ہے۔</string>
     <string name="play_station">اسٹیشن چلائیں</string>
+    <string name="create_station">اسٹیشن بنائیں</string>
     <string name="playlist_no_songs_yet">اس پلے لسٹ میں ابھی کوئی گانا نہیں۔ کسی بھی گانے کے مینو سے شامل کریں۔</string>
     <string name="sound_bt_codec">Bluetooth کوڈیک</string>
     <string name="sound_bt_codec_allow">قریبی آلات کی اجازت دینے کے لیے ٹیپ کریں؛ اس کے بعد کوڈیک نظر آئے گا</string>

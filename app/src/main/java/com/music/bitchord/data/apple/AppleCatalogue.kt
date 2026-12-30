@@ -880,6 +880,10 @@ object AppleCatalogue {
             mapOf("kind" to kind, "ids" to id),
         )
 
+    /** Which of these catalogue songs are in the listener's Apple library. */
+    suspend fun songsInLibrary(baseUrl: String, songIds: List<String>): Result<List<String>> =
+        postForm(baseUrl, listOf("library", "has"), mapOf("kind" to "songs", "ids" to songIds.joinToString(","))).map { it.there }
+
     /**
      * Apple's album, playlist and artist rows for one search query.
      */
@@ -1250,18 +1254,26 @@ object AppleCatalogue {
     }
 
     /**
-     * Whether the listener has rated a track as a favourite.
+     * How the listener has rated a track: a favourite, "suggest less", or neither.
      *
      * The addon answers from Apple's own ratings, which is the only answer
      * that agrees with the Apple Music app on another device.
      */
-    suspend fun isFavourite(baseUrl: String, songId: String): Result<Boolean> =
+    suspend fun rating(baseUrl: String, songId: String): Result<AppleRatingResponse> =
         get(
             baseUrl,
             listOf("library", "ratings", songId),
             emptyMap(),
             AppleRatingResponse.serializer(),
-        ).map { it.liked }
+        )
+
+    /** "Suggest less", or that taken back. Only where [rating] answered with [AppleRatingResponse.disliked]: older addons take -1 for a star. */
+    suspend fun setSuggestLess(baseUrl: String, songId: String, less: Boolean): Result<Boolean> =
+        postForm(
+            baseUrl,
+            listOf("library", "ratings", songId),
+            mapOf("liked" to if (less) "-1" else "0"),
+        ).map { true }
 
     /**
      * Rates a track as a favourite, or takes the rating back.
@@ -2202,6 +2214,8 @@ data class ApplePlaylistCollaboration(
 @kotlinx.serialization.Serializable
 data class AppleRatingResponse(
     @kotlinx.serialization.SerialName("liked") val liked: Boolean = false,
+    /** Null from an addon that does not know "Suggest less" yet. */
+    @kotlinx.serialization.SerialName("disliked") val disliked: Boolean? = null,
 )
 
 /** The addon's answer to a write. */
@@ -2214,6 +2228,8 @@ data class AppleWriteResponse(
     @kotlinx.serialization.SerialName("added") val added: Int = 0,
     /** The songs Apple did not take into the playlist. */
     @kotlinx.serialization.SerialName("left") val left: List<String> = emptyList(),
+    /** Those of the asked ones that are in the library. */
+    @kotlinx.serialization.SerialName("there") val there: List<String> = emptyList(),
 )
 
 /** The addon's answer to saving or resetting an Auris playlist cover. */

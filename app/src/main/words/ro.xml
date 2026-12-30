@@ -282,6 +282,7 @@
     <string name="ui_acc_switch">Comută</string>
     <string name="ui_acc_remove_x">Eliminați %1$s</string>
     <string name="concerts_your_city">Concerte în apropiere</string>
+    <string name="create_station">Creați un post</string>
     <string name="messages">Mesaje</string>
     <string name="cover_take_photo">Fotografiați</string>
     <string name="cover_page">Copertă listă de redare %1$d din %2$d</string>

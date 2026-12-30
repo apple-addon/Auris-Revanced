@@ -1901,6 +1901,7 @@
     <string name="song_stopped">Não foi possível tocar “%1$s”. Toque em Reproduzir para tentar de novo.</string>
     <string name="video_slow_line">Conexão lenta. Abrindo uma imagem menor.</string>
     <string name="play_station">Tocar estação</string>
+    <string name="create_station">Criar estação</string>
     <string name="playlist_no_songs_yet">Ainda não há músicas nesta playlist. Adicione pelo menu de qualquer música.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
     <string name="sound_bt_codec_allow">Toque para permitir Dispositivos próximos; depois o codec aparece</string>

@@ -2105,6 +2105,7 @@
     <string name="song_stopped">“%1$s” could not be played. Press Play to try again.</string>
     <string name="video_slow_line">Slow connection. Opening a smaller picture.</string>
     <string name="play_station">Play station</string>
+    <string name="create_station">Create station</string>
     <string name="playlist_no_songs_yet">No songs in this playlist yet. Add one from the menu of any song.</string>
     <string name="sound_bt_codec">Bluetooth codec</string>
     <string name="sound_bt_codec_allow">Tap to allow Nearby devices; the codec shows after that</string>

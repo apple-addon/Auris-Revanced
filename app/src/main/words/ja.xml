@@ -1898,6 +1898,7 @@
     <string name="song_stopped">「%1$s」を再生できませんでした。再生を押すともう一度試します。</string>
     <string name="video_slow_line">接続が遅いため、小さい画質で開いています。</string>
     <string name="play_station">ステーションを再生</string>
+    <string name="create_station">ステーションを作成</string>
     <string name="playlist_no_songs_yet">まだ曲がありません。曲のメニューから追加してください。</string>
     <string name="sound_bt_codec">Bluetoothコーデック</string>
     <string name="sound_bt_codec_allow">タップして「付近のデバイス」を許可するとコーデックが表示されます</string>

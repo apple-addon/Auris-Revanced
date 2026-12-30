@@ -1898,6 +1898,7 @@
     <string name="song_stopped">เล่น “%1$s” ไม่ได้ กดเล่นเพื่อลองอีกครั้ง</string>
     <string name="video_slow_line">การเชื่อมต่อช้า กำลังเปิดภาพขนาดเล็กลง</string>
     <string name="play_station">เล่นสถานี</string>
+    <string name="create_station">สร้างสถานี</string>
     <string name="playlist_no_songs_yet">ยังไม่มีเพลงในเพลย์ลิสต์นี้ เพิ่มจากเมนูของเพลงใดก็ได้</string>
     <string name="sound_bt_codec">ตัวแปลงสัญญาณบลูทูธ</string>
     <string name="sound_bt_codec_allow">แตะเพื่ออนุญาตอุปกรณ์ใกล้เคียง แล้วจะแสดงตัวแปลงสัญญาณ</string>

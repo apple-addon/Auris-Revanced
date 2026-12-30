@@ -1898,6 +1898,7 @@
     <string name="song_stopped">No se ha podido reproducir «%1$s». Pulsa Reproducir para volver a intentarlo.</string>
     <string name="video_slow_line">Conexión lenta. Abriendo una imagen más pequeña.</string>
     <string name="play_station">Reproducir emisora</string>
+    <string name="create_station">Crear estación</string>
     <string name="playlist_no_songs_yet">Aún no hay canciones en esta lista. Añade una desde el menú de cualquier canción.</string>
     <string name="sound_bt_codec">Códec Bluetooth</string>
     <string name="sound_bt_codec_allow">Toca para permitir Dispositivos cercanos; después se verá el códec</string>

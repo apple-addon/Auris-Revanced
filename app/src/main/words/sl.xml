@@ -291,6 +291,7 @@
     <string name="ui_acc_ok">V redu</string>
     <string name="ui_acc_remove_x">Odstranite %1$s</string>
     <string name="concerts_your_city">Koncerti v bližini</string>
+    <string name="create_station">Ustvari postajo</string>
     <string name="messages">Sporočila</string>
     <string name="cover_take_photo">Fotografiraj</string>
     <string name="cover_page">Naslovnica seznama predvajanja %1$d od %2$d</string>

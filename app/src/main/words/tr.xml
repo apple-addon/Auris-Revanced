@@ -1898,6 +1898,7 @@
     <string name="song_stopped">“%1$s” çalınamadı. Yeniden denemek için Çal’a bas.</string>
     <string name="video_slow_line">Bağlantı yavaş. Daha küçük bir görüntü açılıyor.</string>
     <string name="play_station">İstasyonu çal</string>
+    <string name="create_station">İstasyon yarat</string>
     <string name="playlist_no_songs_yet">Bu listede henüz şarkı yok. Herhangi bir şarkının menüsünden ekleyin.</string>
     <string name="sound_bt_codec">Bluetooth codec</string>
     <string name="sound_bt_codec_allow">Yakındaki cihazlara izin vermek için dokunun; codec sonra görünür</string>

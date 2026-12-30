@@ -1898,6 +1898,7 @@
     <string name="song_stopped">Impossibile riprodurre “%1$s”. Premi Riproduci per riprovare.</string>
     <string name="video_slow_line">Connessione lenta. Apertura di un’immagine più piccola.</string>
     <string name="play_station">Avvia stazione</string>
+    <string name="create_station">Crea stazione</string>
     <string name="playlist_no_songs_yet">Ancora nessun brano in questa playlist. Aggiungine uno dal menu di un brano.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
     <string name="sound_bt_codec_allow">Tocca per consentire i dispositivi vicini; poi appare il codec</string>

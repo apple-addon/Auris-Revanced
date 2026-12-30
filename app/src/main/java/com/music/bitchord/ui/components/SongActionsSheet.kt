@@ -3,6 +3,9 @@ package com.music.bitchord.ui.components
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Arrangement
@@ -159,6 +162,14 @@ fun SongActionsSheet(
     /** Pins this track to the Apple Library front row, when the host has pins. */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    /** Whether the song is in the Apple library, for the words of [onToggleLibrary]. */
+    inLibrary: Boolean = false,
+    /** Puts it there or takes it out; null for a song Apple does not have. */
+    onToggleLibrary: (() -> Unit)? = null,
+    /** Whether "Suggest less" has somewhere to go; null asks what always decided it, the Google account. */
+    canSuggestLess: Boolean? = null,
+    /** Plays the station Apple keeps for this song; null for one without. */
+    onStation: (() -> Unit)? = null,
     /** Apple's role-by-role credits sheet, where the addon publishes one. */
     onViewCredits: (() -> Unit)? = null,
     /** Hands the song's public link to another app; null for one that has none. */
@@ -362,6 +373,21 @@ fun SongActionsSheet(
         }
     }
 
+    val suggestsLess = canSuggestLess ?: (signedIn && !isOffline && song.radioKind == null)
+    val library: @Composable ColumnScope.() -> Unit = {
+        onToggleLibrary?.let {
+            ActionRow(
+                icon = if (inLibrary) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.Add,
+                label = stringResource(if (inLibrary) R.string.remove_from_library else R.string.add_to_library),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+    }
+    val station: @Composable ColumnScope.() -> Unit = {
+        onStation?.let { ActionRow(Icons.Rounded.Radio, stringResource(R.string.create_station), accent = palette.accent, onClick = it) }
+    }
+
     val rows: @Composable ColumnScope.() -> Unit = {
         recording()
 
@@ -380,7 +406,8 @@ fun SongActionsSheet(
                 onClick = onToggleLike,
             )
         }
-        if (accountWrites) SuggestLessRow(disliked, palette, onToggleDislike)
+        if (suggestsLess) SuggestLessRow(disliked, palette, onToggleDislike)
+        library()
         // Add to Playlist: one row, opening the choice of where (Apple Music,
         // Spotify, YouTube Music or the device's own playlists).
         onAddToFolder?.let {
@@ -462,6 +489,7 @@ fun SongActionsSheet(
                 onClick = onAddToQueue,
             )
         }
+        station()
         links()
         // The row's own art is a thumbnail, so this fetches
         // the largest rendition first — see ArtworkDownload. Hidden only
@@ -512,7 +540,7 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        if (signedIn && !isOffline && song.radioKind == null) SuggestLessRow(disliked, palette, onToggleDislike)
+        if (suggestsLess) SuggestLessRow(disliked, palette, onToggleDislike)
         // A timer that runs is told here, where the menu opens, not only a page further.
         ActionRow(
             icon = Icons.Rounded.MoreHoriz,
@@ -530,6 +558,8 @@ fun SongActionsSheet(
             value = sleepTimerStatus(),
             accent = palette.accent,
         ) { pickingSleepTimer = true }
+        library()
+        station()
         onTogglePin?.let {
             ActionRow(Icons.Rounded.PushPin, stringResource(if (isPinned) R.string.unpin else R.string.pin), accent = palette.accent, onClick = it)
         }

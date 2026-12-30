@@ -1898,6 +1898,7 @@
     <string name="song_stopped">Impossible de lire « %1$s ». Appuyez sur Lecture pour réessayer.</string>
     <string name="video_slow_line">Connexion lente. Ouverture d’une image plus petite.</string>
     <string name="play_station">Lancer la station</string>
+    <string name="create_station">Créer une station</string>
     <string name="playlist_no_songs_yet">Pas encore de morceaux dans cette playlist. Ajoutez-en depuis le menu d’un morceau.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
     <string name="sound_bt_codec_allow">Touchez pour autoriser les appareils à proximité ; le codec s’affiche ensuite</string>

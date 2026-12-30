@@ -140,6 +140,15 @@ internal object AppleSources {
         return Handle(configId = config.id, baseUrl = baseUrl, manifest = manifest)
     }
 
+    /** The star of one of Apple's songs, written at Apple: whether it was taken, or null for a song that is not Apple's. */
+    suspend fun star(videoId: String, liked: Boolean): Boolean? {
+        val (config, songId) = SourceRegistry.parseTrackKey(videoId) ?: return null
+        val handle = handle()?.takeIf { it.configId == config } ?: return null
+        val written = AppleCatalogue.setFavourite(handle.baseUrl, songId, liked).isSuccess
+        if (written && !liked) AppleCatalogue.removeFromFavourites(handle.baseUrl, listOf(songId))
+        return written
+    }
+
     /**
      * Apple's home, as the shelves this app draws.
      *

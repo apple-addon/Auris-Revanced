@@ -285,6 +285,7 @@
     <string name="ui_acc_switch">Vaihda</string>
     <string name="ui_acc_remove_x">Poista %1$s</string>
     <string name="concerts_your_city">Konsertit</string>
+    <string name="create_station">Luo asema</string>
     <string name="messages">Viestit</string>
     <string name="cover_take_photo">Ota kuva</string>
     <string name="cover_page">Soittolistan kansi %1$d/%2$d</string>

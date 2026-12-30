@@ -297,6 +297,7 @@
     <string name="ui_acc_ok">ಸರಿ</string>
     <string name="ui_acc_remove_x">%1$s ಅನ್ನು ತೆಗೆದುಹಾಕಿ</string>
     <string name="concerts_your_city">ಸಮೀಪದ ಕಾನ್ಸರ್ಟ್‌ಗಳು</string>
+    <string name="create_station">ಸ್ಟೇಷನ್ ಅನ್ನು ರಚಿಸಿ</string>
     <string name="messages">ಸಂದೇಶ</string>
     <string name="cover_take_photo">ಫೋಟೋ ತೆಗೆದುಕೊಳ್ಳಿ</string>
     <string name="cover_page">ಪ್ಲೇಲಿಸ್ಟ್ ಕವರ್ %1$d/%2$d</string>

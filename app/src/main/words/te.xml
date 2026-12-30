@@ -296,6 +296,7 @@
     <string name="ui_acc_ok">సరే</string>
     <string name="ui_acc_remove_x">(%1$s)ని తీసివేస్తుంది</string>
     <string name="concerts_your_city">సమీప కాన్సర్ట్‌లు</string>
+    <string name="create_station">స్టేషన్‌ను సృష్టించండి</string>
     <string name="messages">సందేశాలు</string>
     <string name="cover_take_photo">ఫోటో తీయండి</string>
     <string name="cover_page">ప్లేలిస్ట్ కవర్ %1$d/%2$d</string>

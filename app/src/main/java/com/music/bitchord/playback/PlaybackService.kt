@@ -2406,15 +2406,16 @@ class PlaybackService : MediaLibraryService() {
 
     /** Favourite and Shuffle: the only actions shown on the phone notification. */
     private fun notificationButtons(): List<CommandButton> {
+        val starred = LikeState.overrides.value[player?.currentMediaItem?.mediaId] == LikeStatus.LIKE
         val favorite = CommandButton.Builder(
-            if (LikeState.overrides.value[player?.currentMediaItem?.mediaId] == LikeStatus.LIKE) {
+            if (starred) {
                 CommandButton.ICON_STAR_FILLED
             } else {
                 CommandButton.ICON_STAR_UNFILLED
             },
         )
             .setSessionCommand(favoriteCommand)
-            .setDisplayName(word(R.string.like))
+            .setDisplayName(word(if (starred) R.string.remove_from_liked else R.string.like))
             .build()
         val shuffleEnabled = QueueShuffle.enabled.value
         val shuffle = CommandButton.Builder(
@@ -4143,48 +4144,44 @@ class PlaybackService : MediaLibraryService() {
         }
 
         // Match the player UI: update both surfaces immediately, then reconcile
-        // the optimistic state with YouTube in the background.
-        LikeState.set(videoId, target)
-        refreshCustomLayouts()
-
-        // A row out of Spotify's catalogue carries a synthetic id that the
-        // rating API refuses, so the notification's heart used to do nothing
-        // on one. The row is resolved to the recording behind it first — the
-        // same recording the player resolves it to — and the rating is
-        // written against that.
-        if (RatingTarget.isRowId(videoId)) {
-            val song = player?.currentMediaItem?.toSong()
-            favoriteActionJob = scope.launch {
-                val resolved = song?.let { RatingTarget.resolve(it) }
-                if (resolved == null) {
-                    LikeState.set(videoId, previous)
-                    refreshCustomLayouts()
-                    TrackLog.w(
-                        "BitChord",
-                        "notification favorite: no recording behind $videoId",
-                        about = videoId,
-                    )
+        // the optimistic state with whoever keeps the star.
+        fun show(status: LikeStatus) {
+            LikeState.set(videoId, status)
+            refreshCustomLayouts()
+        }
+        show(target)
+        val song = player?.currentMediaItem?.toSong()
+        favoriteActionJob = scope.launch {
+            // As in the app ([MainViewModel.toggleLike]): Apple's own song is starred at Apple. Until 30 December 2026 every
+            // star from here, the lock screen, the widget and the car went to YouTube, so without a Google account it went out again.
+            when (com.music.bitchord.data.apple.AppleSources.star(videoId, target == LikeStatus.LIKE)) {
+                true -> return@launch
+                false -> {
+                    show(previous)
                     return@launch
                 }
-                LikeState.set(resolved, target)
-                YtMusicRepository.rate(resolved, target)
-                    .onFailure {
-                        LikeState.set(videoId, previous)
-                        LikeState.set(resolved, previous)
-                        refreshCustomLayouts()
-                        TrackLog.w("BitChord", "notification favorite failed: ${it.message}", about = videoId)
-                    }
+                null -> Unit
             }
-            return
-        }
-
-        favoriteActionJob = scope.launch {
-            YtMusicRepository.rate(videoId, target)
-                .onFailure {
-                    LikeState.set(videoId, previous)
-                    refreshCustomLayouts()
-                    TrackLog.w("BitChord", "notification favorite failed: ${it.message}", about = videoId)
-                }
+            // Nobody to tell: the phone's own Favourite Songs.
+            if (song != null && (song.localUri != null || !com.music.bitchord.auth.AuthStore(this@PlaybackService).isSignedIn)) {
+                val liked = com.music.bitchord.data.spotify.LocalPlaylistStore.toggleFavourite(song, word(R.string.favourite_songs))
+                show(if (liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
+                return@launch
+            }
+            // A row out of Spotify's catalogue carries a synthetic id that the rating API refuses: it is resolved to the
+            // recording behind it, the same one the player resolves it to, and the rating is written against that.
+            val recording = if (RatingTarget.isRowId(videoId)) song?.let { RatingTarget.resolve(it) } else videoId
+            if (recording == null) {
+                show(previous)
+                TrackLog.w("BitChord", "notification favorite: no recording behind $videoId", about = videoId)
+                return@launch
+            }
+            if (recording != videoId) LikeState.set(recording, target)
+            YtMusicRepository.rate(recording, target).onFailure {
+                if (recording != videoId) LikeState.set(recording, previous)
+                show(previous)
+                TrackLog.w("BitChord", "notification favorite failed: ${it.message}", about = videoId)
+            }
         }
     }
 

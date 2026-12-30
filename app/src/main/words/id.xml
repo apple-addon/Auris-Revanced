@@ -1898,6 +1898,7 @@
     <string name="song_stopped">“%1$s” tidak dapat diputar. Tekan Putar untuk mencoba lagi.</string>
     <string name="video_slow_line">Koneksi lambat. Membuka gambar yang lebih kecil.</string>
     <string name="play_station">Putar stasiun</string>
+    <string name="create_station">Buat stasiun</string>
     <string name="playlist_no_songs_yet">Belum ada lagu di daftar putar ini. Tambahkan dari menu lagu mana pun.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
     <string name="sound_bt_codec_allow">Ketuk untuk mengizinkan Perangkat di sekitar; codec muncul setelahnya</string>

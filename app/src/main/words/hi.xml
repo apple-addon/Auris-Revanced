@@ -2246,6 +2246,7 @@
     <string name="song_stopped">“%1$s” नहीं चल सका। फिर कोशिश के लिए चलाएँ दबाएँ।</string>
     <string name="video_slow_line">कनेक्शन धीमा है। छोटी तस्वीर खोली जा रही है।</string>
     <string name="play_station">स्टेशन चलाएँ</string>
+    <string name="create_station">स्टेशन बनाएँ</string>
     <string name="playlist_no_songs_yet">इस प्लेलिस्ट में अभी कोई गाना नहीं है। किसी भी गाने के मेन्यू से जोड़ें।</string>
     <string name="sound_bt_codec">Bluetooth कोडेक</string>
     <string name="sound_bt_codec_allow">आस-पास के डिवाइस की अनुमति देने के लिए टैप करें; उसके बाद कोडेक दिखेगा</string>

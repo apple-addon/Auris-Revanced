@@ -1898,6 +1898,7 @@
     <string name="song_stopped">Không phát được “%1$s”. Nhấn Phát để thử lại.</string>
     <string name="video_slow_line">Kết nối chậm. Đang mở hình nhỏ hơn.</string>
     <string name="play_station">Phát đài</string>
+    <string name="create_station">Tạo đài phát</string>
     <string name="playlist_no_songs_yet">Playlist này chưa có bài nào. Thêm từ menu của bất kỳ bài nào.</string>
     <string name="sound_bt_codec">Codec Bluetooth</string>
     <string name="sound_bt_codec_allow">Chạm để cho phép Thiết bị ở gần; sau đó codec sẽ hiện</string>

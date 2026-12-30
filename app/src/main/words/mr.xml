@@ -297,6 +297,7 @@
     <string name="ui_acc_ok">ओके</string>
     <string name="ui_acc_remove_x">काढून टाका %1$s</string>
     <string name="concerts_your_city">जवळचे कॉन्सर्ट्स</string>
+    <string name="create_station">स्टेशन तयार करा</string>
     <string name="messages">संदेश</string>
     <string name="cover_take_photo">छायाचित्र काढा</string>
     <string name="cover_page">प्लेलिस्ट कव्हर %2$d पैकी %1$d</string>

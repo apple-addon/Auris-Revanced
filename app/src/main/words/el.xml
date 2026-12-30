@@ -296,6 +296,7 @@
     <string name="ui_acc_ok">ΟΚ</string>
     <string name="ui_acc_remove_x">Κατάργηση %1$s</string>
     <string name="concerts_your_city">Κοντινές συναυλίες</string>
+    <string name="create_station">Δημιουργία σταθμού</string>
     <string name="messages">Μηνύματα</string>
     <string name="cover_take_photo">Λήψη φωτογραφίας</string>
     <string name="cover_page">Εξώφυλλο λίστας αναπαραγωγής %1$d από %2$d</string>

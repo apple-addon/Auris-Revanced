@@ -289,6 +289,7 @@
     <string name="ui_acc_switch">Přepnout</string>
     <string name="ui_acc_remove_x">Odstranit položku %1$s</string>
     <string name="concerts_your_city">Koncerty v\u00a0okolí</string>
+    <string name="create_station">Vytvořit stanici</string>
     <string name="messages">Zprávy</string>
     <string name="cover_take_photo">Pořídit fotku</string>
     <string name="cover_page">Obal playlistu %1$d z\u00a0%2$d</string>

@@ -275,6 +275,7 @@
     <string name="ui_acc_switch">Bryter</string>
     <string name="ui_acc_remove_x">Fjern %1$s</string>
     <string name="concerts_your_city">Konserter i nærheten</string>
+    <string name="create_station">Opprett stasjon</string>
     <string name="messages">Meldinger</string>
     <string name="cover_take_photo">Ta bilde</string>
     <string name="cover_page">Spillelisteomslag %1$d av %2$d</string>

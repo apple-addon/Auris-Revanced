@@ -1898,6 +1898,7 @@
     <string name="song_stopped">Не удалось воспроизвести «%1$s». Нажмите «Воспроизвести», чтобы попробовать ещё раз.</string>
     <string name="video_slow_line">Медленное соединение. Открывается картинка поменьше.</string>
     <string name="play_station">Включить станцию</string>
+    <string name="create_station">Создать станцию</string>
     <string name="playlist_no_songs_yet">В этом плейлисте пока нет песен. Добавьте их из меню любой песни.</string>
     <string name="sound_bt_codec">Кодек Bluetooth</string>
     <string name="sound_bt_codec_allow">Нажмите, чтобы разрешить «Устройства поблизости»; потом появится кодек</string>

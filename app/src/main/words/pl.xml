@@ -1901,6 +1901,7 @@
     <string name="song_stopped">Nie udało się odtworzyć „%1$s”. Naciśnij Odtwórz, aby spróbować ponownie.</string>
     <string name="video_slow_line">Wolne połączenie. Otwieranie mniejszego obrazu.</string>
     <string name="play_station">Odtwórz stację</string>
+    <string name="create_station">Utwórz stację</string>
     <string name="playlist_no_songs_yet">W tej playliście nie ma jeszcze utworów. Dodaj je z menu dowolnego utworu.</string>
     <string name="sound_bt_codec">Kodek Bluetooth</string>
     <string name="sound_bt_codec_allow">Dotknij, aby zezwolić na urządzenia w pobliżu; potem pojawi się kodek</string>

@@ -283,6 +283,7 @@
     <string name="ui_acc_switch">Prekidač</string>
     <string name="ui_acc_remove_x">Ukloni %1$s</string>
     <string name="concerts_your_city">Koncerti u blizini</string>
+    <string name="create_station">Izradi postaju</string>
     <string name="messages">Poruke</string>
     <string name="cover_take_photo">Snimi fotografiju</string>
     <string name="cover_page">Omot popisa pjesama %1$d od %2$d</string>

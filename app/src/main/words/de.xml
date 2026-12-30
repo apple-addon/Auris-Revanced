@@ -1898,6 +1898,7 @@
     <string name="song_stopped">„%1$s“ konnte nicht abgespielt werden. Zum erneuten Versuch auf Wiedergabe tippen.</string>
     <string name="video_slow_line">Langsame Verbindung. Ein kleineres Bild wird geöffnet.</string>
     <string name="play_station">Sender abspielen</string>
+    <string name="create_station">Sender erstellen</string>
     <string name="playlist_no_songs_yet">In dieser Playlist sind noch keine Songs. Füge welche über das Menü eines Songs hinzu.</string>
     <string name="sound_bt_codec">Bluetooth-Codec</string>
     <string name="sound_bt_codec_allow">Tippe, um „Geräte in der Nähe“ zu erlauben; danach erscheint der Codec</string>

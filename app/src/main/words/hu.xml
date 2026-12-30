@@ -293,6 +293,7 @@
     <string name="ui_acc_switch">Kapcsoló</string>
     <string name="ui_acc_remove_x">Eltávolítás (%1$s)</string>
     <string name="concerts_your_city">Koncertek a közelben</string>
+    <string name="create_station">Állomás létrehozása</string>
     <string name="messages">Üzenetek</string>
     <string name="cover_take_photo">Fotó készítése</string>
     <string name="cover_page">Lejátszási lista borítója – %1$d/%2$d</string>

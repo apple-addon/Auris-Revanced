@@ -2006,6 +2006,12 @@ private fun BitChordApp(
         )
          playFrom(songs, index, source)
      }
+    // Not for a song that is skipped at once.
+    LaunchedEffect(player.song?.videoId) {
+        val song = player.song ?: return@LaunchedEffect
+        delay(3_000)
+        viewModel.askAppleRatingOfPlaying(song)
+    }
     LaunchedEffect(player.song?.videoId) {
         if (versions.optimisticVersionSong?.videoId == player.song?.videoId ||
             (versions.optimisticVersionSong != null && player.song?.videoId != versions.convertedAudioId && player.song?.videoId != versions.convertedVideoId && player.song?.videoId != versions.keepVideoId)
@@ -4288,6 +4294,15 @@ private fun BitChordApp(
                         .isAppleConfigCached(configId) == true
                 }
                 ?.second
+            // A number of Apple's catalogue: the library and the stations know a song by it.
+            val libraryId = appleSongId?.takeIf { !song.isRadio && it.isNotEmpty() && it.all(Char::isDigit) }
+            val songsInLibrary by viewModel.songsInLibrary.collectAsStateWithLifecycle()
+            LaunchedEffect(libraryId) {
+                libraryId?.let(viewModel::askSongInLibrary)
+                viewModel.askAppleRating(song)
+            }
+            // As it was when the menu opened: a row that came in later would push the others from under the finger.
+            val suggestLessAtApple = remember(song.videoId) { viewModel.appleTakesSuggestLess.value }
             val appleEditablePlaylist = detail?.browseId?.startsWith(
                 com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
             ) == true && detail.browseId.removePrefix(
@@ -4371,6 +4386,29 @@ private fun BitChordApp(
                     {
                         sheets.songMenu.song = null
                         com.music.bitchord.data.MusicShare.send(context, link)
+                    }
+                },
+                canSuggestLess = if (libraryId != null && suggestLessAtApple) true else null,
+                inLibrary = libraryId != null && songsInLibrary[libraryId] == true,
+                onToggleLibrary = libraryId?.let { id ->
+                    {
+                        val saved = songsInLibrary[id] == true
+                        sheets.songMenu.song = null
+                        viewModel.setSongInLibrary(id, !saved) { ok ->
+                            val said = when {
+                                !ok -> "Apple Music did not take the change. Try again."
+                                saved -> "Removed from your Library"
+                                else -> "Added to your Library"
+                            }
+                            Toast.makeText(context, uiText(context, said), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                // As for artists: Apple keeps one for every song, under the song's own number.
+                onStation = libraryId?.let { id ->
+                    {
+                        sheets.songMenu.song = null
+                        MusicLink.open("https://music.apple.com/in/station/x/ra.$id")
                     }
                 },
                 // A broadcast has no credits, no better copy and no place in a queue.

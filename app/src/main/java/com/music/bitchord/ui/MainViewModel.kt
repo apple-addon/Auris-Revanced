@@ -3513,6 +3513,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * video id and the row's own id is a synthetic one.
      */
     fun toggleDislike(song: Song): LikeStatus? {
+        suggestLessAtApple(song)?.let { return it }
         if (!requireSignIn()) return null
         if (!RatingTarget.isRowId(song.videoId)) return toggleDislike(song.videoId)
         val previous = likeStatusOf(song)
@@ -3857,6 +3858,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _detailStack.value = _detailStack.value.map { page ->
                         if (!page.browseId.startsWith("apple:library:")) page
                         else page.copy(sections = page.sections.map { shelf -> shelf.copy(items = shelf.items.filterNot { it.browseId == browseId }) })
+                    }
+                }
+                libraryStale = true
+                loadAppleLibrary()
+            }
+            onResult(ok)
+        }
+    }
+
+    private val _songsInLibrary = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** By Apple's number of the song; one that is not here has not been answered for. */
+    val songsInLibrary: StateFlow<Map<String, Boolean>> = _songsInLibrary.asStateFlow()
+
+    private val _appleTakesSuggestLess = MutableStateFlow(false)
+
+    /** Whether the addon passes "Suggest less" on to Apple; known from its first answer about a rating. */
+    val appleTakesSuggestLess: StateFlow<Boolean> = _appleTakesSuggestLess.asStateFlow()
+
+    /** An addon that does not answer about ratings is not asked with every song, only when a menu opens. */
+    private var appleRatingsUnanswered = false
+
+    /** For the star of the player, the notification and the car: it may have been set on another device. */
+    fun askAppleRatingOfPlaying(song: Song) {
+        if (!appleRatingsUnanswered) askAppleRating(song)
+    }
+
+    /** The star and "Suggest less" of [song] as Apple has them; a tap made meanwhile stands. */
+    fun askAppleRating(song: Song) {
+        val songId = appleSongId(song) ?: return
+        val before = LikeState.overrides.value[song.videoId]
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            com.music.bitchord.data.apple.AppleCatalogue.rating(handle.baseUrl, songId).also { appleRatingsUnanswered = it.isFailure }.onSuccess { said ->
+                if (said.disliked != null) _appleTakesSuggestLess.value = true
+                if (LikeState.overrides.value[song.videoId] == before) {
+                    appleRatingShown(said.liked, said.disliked, before)?.let { LikeState.set(song.videoId, it) }
+                }
+            }
+        }
+    }
+
+    /** "Suggest less" at Apple itself. Null when that is not where it goes. */
+    private fun suggestLessAtApple(song: Song): LikeStatus? {
+        if (!_appleTakesSuggestLess.value) return null
+        val songId = appleSongId(song) ?: return null
+        val previous = likeStatusOf(song)
+        val less = previous != LikeStatus.DISLIKE
+        LikeState.set(song.videoId, if (less) LikeStatus.DISLIKE else LikeStatus.INDIFFERENT)
+        viewModelScope.launch {
+            val catalogue = com.music.bitchord.data.apple.AppleCatalogue
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+            if (handle == null || catalogue.setSuggestLess(handle.baseUrl, songId, less).isFailure) {
+                LikeState.set(song.videoId, previous)
+            } else if (previous == LikeStatus.LIKE) {
+                dropFromAppleFavouritesPage(handle, song.videoId)
+                catalogue.removeFromFavourites(handle.baseUrl, listOf(songId))
+            }
+        }
+        return previous
+    }
+
+    /** Asked as a song's menu opens: another device may have changed it since. */
+    fun askSongInLibrary(songId: String) {
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            com.music.bitchord.data.apple.AppleCatalogue.songsInLibrary(handle.baseUrl, listOf(songId)).onSuccess { there ->
+                _songsInLibrary.update { it + (songId to (songId in there)) }
+            }
+        }
+    }
+
+    /** One song into the Apple library or out of it, as [setAppleLibrary] does it for an album. */
+    fun setSongInLibrary(songId: String, saved: Boolean, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val src = com.music.bitchord.data.apple.AppleSources
+            val handle = src.handle()
+            val ok = handle != null && src.setLibrary(handle, "songs", songId, saved).isSuccess
+            if (ok) {
+                _songsInLibrary.update { it + (songId to saved) }
+                if (!saved) {
+                    _detailStack.value = _detailStack.value.map { page ->
+                        val songs = (page.songs as? UiState.Success)?.data
+                        if (songs == null || !page.browseId.startsWith("apple:library:")) page
+                        else page.copy(songs = UiState.Success(songs.filterNot { appleSongId(it) == songId }))
                     }
                 }
                 libraryStale = true
@@ -6375,6 +6461,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             query = _query.value.trim(),
         )
         if (prefetch) prefetchTopResult(clean)
+        if (filter == SearchFilter.ALL && searchSubmitted) warmTabCovers(clean)
         return UiState.Success(clean)
     }
 
@@ -6392,6 +6479,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * The exact search result is warmed because video tracks now play their
      * own audio by default; catalogue matching is only requested manually.
      */
+    private var tabCoversJob: Job? = null
+
+    /** See [tabCovers]. After the page's own covers, which are looked at now. */
+    private fun warmTabCovers(rows: List<SearchResult>) {
+        tabCoversJob?.cancel()
+        tabCoversJob = viewModelScope.launch {
+            delay(TAB_COVERS_AFTER_MS)
+            val app = getApplication<Application>()
+            val loader = coil3.SingletonImageLoader.get(app)
+            tabCovers(rows).forEach { url ->
+                loader.enqueue(coil3.request.ImageRequest.Builder(app).data(url).size(com.music.bitchord.data.model.ROW_ART_PX).build())
+            }
+        }
+    }
+
     private fun prefetchTopResult(rows: List<SearchResult>) {
         val song = rows.firstNotNullOfOrNull {
             when (it) {
@@ -6417,6 +6519,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        private const val TAB_COVERS_AFTER_MS = 500L
+
         /** How many linked section pages one screen reads ahead; see [readPagesAhead]. */
         private const val PAGES_AHEAD_MAX = 40
 
