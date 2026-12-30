@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.app.Application
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -7,8 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.data.apple.AppleSources
@@ -102,6 +107,45 @@ class TvPlusPagesTest {
         assertEquals(listOf("e2"), gone)
     }
 
+    @Test
+    fun `pulled down, the picture grows and its edge and the name stay`() {
+        val item = AppleTvPlusItem(id = "umc.1", kind = "show", type = "TV Show", title = "Slow Horses")
+        show {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.foundation.LocalOverscrollFactory provides com.music.bitchord.ui.utils.rememberIosOverscrollFactory(),
+            ) {
+                AppleTvPlusScreen(
+                    home = UiState.Success(
+                        AppleTvPlusPage(
+                            stage = AppleTvPlusShelf(id = "s", title = "Featured", items = listOf(item)),
+                            // Higher than the window: a page that cannot scroll is not pulled either.
+                            shelves = List(9) { AppleTvPlusShelf(id = "r$it", title = "Row $it", items = listOf(item.copy(id = "umc.r$it", title = "Title $it"))) },
+                        ),
+                    ),
+                    results = UiState.Loading, query = "", onQueryChange = {}, onRetry = {}, onItemClick = {},
+                    listState = rememberLazyListState(), contentPadding = room,
+                )
+            }
+        }
+        fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        fun stage() = compose.onNodeWithTag("tv:stage").fetchSemanticsNode().let { it.positionInRoot.y to it.size.height }
+        val name = bounds("Apple TV+").top
+        val play = bounds("Play").top
+        val (edge, high) = stage()
+        compose.onNodeWithTag("tv:stage").performTouchInput { down(center); repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(0f, 90f)) } }
+        compose.waitForIdle()
+        val down = bounds("Play").top - play
+        assertTrue("the page follows the finger: $down", down > 60f)
+        assertEquals("the name stays beside its buttons", name, bounds("Apple TV+").top, 1f)
+        val (nowEdge, nowHigh) = stage()
+        assertEquals("no gap over the picture", edge, nowEdge, 1.5f)
+        assertEquals(down, (nowHigh - high).toFloat(), 1.5f)
+        compose.onNodeWithTag("tv:stage").performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(high, stage().second)
+        assertEquals(play, bounds("Play").top, 1f)
+    }
+
     private fun station(id: String, live: Boolean) = ShelfItem("Name $id", "", null, null, null, stationId = id, isLive = live)
 
     private fun radio(vararg rows: HomeShelf) = DetailPage(
@@ -145,6 +189,50 @@ class TvPlusPagesTest {
         show { SavedVideosPage("Saved Videos", emptyList(), {}, {}, {}, { explored++ }, rememberLazyListState(), room) }
         compose.onNodeWithText("Explore").performClick()
         assertEquals(1, explored)
+    }
+
+    @Test
+    fun `a series can be closed however far it was read`() {
+        val series = com.music.bitchord.data.apple.AppleTvShow(
+            id = "umc.9", title = "Silo", description = "Under the ground.",
+            episodes = List(3) { com.music.bitchord.data.apple.AppleTvEpisode(id = "e$it", title = "Part $it", seasonNumber = 1, episodeNumber = it + 1) },
+        )
+        var closed = 0
+        show {
+            com.music.bitchord.ui.components.TvShowPage(
+                show = series, about = null, artworkUrl = null, onDismiss = { closed++ }, onPlayEpisode = {}, isSaved = false,
+                onToggleSaved = {}, onOpenRelated = {}, onPlayExtra = {}, onOpenList = {}, listState = rememberLazyListState(2),
+            )
+        }
+        compose.onNodeWithContentDescription("Close").performClick()
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `a series stands and plays before its episodes are here`() {
+        val card = com.music.bitchord.data.apple.AppleTvShow(id = "umc.8", title = "Silo", description = "Under the ground.")
+        val part = com.music.bitchord.data.apple.AppleTvEpisode(id = "e1", title = "Part 1", seasonNumber = 1, episodeNumber = 1)
+        var known by androidx.compose.runtime.mutableStateOf(card)
+        var reading by androidx.compose.runtime.mutableStateOf(true)
+        val played = mutableListOf<String>()
+        show {
+            com.music.bitchord.ui.components.TvShowPage(
+                show = known, about = null, artworkUrl = null, onDismiss = {}, onPlayEpisode = { played += it.id }, isSaved = false,
+                onToggleSaved = {}, onOpenRelated = {}, onPlayExtra = {}, onOpenList = {}, reading = reading, onPlayNow = { played += "now" },
+            )
+        }
+        compose.onNodeWithText("No episodes are available for this account.").assertDoesNotExist()
+        compose.onNodeWithText("Play").performClick()
+        known = card.copy(episodes = listOf(part)); reading = false
+        compose.waitForIdle()
+        compose.onNodeWithText("Play").performClick()
+        assertEquals(listOf("now", "e1"), played)
+        known = card
+        compose.waitForIdle()
+        // The page's own facts never came: after a moment it stands without them.
+        compose.mainClock.advanceTimeBy(1_500L)
+        compose.waitForIdle()
+        compose.onNodeWithText("No episodes are available for this account.").assertExists()
     }
 
     @Test

@@ -162,7 +162,12 @@ internal fun PortraitControlDeck(
                     onClick = panels.openLyrics,
                 )
             }
-            if (panels.lyricsOpen) {
+            // With the words and not before them: it stood there in the first picture, under a cover that had not yet moved.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = panels.lyricsOpen,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, delayMillis = 140)),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)),
+            ) {
                 LyricsStatusWithChange(
                     status = lyricsTranslation.status,
                     onStatusClick = onShowLyricsProviders,

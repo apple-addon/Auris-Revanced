@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,9 +89,9 @@ fun AppleMusicVideoDialog(
         if (!ready || VideoSession.loadedPlayback(state.data.id) == null) VideoSession.replacing()
         VideoSession.bindDismiss(onDismiss)
     }
-    if (ready && session != null && stage != VideoSession.Stage.FULL) return
+    if (!lingers(!(ready && session != null && stage != VideoSession.Stage.FULL))) return
     val stepDown: () -> Unit = {
-        if (ready && VideoSession.active.value != null) VideoSession.toPlayer() else onDismiss()
+        if (ready && VideoSession.active.value != null) VideoSession.toPlayerFromFull() else onDismiss()
     }
     var again by remember { mutableIntStateOf(0) }
     Dialog(
@@ -102,6 +101,14 @@ fun AppleMusicVideoDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        // Out of the bar or its page it takes over in one piece; asked for the first time it comes as every window does.
+        val takesOver = remember { VideoSession.active.value != null }
+        androidx.compose.runtime.SideEffect {
+            if (takesOver || VideoSession.stage.value != VideoSession.Stage.FULL) {
+                (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setWindowAnimations(0)
+            }
+        }
         BackHandler(onBack = stepDown)
         Box(
             Modifier
@@ -113,7 +120,7 @@ fun AppleMusicVideoDialog(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = Color.White)
+                    VideoRing()
                 }
 
                 is UiState.Error -> MusicVideoMessage(
@@ -195,7 +202,7 @@ private fun MusicVideoPlayback(
             Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(color = Color.White)
+            VideoRing()
         }
 
         // The question over it says the same, with something to do about it.

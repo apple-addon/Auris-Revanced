@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
+import com.music.bitchord.ui.components.ends
 import com.music.bitchord.ui.components.slidingLine
 import com.music.bitchord.ui.components.pillPlace
 import com.music.bitchord.ui.components.PillPlaces
@@ -489,7 +488,7 @@ fun SearchScreen(
                 .then(
                     if (results != null && !suggesting && !searchingLibrary) Modifier.swipesTabs(filter, availableFilters, onFilterChange) else Modifier,
                 ),
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+            contentPadding = contentPadding.ends(),
         ) {
             if (results != null && !searchingLibrary && !suggesting && !showTypeahead) {
                 // Keyed by place, so a new letter changes the words in place.
@@ -1755,7 +1754,6 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
                     ),
             )
         }
-        val words = rememberTitleWords()
         Text(
             text = genre.name,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -1767,8 +1765,7 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 10.dp, vertical = 10.dp).titleFrom(words),
-            onTextLayout = words.read,
+                .padding(horizontal = 10.dp, vertical = 10.dp),
         )
     }
 }

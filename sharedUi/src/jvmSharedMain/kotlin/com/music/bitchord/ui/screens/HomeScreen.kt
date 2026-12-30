@@ -1,7 +1,7 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
+import com.music.bitchord.ui.motion.flightCover
+import com.music.bitchord.ui.components.ends
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import com.music.bitchord.ui.components.contextClick
@@ -248,9 +248,8 @@ fun HomeScreen(
             // The heading sits higher than the other tabs' first row: pull the
             // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null) {
-                PaddingValues(
+                contentPadding.ends(
                     top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
                 )
             } else {
                 contentPadding
@@ -1005,6 +1004,7 @@ private fun HomeShortcutGrid(
                                         modifier = Modifier
                                             .size(48.dp)
                                             .clip(RoundedCornerShape(6.dp))
+                                            .flightCover(RoundedCornerShape(6.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant),
                                     )
                                 }
@@ -1169,15 +1169,12 @@ internal fun SectionHeader(
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
-            val words = rememberTitleWords()
             Text(
                 text = displayTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.titleFrom(words),
-                onTextLayout = words.read,
             )
             if (displaySubtitle.isNotBlank()) {
                 Text(

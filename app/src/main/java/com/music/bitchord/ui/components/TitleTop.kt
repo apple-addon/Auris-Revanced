@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,13 +86,24 @@ internal fun TitleTop(
     info: String,
     /** Under the words of a tall one: "2 seasons" or how long the film is. */
     length: String,
-    onDismiss: () -> Unit,
     onPlay: (() -> Unit)?,
     playText: String,
     isSaved: Boolean,
     onToggleSaved: (() -> Unit)?,
     about: String,
+    /** The words and facts under Play are all here: see [WholePart]. */
+    whole: Boolean = true,
 ) {
+    // Apple Music's own films have one picture, a standing poster, always two by three. (TV+ ids begin with letters.)
+    if (id.isNotEmpty() && id.all(Char::isDigit)) {
+        PosterTop(title, artworkUrl) {
+            TitleHeading(title = title, info = info)
+            TitleBadges(detail)
+            TitleActions(onPlay = onPlay, isSaved = isSaved, onToggleSaved = onToggleSaved, playText = playText)
+            TitleAbout(about)
+        }
+        return
+    }
     val context = LocalContext.current
     val known = remember(id) { TvArt.of(id) }
     val tall = remember(id) {
@@ -99,7 +111,7 @@ internal fun TitleTop(
             id.startsWith("umc.") && detail == null && TvArt.hasPosters(context)
     }
     if (!tall) {
-        TitleHero(artworkUrl = artworkUrl, title = title, onDismiss = onDismiss)
+        TitleHero(artworkUrl = artworkUrl, title = title)
         TitleHeading(title = title, info = info)
         TitleBadges(detail)
         TitleActions(onPlay = onPlay, isSaved = isSaved, onToggleSaved = onToggleSaved, playText = playText)
@@ -109,7 +121,14 @@ internal fun TitleTop(
     val width = windowWidth()
     val wide = width >= 600.dp
     val part = if (wide) TvLook.WidePart else Alignment.TopCenter
+    val clip = rememberTvPreview(id)
+    val wholeAtOnce = remember(id) { whole }
     val hero = if (wide) detail?.heroWideURL ?: known?.heroWideURL else detail?.heroURL ?: known?.heroURL
+    // The poster that stands until the tall picture is here carries the name itself: the drawn one comes with the picture.
+    var heroHere by remember(id) { mutableStateOf(wide || hero == null || known?.posterURL == null) }
+    val named = androidx.compose.animation.core.animateFloatAsState(
+        if (heroHere) 1f else 0f, androidx.compose.animation.core.tween(260), label = "name",
+    )
     val logo = if (detail?.logoURL != null) Triple(detail.logoURL, detail.logoWidth, detail.logoHeight)
     else Triple(known?.logoURL, known?.logoWidth ?: 0, known?.logoHeight ?: 0)
     Box(Modifier.fillMaxWidth().height(TvLook.hero(width, windowHeightDp()))) {
@@ -126,9 +145,9 @@ internal fun TitleTop(
                     )
                 },
         ) {
-            // What the row had, until the tall picture is here.
+            // What the row or the stage had, until the page's own picture is here.
             AsyncImage(
-                model = if (wide) artworkUrl?.artworkAt(1280) else known?.posterURL ?: artworkUrl?.artworkAt(1280),
+                model = (if (wide) known?.heroWideURL else known?.posterURL) ?: artworkUrl?.artworkAt(1280),
                 contentDescription = null, contentScale = ContentScale.Crop, alignment = part,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -136,6 +155,11 @@ internal fun TitleTop(
                 model = remember(hero) { ImageRequest.Builder(context).data(hero).crossfade(260).build() },
                 contentDescription = null, contentScale = ContentScale.Crop, alignment = part,
                 modifier = Modifier.fillMaxSize(),
+                onSuccess = { heroHere = true }, onError = { heroHere = true },
+            )
+            TvPreview(
+                url = if (wide) detail?.previewWideURL ?: known?.previewWideURL else detail?.previewTallURL ?: known?.previewTallURL,
+                state = clip, stands = true, alignment = part, modifier = Modifier.fillMaxSize(),
             )
         }
         Box(
@@ -158,10 +182,12 @@ internal fun TitleTop(
                 TvBadge(badge)
                 Spacer(Modifier.height(16.dp))
             }
-            TvTitleArt(
-                title, logo.first, logo.second, logo.third, most = 290.dp, high = 72.dp,
-                align = if (wide) Alignment.BottomStart else Alignment.BottomCenter,
-            )
+            Box(Modifier.graphicsLayer { alpha = named.value }) {
+                TvTitleArt(
+                    title, logo.first, logo.second, logo.third, most = 290.dp, high = 72.dp,
+                    align = if (wide) Alignment.BottomStart else Alignment.BottomCenter,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 text = detail?.genres?.take(3)?.inLine()?.takeIf { it.isNotBlank() } ?: known?.genre.orEmpty(),
@@ -173,20 +199,103 @@ internal fun TitleTop(
                 onToggleSaved?.let { TvSaveButton(isSaved, it) }
             }
         }
-        IconButton(
-            onClick = onDismiss,
+        TvPreviewSound(clip, Modifier.align(Alignment.TopEnd).padding(top = statusBarTop() + 14.dp, end = 14.dp))
+    }
+    if (!whole) return
+    val here = remember { androidx.compose.animation.core.Animatable(if (wholeAtOnce) 1f else 0f) }
+    LaunchedEffect(Unit) { here.animateTo(1f, androidx.compose.animation.core.tween(170)) }
+    Column(Modifier.graphicsLayer { alpha = here.value }) {
+        TitleMore(about)
+        TitleFacts(listOfNotNull(detail?.year, length, detail?.rating).filter { it.isNotBlank() }.inLine(), detail?.badges.orEmpty())
+    }
+}
+
+/**
+ * A standing poster over a film's page: as wide as the window and from its upper edge on. Cut into a lying frame it had lost
+ * everybody's head (the user's picture, 2026-12-30). In a wide window it stands whole beside the words.
+ */
+@Composable
+private fun PosterTop(title: String, poster: String?, words: @Composable () -> Unit) {
+    val width = windowWidth()
+    val high = windowHeightDp()
+    val picture = poster?.artworkAt(1600)
+    if (width >= 600.dp) {
+        val shape = RoundedCornerShape(TvLook.CardCorner)
+        Row(
+            Modifier.fillMaxWidth().padding(start = PAGE_GUTTER, top = statusBarTop() + 68.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = picture, contentDescription = title, contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .height((high * 0.62f).coerceIn(180.dp, 440.dp))
+                    .aspectRatio(TvLook.POSTER_SHAPE)
+                    .clip(shape)
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .thumbnailBorder(shape),
+            )
+            Column(Modifier.weight(1f)) { words() }
+        }
+        return
+    }
+    Box(Modifier.fillMaxWidth().height(minOf(width / TvLook.POSTER_SHAPE, high * 0.62f))) {
+        AsyncImage(
+            model = picture, contentDescription = title, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = statusBarTop())
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // Late: many posters have words near their foot.
+                    drawRect(Brush.verticalGradient(0.86f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                },
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.34f), 0.16f to Color.Transparent)))
+    }
+    words()
+}
+
+/**
+ * A title's page and its close button. The button stays where it is however far the page was read, as on Apple's, and what is
+ * read goes out under a shade: it ran through the clock (2026-12-30).
+ */
+@Composable
+internal fun TitleFrame(
+    /** How far the page was scrolled, in pixels. */
+    scrolled: () -> Int,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val top = statusBarTop()
+    val ramp = with(LocalDensity.current) { 48.dp.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        content()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(top + 30.dp)
+                .graphicsLayer { alpha = (scrolled() / ramp).coerceIn(0f, 1f) }
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.86f), 0.5f to Color.Black.copy(alpha = 0.66f), 1f to Color.Transparent,
+                    ),
+                ),
+        )
+        IconButton(
+            onClick = LocalTitleClose.current ?: onDismiss,
+            modifier = Modifier
+                .padding(top = top)
                 .padding(10.dp)
-                .background(Color.Black.copy(alpha = 0.36f), RoundedCornerShape(50)),
+                .background(Color(0x8F2A2A2E), RoundedCornerShape(50)),
         ) {
             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close), tint = Color.White)
         }
     }
-    TitleMore(about)
-    TitleFacts(listOfNotNull(detail?.year, length, detail?.rating).filter { it.isNotBlank() }.inLine(), detail?.badges.orEmpty())
 }
+
+/** How far a list was scrolled, as [TitleFrame] asks: past its first item it is far enough. */
+internal fun androidx.compose.foundation.lazy.LazyListState.scrolledPx(): Int =
+    if (firstVisibleItemIndex > 0) Int.MAX_VALUE else firstVisibleItemScrollOffset
 
 /** Two lines, and all of it on a tap. */
 @Composable

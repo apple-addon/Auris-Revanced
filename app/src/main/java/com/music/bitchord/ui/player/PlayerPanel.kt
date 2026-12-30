@@ -3,6 +3,7 @@ package com.music.bitchord.ui.player
 // Internal Appix player panel module. a sibling fork of
 // BitChord: the mini player's pill and the full player as one panel.
 
+import androidx.compose.ui.graphics.drawOutline
 import com.music.bitchord.ui.components.atFullSpeed
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -250,12 +251,11 @@ internal fun PlayerPanel(
                 .then(if (motion != null) Modifier.playerPullDown(motion) else Modifier),
         ) {
             if (dock != null && !covered) {
-                val panelColor = dock.clipColor ?: dock.panelColor
                 Box(
                     Modifier
                         .matchParentSize()
                         .graphicsLayer { alpha = dock.panelFill(fillUntil) }
-                        .background(panelColor, shape),
+                        .drawBehind { drawOutline(shape.createOutline(size, layoutDirection, this), dock.floorNow()) },
                 )
             }
             Box(Modifier.fillMaxSize().clip(shape)) {

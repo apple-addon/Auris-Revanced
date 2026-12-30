@@ -56,6 +56,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -123,7 +126,9 @@ fun VideoSessionPlayer() {
     // setting like the rest of the app. Only the full-screen rotate button
     // turns the screen, and the phone's setting is back when it closes.
     val session = active ?: return
-    if (stage != VideoSession.Stage.PLAYER) return
+    // Into the bar it has gone down by itself; to full screen it stays until that window is drawn over it.
+    val here = stage == VideoSession.Stage.PLAYER
+    if (!lingers(here) || stage == VideoSession.Stage.MINI) return
     val mode = com.music.bitchord.ui.motion.rememberMotionMode()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val slide = remember(session, mode) { VideoSlide(scope, mode, fromBar = VideoSession.cameFromBar) }
@@ -256,6 +261,10 @@ private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
     // surface moves with the page. The dim over the page behind fades as it
     // is pulled, so the series page shows through as in Apple Music.
     val pageHeightPx = remember { mutableFloatStateOf(1f) }
+    // Off the full screen: the picture comes to its place, the words after it.
+    val trip = rememberStillTrip()
+    var pictureAt by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val words = Modifier.graphicsLayer { alpha = com.music.bitchord.ui.motion.PageZoom.come(trip.value) }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -300,6 +309,7 @@ private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
                     else Modifier.align(AbsoluteAlignment.CenterLeft).absolutePadding(left = beside.pictureLeft.dp).width(beside.pictureWidth.dp),
                 )
                 .aspectRatio(videoShape(aspect))
+                .onGloballyPositioned { pictureAt = it.boundsInWindow() }
                 .clip(RoundedCornerShape(10.dp))
                 .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
                 .clickable(onClick = VideoSession::toFull),
@@ -317,8 +327,9 @@ private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(22.dp),
             )
         }
+        StillPicture({ trip.value }) { pictureAt }
         Column(
-            Modifier
+            words
                 .align(Alignment.TopStart)
                 .offset(y = h * if (beside == null) 0.585f else 0.2f)
                 .then(panel),
@@ -345,7 +356,7 @@ private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
             VideoScrubber(
                 player = player,
                 clock = clock,
-                modifier = Modifier
+                modifier = words
                     .align(Alignment.TopStart)
                     .offset(y = h * if (beside == null) 0.672f else 0.48f)
                     .then(panel),
@@ -353,7 +364,7 @@ private fun VideoPlayerPage(session: VideoSession.Active, slide: VideoSlide) {
         }
         PlaybackDirection {
             Row(
-                Modifier
+                words
                     .align(Alignment.TopCenter)
                     .offset(y = h * (if (beside == null) 0.81f else 0.78f) - 36.dp)
                     .then(panel),

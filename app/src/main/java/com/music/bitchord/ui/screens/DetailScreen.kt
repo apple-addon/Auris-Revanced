@@ -1,9 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ends
 import androidx.compose.material.icons.rounded.Movie
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.titleHead
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.layout.wrapContentHeight
 import com.music.bitchord.ui.motion.flightRest
 import com.music.bitchord.ui.motion.flightCover
@@ -1175,7 +1173,7 @@ fun DetailScreen(
                     modifier = Modifier.flightRest().weight(1f).fillMaxWidth().then(if (canSearch) Modifier.nestedScroll(pulledSearch) else Modifier),
                     // Both artist photos and release artwork run edge-to-edge up under
                     // the glass bar — the image is the top of the page, not a card on it.
-                    contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                    contentPadding = contentPadding.ends(),
                 ) {
             // A page Apple does not have, or that could not be loaded, with no
             // name of its own: the message is the page, not a Play button over it.
@@ -1870,12 +1868,14 @@ private fun AppleEditorialDestinationDetail(
     val isRoom = destination.kind == "room"
     val heroUrl = page.heroArtworkUrl?.takeIf { it.isNotBlank() }
     val description = page.description?.takeIf { it.isNotBlank() }
+    val pull = androidx.compose.foundation.rememberOverscrollEffect()
     LazyColumn(
         state = listState,
+        overscrollEffect = pull,
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+        contentPadding = contentPadding.ends(),
     ) {
         if (isRoom && heroUrl != null) {
             // header_b_artwork: full-bleed 16:9 art under the floating back
@@ -1886,6 +1886,7 @@ private fun AppleEditorialDestinationDetail(
                     imageUrl = heroUrl,
                     contentDescription = page.title,
                     ownBanner = page.heroIsEditorial,
+                    pull = pull,
                 )
             }
         } else {
@@ -2263,7 +2264,6 @@ internal fun AppleLibraryCategoryTitle(
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge.copy(
@@ -2273,8 +2273,7 @@ internal fun AppleLibraryCategoryTitle(
             ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = if (low) 1 else Int.MAX_VALUE,
-            modifier = (if (low && field != null) Modifier else Modifier.weight(1f)).titleHead(words),
-            onTextLayout = words.read,
+            modifier = (if (low && field != null) Modifier else Modifier.weight(1f)),
         )
         if (low && field != null) field(Modifier.padding(horizontal = 18.dp).weight(1f).height(40.dp))
         val providerName = PLAYLIST_PROVIDERS.firstOrNull { it.first == playlistProvider }?.second
@@ -2431,14 +2430,13 @@ private fun AppleLibraryPill(
 private fun AppleLibraryAlbumRow(
     row: List<ShelfItem>,
     columns: Int,
-    margin: androidx.compose.ui.unit.Dp = 16.dp,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = margin, end = margin, bottom = 24.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         row.forEach { item ->
@@ -2456,6 +2454,7 @@ private fun AppleLibraryAlbumRow(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(8.dp))
+                        .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     com.music.bitchord.ui.components.AppleCollectionArtwork(
@@ -2576,7 +2575,7 @@ private fun AppleLibraryPosterCard(
     }
 }
 
-/** So many folders or saved films, and there is a field to search them. */
+/** So many saved films, and there is a field to search them. */
 private const val SEARCHED_FROM = 9
 
 @Composable
@@ -2645,8 +2644,8 @@ private fun AppleLibraryShelfCategory(
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     val low = com.music.bitchord.ui.components.headInOneRow()
     // They stay; only the list under them scrolls, as in Apple's library.
-    // A handful of folders or saved films is seen at a glance: a field to search them only pushed them down.
-    val few = (collection == "local" || collection.startsWith("saved_videos")) && rawItems.size < SEARCHED_FROM
+    // A handful of saved films is seen at a glance: a field to search them only pushed them down.
+    val few = collection.startsWith("saved_videos") && rawItems.size < SEARCHED_FROM
     AppleLibraryCategoryTitle(
         title = page.title,
         onAdd = onAdd,
@@ -2664,7 +2663,7 @@ private fun AppleLibraryShelfCategory(
     LazyColumn(
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth(),
-        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+        contentPadding = contentPadding.ends(),
     ) {
         if (onPlayAll != null && collection == "albums") {
             item(key = "apple-library-category:play") {
@@ -2675,7 +2674,8 @@ private fun AppleLibraryShelfCategory(
             }
         }
         when (val state = page.songs) {
-            is UiState.Loading -> detailSkeleton(false)
+            // Rows where covers will stand were a second page before the first.
+            is UiState.Loading -> if (collection != "albums" && !posterGrid) detailSkeleton(false)
             is UiState.Error -> item(key = "apple-library-category:error") {
                 if (collection.startsWith("saved_videos")) PlaceEmpty(
                     Icons.Rounded.Movie, VideoTint, uiText("Films, shows and videos you add to your library appear here."),
@@ -2687,16 +2687,7 @@ private fun AppleLibraryShelfCategory(
                         MessageState(stringResource(R.string.nothing_matches, query))
                     }
                 }
-                if (collection == "local" && arranging == null) {
-                    // Folders and playlists of the phone by their covers, as Albums has them.
-                    item(key = "apple-library-category:places-top") { Spacer(Modifier.height(16.dp)) }
-                    itemsIndexed(
-                        items = items.chunked(covers),
-                        key = { index, row -> "apple-library-category:places:$index:${row.first().browseId}" },
-                    ) { _, row ->
-                        AppleLibraryAlbumRow(row, covers, margin = PAGE_GUTTER, onItemClick = onItemClick, onItemLongPress = onItemLongPress)
-                    }
-                } else if (collection == "albums") {
+                if (collection == "albums") {
                     item(key = "apple-library-category:grid-top") { Spacer(Modifier.height(if (low) 18.dp else 32.dp)) }
                     itemsIndexed(
                         items = items.chunked(covers),
@@ -2754,6 +2745,7 @@ private fun AppleLibraryShelfCategory(
                         // included, from the text's edge to the screen's. Between
                         // artists it runs to the margin, and there is none on top.
                         val artists = collection == "artists"
+                        Column(rowComes(opening)) {
                         if (!artists || index > 0) HorizontalDivider(
                             modifier = if (artists) {
                                 Modifier.padding(start = 80.dp, end = PAGE_GUTTER)
@@ -2769,6 +2761,7 @@ private fun AppleLibraryShelfCategory(
                             onLongPress = onItemLongPress?.let { { it(item) } },
                             artist = artists,
                         )
+                        }
                     }
                     if (arranging != null && arrangeDrag != null) {
                         arrangeRows(arranging, arrangeDrag) { row ->
@@ -3059,7 +3052,7 @@ private fun AppleReleaseHeader(
                     canvas?.let { clip ->
                         HeaderClip(
                             clip = clip,
-                            landed = com.music.bitchord.ui.motion.pageLanded(page.browseId),
+                            landed = com.music.bitchord.ui.motion.pageLanded(page.browseId, clipFrom()),
                             isPlaying = headerVisible,
                             modifier = Modifier.matchParentSize(),
                         )
@@ -4428,8 +4421,8 @@ private fun UberReleaseBackdrop(
             // The uber layout's TextureView covers the 3:4 editorial image,
             // not the whole page: see
             // epoxy_layout_collection_page_uber_header.
-            val landed = com.music.bitchord.ui.motion.pageLanded(trackKey)
-            if (motion != null && !landed) ClipOpening(motion.url, com.music.bitchord.data.canvas.CanvasCache.PLAYER_CLIP_PX)
+            val landed = com.music.bitchord.ui.motion.pageLanded(trackKey, clipFrom())
+            if (motion != null && !landed) ClipOpening(motion, null)
             motion?.takeIf { landed }?.let { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
@@ -4639,7 +4632,7 @@ private fun PageBackground(
             canvas?.let { clip ->
                 HeaderClip(
                     clip = clip,
-                    landed = com.music.bitchord.ui.motion.pageLanded(page.browseId),
+                    landed = com.music.bitchord.ui.motion.pageLanded(page.browseId, clipFrom()),
                     isPlaying = headerVisible,
                     modifier = Modifier.matchParentSize(),
                 )
@@ -5254,13 +5247,11 @@ private fun SectionHeading(
         horizontalArrangement = if (chevron) Arrangement.Start else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
-            modifier = Modifier.weight(1f, fill = false).titleFrom(words),
-            onTextLayout = words.read,
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (onShowAll != null && chevron) {
             Icon(
@@ -5599,6 +5590,7 @@ private fun ReleaseBesideSongs(
                 modifier = Modifier
                     .size(148.dp)
                     .clip(coverShape)
+                    .flightCover(coverShape)
                     .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
                     .background(palette.elevated),
             )
@@ -5756,10 +5748,9 @@ private fun ShelfSongListPage(
     val keys = rememberShelfKeys(shelf.items)
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.background),
-        contentPadding = PaddingValues(
+        contentPadding = contentPadding.ends(
             start = PAGE_GUTTER,
             end = PAGE_GUTTER,
-            bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
     ) {
         item(key = "opened-shelf:title", contentType = "title") {
@@ -5814,9 +5805,8 @@ private fun ArtistShelfGridPage(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(grid.columns),
                 state = gridState,
-                contentPadding = PaddingValues(
+                contentPadding = contentPadding.ends(
                     top = 4.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -5854,7 +5844,6 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             .height(com.music.bitchord.ui.components.TopBarContentHeight),
         contentAlignment = Alignment.Center,
     ) {
-        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             color = color,
@@ -5862,8 +5851,7 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 104.dp).titleHead(words),
-            onTextLayout = words.read,
+            modifier = Modifier.padding(horizontal = 104.dp),
         )
     }
 }
@@ -6027,7 +6015,7 @@ private fun HeaderClip(
             maxOf(maxWidth, maxHeight).roundToPx()
         }
         com.music.bitchord.data.canvas.CanvasCache.headerPx = headerClipPx(px)
-        if (!landed) return@BoxWithConstraints ClipOpening(clip.url, headerClipPx(px))
+        if (!landed) return@BoxWithConstraints ClipOpening(clip, headerClipPx(px))
         androidx.compose.runtime.key(clip.url, clip.fallbackUrl) {
             com.music.bitchord.ui.player.AndroidCanvasArtworkPlayer(
                 canvas = clip,
@@ -6040,12 +6028,24 @@ private fun HeaderClip(
 }
 
 
-/** Fetches the beginning of a header's clip while its page is still opening: it moves as soon as the page stands. */
+/** From where on a page is near enough to its place for its clip: at once where the clip waits ready, else when nothing moves. */
 @Composable
-private fun ClipOpening(url: String, maxVideoPx: Int) {
-    androidx.compose.runtime.DisposableEffect(url, maxVideoPx) {
-        com.music.bitchord.data.canvas.CanvasCache.prefetchOpening(url, maxVideoPx)
-        onDispose { com.music.bitchord.data.canvas.CanvasCache.handOver(url) }
+private fun clipFrom(): Float =
+    if (com.music.bitchord.ui.motion.LocalPageTier.current == com.music.bitchord.ui.motion.PageTier.FLAGSHIP) 0.035f else 0.01f
+
+/**
+ * Gets a header's clip ready while its page is still opening: it moves as the page comes to stand. A phone that has nothing to
+ * spare for a second player in that moment only fetches the clip's beginning.
+ */
+@Composable
+private fun ClipOpening(clip: com.music.bitchord.data.canvas.CanvasArtwork, maxVideoPx: Int?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val ahead = com.music.bitchord.ui.motion.LocalPageTier.current == com.music.bitchord.ui.motion.PageTier.FLAGSHIP
+    androidx.compose.runtime.DisposableEffect(clip.url, maxVideoPx) {
+        val cache = com.music.bitchord.data.canvas.CanvasCache
+        if (ahead) com.music.bitchord.ui.player.ClipAhead.make(context, clip, maxVideoPx)
+        else cache.prefetchOpening(clip.url, maxVideoPx ?: cache.PLAYER_CLIP_PX)
+        onDispose { if (ahead) com.music.bitchord.ui.player.ClipAhead.putAway(clip.url) else cache.handOver(clip.url) }
     }
 }
 
@@ -6154,6 +6154,19 @@ internal fun firstFramesOf(
         allowed = Int.MAX_VALUE
     }
     return allowed
+}
+
+/**
+ * A row that is built while its page opens comes in softly from the moment it is there: they are built a few a frame, and the
+ * lower ones stood there all at once, one under the other (S22, 2026-12-30). A row that is scrolled to later just stands.
+ */
+@Composable
+private fun rowComes(opening: Int): Modifier {
+    val late = remember { opening != Int.MAX_VALUE }
+    if (!late) return Modifier
+    val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, androidx.compose.animation.core.tween(140)) }
+    return Modifier.graphicsLayer { alpha = shown.value }
 }
 
 /** On its own, so that a page is not composed again when it comes to rest and when it starts to leave. */

@@ -169,7 +169,11 @@ object VideoSession {
     /** Whether the session is already playing this manifest. */
     fun plays(manifestUrl: String) = _active.value?.key?.startsWith(manifestUrl + "|") == true
 
-    fun toFull() { if (_active.value != null) _stage.value = Stage.FULL }
+    fun toFull() = VideoHandOver.away { if (_active.value != null) _stage.value = Stage.FULL }
+
+    /** Off the full screen, its picture going on to its place on the page. */
+    fun toPlayerFromFull() = VideoHandOver.away(::toPlayer)
+
     /** Whether its page was opened from the bar, and comes up from there; from full screen it is there already. */
     var cameFromBar = false
         private set
@@ -177,6 +181,7 @@ object VideoSession {
     fun toPlayer() {
         if (_active.value == null) return
         cameFromBar = _stage.value == Stage.MINI
+        if (cameFromBar) VideoHandOver.still = null
         _stage.value = Stage.PLAYER
     }
     fun toMini() { if (_active.value != null) _stage.value = Stage.MINI }

@@ -90,6 +90,7 @@ import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -357,6 +358,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The library's lists as last read, by [appleLibraryGeneration]: a list opens with its rows in its first picture. Reading
+     * them from the phone's storage took a moment, in which the page stood empty and then filled (the user, 2026-12-30).
+     */
+    private class ListsAhead(val generation: Long, val rows: Map<String, List<ShelfItem>>, val songs: List<Song>)
+
+    @Volatile
+    private var listsAhead: ListsAhead? = null
+
+    private suspend fun readListsAhead(handle: com.music.bitchord.data.apple.AppleSources.Handle, generation: Long) {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val rows = HashMap<String, List<ShelfItem>>()
+        for (collection in listOf("playlists", "albums", "artists")) {
+            src.keptLibraryShelfPage(handle, collection)?.items?.takeIf { it.isNotEmpty() }?.let { rows[collection] = it }
+        }
+        for (collection in listOf("movies", "documentaries")) {
+            com.music.bitchord.data.apple.AppleCatalogue.keptLibrary(handle.baseUrl, collection, 100)?.tracks
+                ?.mapNotNull { it.shelfItem(handle.configId) }?.takeIf { it.isNotEmpty() }?.let { rows[collection] = it }
+        }
+        val songs = src.keptLibrarySongPage(handle)?.items.orEmpty()
+        if (generation == appleLibraryGeneration.get()) listsAhead = ListsAhead(generation, rows, songs)
+    }
+
+    private fun listsNow(): ListsAhead? = listsAhead?.takeIf { it.generation == appleLibraryGeneration.get() }
+
     private suspend fun readAppleLibrary(generation: Long, refresh: Boolean = false) {
         // Apple queries at most 66 albums and 66 containers for Recently Added.
         // Both real lists are merged by Apple's timestamps; none is cut to an
@@ -378,6 +404,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .filter { it in APPLE_LIBRARY_COLLECTIONS || it in APPLE_OPTIONAL_LIBRARY_COLLECTIONS }
             .ifEmpty { setOf("playlists", "artists", "albums", "songs") }
             .toSet()
+        viewModelScope.launch(Dispatchers.IO) { readListsAhead(handle, generation) }
         if (retained == null) {
             // The pages as last read draw at once; the network answer below
             // replaces them when it lands.
@@ -412,6 +439,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (playlistsResult.isSuccess) {
             viewModelScope.launch(Dispatchers.IO) {
                 com.music.bitchord.data.apple.AppleSources.keepLibraryLists(handle)
+                readListsAhead(handle, generation)
             }
         }
         val playlists = playlistsResult.getOrNull()?.items.orEmpty()
@@ -766,31 +794,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _appleTvShow = MutableStateFlow<UiState<AppleTvShow>?>(null)
     val appleTvShow: StateFlow<UiState<AppleTvShow>?> = _appleTvShow.asStateFlow()
 
+    /** The episodes of the open series are still on their way. */
+    private val _appleTvShowReading = MutableStateFlow(false)
+    val appleTvShowReading: StateFlow<Boolean> = _appleTvShowReading.asStateFlow()
+
+    private var appleTvShowJob: Job? = null
+
     fun loadAppleTvShow(showId: String) {
-        _appleTvShow.value = UiState.Loading
-        viewModelScope.launch {
+        appleTvShowJob?.cancel()
+        // What its card knew is its page already: the picture, the name, the words. Only the episodes are waited for. It stood
+        // black for a second and a half before (30 Dec 2026).
+        val card = com.music.bitchord.data.apple.TvArt.of(showId)
+        _appleTvShowReading.value = true
+        _appleTvShow.value = if (card == null) UiState.Loading else UiState.Success(
+            AppleTvShow(
+                id = showId, title = card.title, description = card.description,
+                artworkURL = card.wideArtworkURL ?: card.artworkURL,
+            ),
+        )
+        appleTvShowJob = viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
+            ensureActive()
             if (handle == null) {
                 _appleTvShow.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             com.music.bitchord.data.apple.VideoLine.pageOpened(handle.baseUrl)
             val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvShow(handle.baseUrl, showId)
-            if (_appleTvShow.value == null) return@launch // closed meanwhile
-            if (kept != null) _appleTvShow.value = UiState.Success(kept)
+            ensureActive()
+            if (kept != null) {
+                _appleTvShow.value = UiState.Success(kept)
+                _appleTvShowReading.value = false
+            }
             val fresh = com.music.bitchord.data.apple.AppleSources.tvShow(handle, showId)
-            val open = _appleTvShow.value ?: return@launch
-            // Another series was opened over this one.
-            if (kept != null && (open as? UiState.Success)?.data !== kept) return@launch
+            // Closed, or another series opened over this one.
+            ensureActive()
             if (kept != null && fresh.isFailure) return@launch
             _appleTvShow.value = fresh.fold(
                 onSuccess = { UiState.Success(it) },
                 onFailure = { failure -> UiState.Error(failure.friendly()) },
             )
+            _appleTvShowReading.value = false
         }
     }
 
     fun dismissAppleTvShow() {
+        appleTvShowJob?.cancel()
         _appleTvShow.value = null
     }
 
@@ -1169,7 +1218,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Raw keys first, at full quality from the first start; Widevine
                 // only if the addon cannot give them (then within wvHeight).
                 .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto", wvHeight = wvHeight)
-                .map { it.copy(startPositionMs = startPositionMs, light = light, most = most) }
+                .let { first ->
+                    // A trailer has no key at all, and an addon that looks for one says it cannot be opened.
+                    if (first.isSuccess || !contentId.contains(".of.")) first else com.music.bitchord.data.apple.AppleSources
+                        .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, wvHeight = wvHeight)
+                }
+                .map {
+                    val of = tvExtra?.takeIf { extra -> extra.first == contentId }?.second.orEmpty()
+                    it.copy(startPositionMs = startPositionMs, light = light, most = most, showTitle = it.showTitle.ifBlank { of })
+                }
                 .also { com.music.bitchord.perf.Marks.say("video: answer") }
                 .fold(
                     onSuccess = { playback ->
@@ -1216,7 +1273,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun noteWatched(player: androidx.media3.common.Player) {
         val playback = (_appleTvPlayback.value as? UiState.Success)?.data ?: return
         val (kind, id, _) = lastTvRequest ?: return
-        if (kind != "movie" && kind != "episode" || !player.isPlaying) return
+        if (kind != "movie" && kind != "episode" || !player.isPlaying || tvExtra?.first == id) return
         if (!com.music.bitchord.ui.components.VideoSession.plays(playback.manifestURL)) return
         val show = watchedShow?.takeIf { kind == "episode" && it.episodes.any { episode -> episode.id == id } }
         val at = show?.episodes?.indexOfFirst { it.id == id } ?: -1
@@ -1245,9 +1302,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /** The trailer or bonus film that was asked for last, and the title it belongs to. */
+    private var tvExtra: Pair<String, String>? = null
+
+    /** A trailer or a bonus film from the page of [of]: played under that name, and nothing to go on with later. */
+    fun playTvExtra(contentId: String, of: String) {
+        tvExtra = contentId to of
+        loadAppleTvPlayback(kind = "movie", contentId = contentId)
+    }
+
     /** A film or an episode from its page: from where it was left. */
     fun playAppleTv(kind: String, contentId: String) {
-        (_appleTvShow.value as? UiState.Success)?.data?.let { watchedShow = it }
+        (_appleTvShow.value as? UiState.Success)?.data?.takeIf { it.episodes.isNotEmpty() }?.let { watchedShow = it }
         loadAppleTvPlayback(
             kind, contentId, startPositionMs = com.music.bitchord.data.apple.Watching.positionOf(getApplication(), contentId),
         )
@@ -7097,16 +7163,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "tv-and-movies", "tv_and_movies" -> uiText(getApplication(), "Saved Videos")
             else -> collection.replace('_', ' ')
         }
+        // As last read, in the page's first picture; what the service says now takes its place below.
+        val ahead = listsNow()
+        val rowsAhead = ahead?.rows?.get(collection)
         val requestId = applePageRequests.incrementAndGet()
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
             subtitle = "",
             thumbnailUrl = null,
-            songs = UiState.Loading,
+            songs = when {
+                collection == "songs" && ahead?.songs?.isNotEmpty() == true -> UiState.Success(ahead.songs)
+                rowsAhead != null -> UiState.Success(emptyList())
+                else -> UiState.Loading
+            },
             type = if (collection == "songs") BrowseType.PLAYLIST else BrowseType.OTHER,
             requestId = requestId,
             appleCatalogue = true,
+            sections = rowsAhead?.let { listOf(HomeShelf(title = title, subtitle = "", items = it)) }.orEmpty(),
         )
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
@@ -7122,9 +7196,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 "songs" -> readAppleSongCategory(handle, browseId, requestId)
                 "playlists", "albums", "artists" ->
                     readAppleShelfCategory(handle, browseId, requestId, collection)
-                // Apple Music's film list is music films only (no series);
-                // the shows are Apple TV+'s.
-                "tv-shows" -> readAppleTvShowsCategory(handle, browseId, requestId)
                 else -> readAppleGenericCategory(
                     handle = handle,
                     browseId = browseId,
@@ -7507,66 +7578,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
         )
         // Its first page as it was last read, at once.
+        val there = _detailStack.value.any { it.requestId == requestId && it.songs is UiState.Success }
         val kept = com.music.bitchord.data.apple.AppleCatalogue.keptLibrary(handle.baseUrl, collection, 100)
             ?.tracks?.takeIf { it.isNotEmpty() }
         if (!ownsApplePage(browseId, requestId)) return
-        if (kept != null) draw(Result.success(kept))
+        if (kept != null && !there) draw(Result.success(kept))
         val fresh = com.music.bitchord.data.apple.AppleSources.libraryAll(handle = handle, collection = collection)
-        if (!ownsApplePage(browseId, requestId) || kept != null && fresh.isFailure) return
-        draw(fresh)
-    }
-
-    /** Library > Apple TV+ > TV Shows: every Apple TV+ series, as tiles that open the show. */
-    private suspend fun readAppleTvShowsCategory(
-        handle: com.music.bitchord.data.apple.AppleSources.Handle,
-        browseId: String,
-        requestId: Long,
-    ) {
-        fun draw(result: Result<com.music.bitchord.data.apple.AppleTvPlusPage>) = result.fold(
-            onSuccess = { page ->
-                val rows = page.shelves.asSequence()
-                    .flatMap { it.items.asSequence() }
-                    .filter { it.kind == "show" && it.id.isNotBlank() }
-                    .distinctBy { it.id }
-                    .map { show ->
-                        ShelfItem(
-                            title = show.title,
-                            subtitle = show.subtitle,
-                            thumbnailUrl = show.artworkURL ?: show.wideArtworkURL,
-                            videoId = null,
-                            browseId = com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + show.id,
-                            description = show.description,
-                        )
-                    }
-                    .toList()
-                setApplePage(
-                    browseId = browseId,
-                    songs = if (rows.isEmpty()) {
-                        UiState.Error(appText("No Apple TV+ shows are available right now."))
-                    } else {
-                        UiState.Success(emptyList())
-                    },
-                    requestId = requestId,
-                    sections = if (rows.isEmpty()) {
-                        emptyList()
-                    } else {
-                        listOf(HomeShelf(title = "TV Shows", subtitle = "", items = rows))
-                    },
-                )
-            },
-            onFailure = { failure ->
-                setApplePage(
-                    browseId = browseId,
-                    songs = UiState.Error(failure.friendly()),
-                    requestId = requestId,
-                )
-            },
-        )
-        val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "all")
-            ?.takeIf { it.shelves.isNotEmpty() }
-        if (!ownsApplePage(browseId, requestId)) return
-        if (kept != null) draw(Result.success(kept))
-        val fresh = com.music.bitchord.data.apple.AppleCatalogue.tvPlusAll(handle.baseUrl)
         if (!ownsApplePage(browseId, requestId) || kept != null && fresh.isFailure) return
         draw(fresh)
     }
@@ -7617,7 +7634,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshAppleFavourites(force = true)
         // The list as it was last read, at once. Page one of the fresh read
         // replaces it, and later pages grow it as before.
-        val showedKept = com.music.bitchord.data.apple.AppleSources.keptLibrarySongPage(handle)
+        val showedKept = _detailStack.value.any { it.requestId == requestId && it.songs is UiState.Success } ||
+            com.music.bitchord.data.apple.AppleSources.keptLibrarySongPage(handle)
             ?.items
             ?.takeIf { it.isNotEmpty() }
             ?.let { kept ->
@@ -7666,7 +7684,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestId: Long,
         collection: String,
     ) {
-        val showedKept = com.music.bitchord.data.apple.AppleSources.keptLibraryShelfPage(handle, collection)
+        val showedKept = _detailStack.value.any { it.requestId == requestId && it.songs is UiState.Success } ||
+            com.music.bitchord.data.apple.AppleSources.keptLibraryShelfPage(handle, collection)
             ?.items
             ?.takeIf { it.isNotEmpty() }
             ?.let { kept ->
@@ -8039,8 +8058,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val look = com.music.bitchord.data.apple.ReleaseLooks.of(id) ?: return
         if (!AppSettings.animatedCanvas.value) return
         val clips = com.music.bitchord.data.canvas.CanvasCache
-        look.motionTallUrl?.let { return clips.prefetchOpening(it, clips.PLAYER_CLIP_PX, listsOnly = true) }
-        clips.prefetchOpening(look.motionUrl ?: return, clips.headerPx ?: return, listsOnly = true)
+        // Where nobody pays by the megabyte its first second is here before the tap too.
+        val free = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == false
+        look.motionTallUrl?.let { return clips.prefetchOpening(it, clips.PLAYER_CLIP_PX, listsOnly = !free, beginning = free) }
+        clips.prefetchOpening(look.motionUrl ?: return, clips.headerPx ?: return, listsOnly = !free, beginning = free)
     }
 
     /** The saved copy of a page of the listener's library, in memory for as long as it is the last one. False: there is none. */

@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
+import com.music.bitchord.ui.components.ends
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import com.music.bitchord.ui.components.slidingPill
@@ -584,15 +583,10 @@ private fun SettingsPane(
         whole = searchActive || scrollState.value > 0 ||
             motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
     )
-    com.music.bitchord.ui.motion.InnerTitlePage(
-        place = { place.value },
-        goes = pageCategory != null && category == null && pageTransition.targetState == androidx.compose.animation.EnterExitState.PostExit,
-        tier = pageTier,
-    ) { titleBox ->
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     val side = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
     Column(
-        modifier = titleBox
+        modifier = Modifier
             .fillMaxSize()
             .pageZoom(
                 pageTier,
@@ -610,16 +604,15 @@ private fun SettingsPane(
             }
             .verticalScroll(scrollState)
             .sectionLight(openPage?.hue?.tint)
-            .padding(
+            .padding(contentPadding.ends(
                 top = (
                     contentPadding.calculateTopPadding() -
                         if (indexShown && chosen == null) com.music.bitchord.ui.components.TopBarContentHeight + com.music.bitchord.ui.components.TopBarContentGap else 0.dp
                     ).coerceAtLeast(0.dp),
-                bottom = contentPadding.calculateBottomPadding(),
                 // On a tablet or a desktop the rows stand in the middle.
                 start = side,
                 end = side,
-            ),
+            )),
     ) {
         // The first page has its name beside the back button, with the pass under it.
         if (!indexShown) com.music.bitchord.ui.components.PageTitle(openPage?.let { stringResource(it.titleRes) } ?: stringResource(R.string.settings))
@@ -752,7 +745,6 @@ private fun SettingsPane(
         if (searchQuery.isBlank() && openPage == null) {
             InTurn { SettingsColophon(onShowUpdate) }
         }
-    }
     }
     }
     }
@@ -1260,15 +1252,12 @@ internal fun SettingsRow(
         Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
             WithBadge(badge) {
-                val words = rememberTitleWords()
                 Text(
                     text = marked(title, LocalSettingsHighlight.current, MaterialTheme.colorScheme.primary),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.titleFrom(words),
-                    onTextLayout = words.read,
                 )
             }
             if (value != null && valueBelow) {

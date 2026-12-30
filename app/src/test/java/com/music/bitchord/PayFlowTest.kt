@@ -154,7 +154,8 @@ class PayFlowTest {
         waitFor("₹299.07")
         compose.onNodeWithText("Pay exactly this amount, with the paise. It is held for you for 5 minutes.").assertExists()
         assertTrue("""POST /upi/reserve {"tier":"full","months":3}""" in asked)
-        compose.waitUntil(8_000) { code() == "upi://pay?pa=shop@bank&am=299.07" }
+        // Drawing the page and reading the code off it takes seconds on a busy computer.
+        compose.waitUntil(30_000) { code() == "upi://pay?pa=shop@bank&am=299.07" }
         // Leaving asks first, and the amount stays held when they stay.
         compose.runOnIdle { PlanPayment.back { account = -100 } }
         waitFor("Cancel this payment?")

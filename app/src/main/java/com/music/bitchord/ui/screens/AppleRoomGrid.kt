@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ends
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,10 +115,9 @@ internal fun AppleRoomGridPage(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
+            contentPadding = contentPadding.ends(
                 start = if (episodes) PAGE_GUTTER else ROOM_MARGIN,
                 end = if (episodes) PAGE_GUTTER else ROOM_MARGIN,
-                bottom = contentPadding.calculateBottomPadding(),
             ),
         ) {
             // The title goes up with the list; only the back button stays.

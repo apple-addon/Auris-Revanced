@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.music.bitchord.data.apple.AppleTvPlusItem
 import com.music.bitchord.data.apple.AppleTvPlusPage
 import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.ShelfItem
@@ -65,8 +64,6 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.windowWidth
 import com.music.bitchord.ui.inLine
 import com.music.bitchord.ui.inOrder
-import com.music.bitchord.ui.motion.rememberTitleWords
-import com.music.bitchord.ui.motion.titleFrom
 import com.music.bitchord.ui.savedVideoKind
 import com.music.bitchord.ui.theme.windowHeightDp
 import com.music.bitchord.ui.uiText
@@ -101,7 +98,7 @@ private fun PlaceCard(item: ShelfItem, width: Dp, shape: Float, onClick: () -> U
         ) {
             AsyncImage(
                 model = item.thumbnailUrl?.artworkAt(if (shape > 1f) 720 else 480),
-                contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                contentDescription = null, contentScale = ContentScale.Crop, alignment = TvLook.Faces, modifier = Modifier.fillMaxSize(),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -251,7 +248,6 @@ internal fun ExtrasPage(
     tvPlus: AppleTvPlusPage?,
     rows: List<ExtrasRow>,
     onOpen: (String) -> Unit,
-    onTitle: (AppleTvPlusItem) -> Unit,
     onFilm: (ShelfItem) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -261,10 +257,6 @@ internal fun ExtrasPage(
 ) {
     val window = windowWidth()
     LearnTvArt(tvPlus)
-    val series = remember(tvPlus) {
-        tvPlus?.shelves?.asSequence()?.filterNot { it.isStage() }?.flatMap { it.items }
-            ?.filter { it.kind == "show" && it.playable && it.id.isNotBlank() }?.distinctBy { it.id }?.take(14)?.toList().orEmpty()
-    }
     PlaceList(title, listState, contentPadding) {
         item(key = "extras:search") { searchBar() }
         if (results != null) {
@@ -272,16 +264,6 @@ internal fun ExtrasPage(
             return@PlaceList
         }
         item(key = "extras:tvplus") { TvPlusDoor(tvPlus) { onOpen("tvplus") } }
-        if (series.isNotEmpty()) item(key = "extras:tv-shows") {
-            val posters = series.havePosters()
-            PlaceRow(series, { it.id }, { onOpen("tv-shows") }, uiText("TV Shows")) { show ->
-                if (posters) TvPoster(show, { onTitle(show) }, null, Modifier.width(TvLook.poster(window)))
-                else PlaceCard(
-                    remember(show) { ShelfItem(show.title, show.subtitle, show.wideArtworkURL ?: show.artworkURL, null, null) },
-                    220.dp, 16f / 9f, { onTitle(show) }, null,
-                )
-            }
-        }
         items(rows.filter { it.films == null || it.films.isNotEmpty() }, key = { "extras:${it.id}" }) { row ->
             val width = TvLook.poster(window)
             val films = row.films
@@ -314,22 +296,17 @@ private fun TvPlusDoor(page: AppleTvPlusPage?, onOpen: () -> Unit) {
             .thumbnailBorder(round)
             .clickable(onClick = onOpen),
     ) {
-        if (top != null) AsyncImage(
-            // The picture without the film's name on it: the name lay under ours.
-            model = top.heroWideURL ?: top.wideArtworkURL ?: top.artworkURL, contentDescription = null,
-            contentScale = ContentScale.Crop, alignment = TvLook.WidePart, modifier = Modifier.fillMaxSize(),
-        )
+        // The picture without the film's name on it: the name lay under ours.
+        if (top != null) StandingPicture(top.heroWideURL ?: top.wideArtworkURL ?: top.artworkURL, TvLook.WidePart)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0.34f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.86f)),
             ),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 13.dp)) {
-            val words = rememberTitleWords()
             Text(
                 "Apple TV+".inOrder(), color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, softWrap = false,
-                modifier = Modifier.titleFrom(words), onTextLayout = words.read,
             )
             val names = remember(page) {
                 (listOfNotNull(page?.stage) + page?.shelves.orEmpty()).flatMap { it.items }.map { it.title }.distinct().take(3)

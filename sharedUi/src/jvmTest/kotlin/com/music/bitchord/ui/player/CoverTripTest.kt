@@ -49,8 +49,17 @@ class CoverTripTest {
 
     /** Something of the bar, seen from the player at [t]: the bar stands still and the player rises. */
     private fun Look.barAt(rect: Rect, t: Float) = rect.translate(0f, -down(t))
-    private fun Look.cover(t: Float) = lerp(barAt(mini, t), open, t)
-    private fun Look.at(t: Float) = CoverTrip(barAt(mini, t), open, cover(t))
+    /** As the player's sleeve goes: see `dockRide`. */
+    private fun Look.cover(t: Float) =
+        lerp(barAt(mini, t), open.translate(0f, -down(t) * (1f - coverRide(mini.bottom, open.bottom, pill.top))), t)
+    private fun Look.at(t: Float) = CoverTrip(barAt(mini, t), open, cover(t), down(t), rest(t))
+    private fun Look.rest(t: Float) =
+        down(t) * if (at0.goesUnder(bar[0], player[0])) restKeeps(coverRide(mini.bottom, open.bottom, pill.top), t) else 1f
+    private val Look.at0 get() = CoverTrip(barAt(mini, 0f), open, cover(0f))
+    private fun Look.under(i: Int) = at0.goesUnder(bar[i], player[i])
+
+    /** The shares of the way at which the player's own name is seen: under the cover it comes there, beside it it flies. */
+    private fun Look.steps(i: Int) = (0..200).map { it / 200f }.filter { !under(i) || it >= NAMES_COME }
     private fun Look.name(i: Int, t: Float): Rect {
         val trip = at(t)
         val from = barAt(bar[i], t)
@@ -65,7 +74,9 @@ class CoverTripTest {
     @Test
     fun `they leave the bar where they stand and arrive where they belong`() = looks.forEach { look ->
         for (i in 0..1) {
-            near(look.barAt(look.bar[i], 0f).topLeft, look.name(i, 0f).topLeft, "${look.name} $i in the bar")
+            val bar = look.barAt(look.bar[i], 0f)
+            if (look.under(i)) near(Offset(bar.left, bar.center.y), look.at(0f).beside(bar), "${look.name} $i in the bar")
+            else near(bar.topLeft, look.name(i, 0f).topLeft, "${look.name} $i in the bar")
             near(look.player[i].topLeft, look.name(i, 1f).topLeft, "${look.name} $i in the player")
         }
         for (i in 2..3) {
@@ -76,15 +87,37 @@ class CoverTripTest {
 
     @Test
     fun `no name lies on the cover on the way, and the artist stays under the title`() = looks.forEach { look ->
-        for (step in 0..200) {
-            val t = step / 200f
+        for (i in 0..1) for (t in look.steps(i)) {
             val cover = look.cover(t)
-            for (i in 0..1) {
-                val name = look.name(i, t)
-                val into = minOf(cover.right - name.left, cover.bottom - name.top)
-                assertTrue(name.left >= cover.right - 1f || into <= name.height * 0.35f, "${look.name}: $i at $t lies $into on the cover")
-            }
+            val name = look.name(i, t)
+            val into = minOf(cover.right - name.left, cover.bottom - name.top)
+            assertTrue(name.left >= cover.right - 1f || into <= name.height * 0.35f, "${look.name}: $i at $t lies $into on the cover")
             assertTrue(look.name(1, t).center.y > look.name(0, t).center.y + 12f, "${look.name}: the lines at $t")
+        }
+    }
+
+    /** It went right, down and left round the cover's corner until 2026-12-30. */
+    @Test
+    fun `the player's name stands under the cover from its first picture on, inside the panel and at the cover's edge`() =
+        listOf(upright, tablet).forEach { look ->
+            assertTrue(look.under(0) && NAMES_GONE < NAMES_COME)
+            for (i in 0..1) for (t in look.steps(i)) {
+                val name = look.name(i, t)
+                assertEquals(look.player[i].left - look.open.left, name.left - look.cover(t).left, 0.6f, "${look.name} $i at $t")
+                // Hardly seen yet before that.
+                if (t > NAMES_COME + 0.06f) assertTrue(name.bottom <= look.lowest(t) + 3f, "${look.name}: $i at $t is under the panel's edge: $name, ${look.lowest(t)}")
+            }
+        }
+
+    /** The seek bar ran through the play button until 2026-12-30: the rest rose with the panel, over the whole window. */
+    @Test
+    fun `the rest of the player is clear of the names and the buttons by the time it is seen`() {
+        val seek = Rect(32f, 618f, 361f, 662f)
+        for (step in (DOCK_REST_COMES * 200).toInt() + 2..200) {
+            val t = step / 200f
+            val rest = seek.translate(0f, upright.rest(t) - upright.down(t))
+            for (i in 2..3) assertTrue(!around(upright.button(i, t), 14f + 16f * t).overlaps(rest), "button $i at $t: $rest")
+            assertTrue(upright.name(1, t).bottom - 4f <= rest.top, "the artist at $t: ${upright.name(1, t)}, $rest")
         }
     }
 
@@ -119,28 +152,34 @@ class CoverTripTest {
     }
 
     @Test
-    fun `upright play and next stay on the panel, clear of the names, and take their row before the row is seen`() {
-        for (step in 0..200) {
-            val t = step / 200f
-            val at = (2..3).map { around(upright.button(it, t), 14f + 16f * t) }
-            assertTrue(!at[0].overlaps(at[1]), "at $t")
-            assertTrue(kotlin.math.abs(at[0].center.y - at[1].center.y) < 1f, "not level at $t: ${at[0].center.y} ${at[1].center.y}")
-            for (b in at) {
-                assertTrue(b.bottom <= upright.lowest(t) + 1f, "cut by the panel's edge at $t: $b, ${upright.lowest(t)}")
-                // Names end where the bar's did, and further along as the column widens.
-                for (i in 0..1) assertTrue(!upright.name(i, t).let { Rect(it.left, it.top + 4f, minOf(it.right, it.left + 130f), it.bottom - 4f) }.overlaps(b), "name $i ${upright.name(i, t)} at $t under $b")
+    fun `upright play and next go the short way over the screen, on the panel, clear of the cover and of each other`() {
+        listOf(upright, tablet).forEach { look ->
+            for (i in 2..3) {
+                val from = look.bar[i].center
+                val to = look.player[i].center
+                for (step in 0..200) {
+                    val t = step / 200f
+                    val at = look.button(i, t) + Offset(0f, look.down(t))
+                    assertTrue(at.y in minOf(from.y, to.y) - 0.5f..maxOf(from.y, to.y) + 0.5f && at.x in minOf(from.x, to.x) - 0.5f..maxOf(from.x, to.x) + 0.5f, "${look.name} $i at $t: $at")
+                    val seen = around(look.button(i, t), 14f + 16f * t)
+                    assertTrue(seen.bottom <= look.lowest(t) + 1f, "${look.name}: $i cut by the panel's edge at $t")
+                    assertTrue(!seen.overlaps(look.cover(t)), "${look.name}: $i on the cover at $t: $seen, ${look.cover(t)}")
+                }
             }
-            // "Previous" is not in the bar and waits in its place: the two others are level with it once the panel reaches there.
-            if (t > 0.72f && upright.lowest(t) > 690f + 51f) assertTrue(kotlin.math.abs(at[0].center.y - upright.player[2].center.y) < 1f, "play at $t: ${at[0].center.y}")
+            for (step in 0..200) assertTrue(!around(look.button(2, step / 200f), 30f).overlaps(around(look.button(3, step / 200f), 30f)), "${look.name} at $step")
+        }
+        // From the bar's height on they are part of their row.
+        for (step in 180..200) {
+            val t = step / 200f
+            assertEquals(upright.player[2].center.y + upright.rest(t) - upright.down(t), upright.button(2, t).y, 3f, "play is one of its row at $t")
         }
     }
 
     @Test
     fun `a title that fits into the bar is read whole all the way, up to a button at its height`() = listOf(upright, tablet).forEach { look ->
-        for (step in 0..200) {
-            val t = step / 200f
+        for (i in 0..1) for (t in look.steps(i)) {
             val at = (2..3).map { around(look.button(it, t), 14f + 16f * t) }
-            for (i in 0..1) {
+            run {
                 val name = look.name(i, t)
                 // The player's column is as wide as its words upright.
                 val line = Rect(name.left, name.top, name.left, name.bottom)
@@ -159,6 +198,7 @@ class CoverTripTest {
     fun `nothing leaps between two pictures`() = looks.forEach { look ->
         val far = (look.mini.center - look.open.center).getDistance() + look.open.width
         for (step in 1..200) for (i in 0..3) {
+            if (i < 2 && look.under(i) && (step - 1) / 200f < NAMES_COME) continue
             val before = if (i < 2) look.name(i, (step - 1) / 200f).topLeft else look.button(i, (step - 1) / 200f)
             val now = if (i < 2) look.name(i, step / 200f).topLeft else look.button(i, step / 200f)
             assertTrue((now - before).getDistance() < far / 40f, "${look.name}: $i leaps ${(now - before).getDistance()} at ${step / 200f}")

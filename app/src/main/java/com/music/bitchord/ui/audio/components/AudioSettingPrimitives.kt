@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.audio.components
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -234,7 +232,6 @@ fun AudioSettingNavRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                val words = rememberTitleWords()
                 Text(
                     text = audioText(title),
                     fontSize = AudioSettingsTokens.titleSize,
@@ -244,8 +241,6 @@ fun AudioSettingNavRow(
                     } else {
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     },
-                    modifier = Modifier.titleFrom(words),
-                    onTextLayout = words.read,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(

@@ -365,13 +365,8 @@ fun AudiophileAudioSettingsScreen(
                     .getOrDefault(uiState.page)
                 val slideTransition = transition
                 val place = slideTransition.pagePlace(motionMode, pageTier) { !pageForward[0] }
-                com.music.bitchord.ui.motion.InnerTitlePage(
-                    place = { place.value },
-                    goes = slideTransition.targetState == androidx.compose.animation.EnterExitState.PostExit && !pageForward[0],
-                    tier = pageTier,
-                ) { titleBox ->
                 Box(
-                    titleBox
+                    Modifier
                         .fillMaxSize()
                         .pageZoom(pageTier, leaving = { slideTransition.targetState != androidx.compose.animation.EnterExitState.Visible }) { place.value }
                         .ignoresEarlyTaps { place.value }
@@ -468,7 +463,6 @@ fun AudiophileAudioSettingsScreen(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
-                }
                 }
                 }
                 }

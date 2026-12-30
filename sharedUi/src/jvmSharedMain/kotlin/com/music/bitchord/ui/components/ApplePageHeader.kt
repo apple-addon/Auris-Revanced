@@ -1,8 +1,5 @@
 package com.music.bitchord.ui.components
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.titleHead
-import com.music.bitchord.ui.motion.rememberTitleWords
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,7 +75,6 @@ fun AppleLargeTitle(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            val words = rememberTitleWords()
             Text(
                 text = appleTitle(title),
                 style = MaterialTheme.typography.displayLarge.copy(
@@ -90,8 +86,6 @@ fun AppleLargeTitle(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.titleHead(words),
-                onTextLayout = words.read,
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -199,7 +193,6 @@ fun AppleSectionHeader(
                 .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = topPadding, bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val words = rememberTitleWords()
             Text(
                 text = appleTitle(title),
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -209,8 +202,7 @@ fun AppleSectionHeader(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).titleFrom(words),
-                onTextLayout = words.read,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (onSeeAll != null) {
                 ShelfChevron()
@@ -265,7 +257,6 @@ fun AppleLibraryCategoryRow(
                 }
                 Spacer(Modifier.width(5.dp))
             }
-            val words = rememberTitleWords()
             Text(
                 text = label,
                 // Title2, 20sp, regular weight.
@@ -276,8 +267,7 @@ fun AppleLibraryCategoryRow(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).titleFrom(words),
-                onTextLayout = words.read,
+                modifier = Modifier.weight(1f),
             )
             if (trailing != null) {
                 Text(

@@ -138,7 +138,7 @@ internal class PlayerPanelState(restored: LastPlayerScreen) {
  * How far the portrait sleeve has collapsed into the header, 0 to 1, and the
  * handful of thresholds composition is allowed to ask of it.
  *
- * A queue tap/drag already owns a 420ms progress value ([PlayerPanelState.queueSlide]).
+ * A queue tap/drag already owns a progress value ([PlayerPanelState.queueSlide]).
  * Reusing it avoids driving this large layout from two independent animations
  * on every frame. Lyrics retain the ordinary collapse animation ([animated]);
  * switching queue -> lyrics stays at one because its target never changed.
@@ -146,7 +146,7 @@ internal class PlayerPanelState(restored: LastPlayerScreen) {
 @Stable
 internal class PlayerCollapse(panels: PlayerPanelState, animated: State<Float>) {
     /**
-     * A function rather than a value. It moves on every frame of a 420ms
+     * A function rather than a value. It moves on every frame of a
      * collapse and of a finger dragging the queue, and read as a value it
      * recomposed the whole player on each of those frames — the sleeve, the
      * credits, both panels and the controls, just to move a few of them. Layout
@@ -163,6 +163,9 @@ internal class PlayerCollapse(panels: PlayerPanelState, animated: State<Float>) 
     val pastSettling by derivedStateOf { p() >= 0.01f }
     val pastHalf by derivedStateOf { p() >= 0.5f }
     val done by derivedStateOf { p() >= 1f }
+
+    /** So near the head that what comes up under it does not meet it: the words fade in while the cover lands. */
+    val landing by derivedStateOf { p() >= PANEL_FROM }
     val queueShowing by derivedStateOf { panels.queueSlide.floatValue > 0.01f }
 }
 
@@ -205,6 +208,11 @@ internal class PanelFades(lyrics: Boolean, queue: Boolean) {
     }
 }
 
+/**
+ * How far into the head the cover is when a panel begins to come. Only at the very end, the page under it stood empty for a
+ * third of a second (the user's film, 2026-12-30). A panel that still has to be built waits for the end.
+ */
+private const val PANEL_FROM = 0.9f
 private const val PANEL_WAITS_MS = 70
 private const val PANEL_COMES_MS = 180
 private const val PANEL_GOES_MS = 100

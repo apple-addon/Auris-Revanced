@@ -605,6 +605,17 @@ fun AppleHlsVideoPlayer(
             subtitleView = subtitleView,
             modifier = Modifier.fillMaxSize(),
         )
+        val trip = rememberStillTrip()
+        StillPicture({ trip.value }) {
+            // Where the picture stands on a full screen: whole, in the middle.
+            val shape = videoSize.takeIf { it.width > 0 && it.height > 0 }?.let { it.width * it.pixelWidthHeightRatio / it.height } ?: (16f / 9f)
+            val wide = minOf(constraints.maxWidth.toFloat(), constraints.maxHeight * shape)
+            val high = wide / shape
+            androidx.compose.ui.geometry.Rect(
+                androidx.compose.ui.geometry.Offset((constraints.maxWidth - wide) / 2f, (constraints.maxHeight - high) / 2f),
+                androidx.compose.ui.geometry.Size(wide, high),
+            )
+        }
 
         // Gestures: taps and double taps, then swipes and pinches.
         Box(
@@ -686,7 +697,7 @@ fun AppleHlsVideoPlayer(
             }
         }
         if ((buffering || changeTakesLong) && playbackError == null) {
-            CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))
+            VideoRing(Modifier.align(Alignment.Center))
         }
 
         // Double-tap seek with the buttons away: the ten-second button of that side shows at its own place, turns its arrow
@@ -796,14 +807,16 @@ fun AppleHlsVideoPlayer(
                     ) {
                         SeekTenButton(forward = false, size = 54, taps = if (seekSide < 0) seekTick else 0) { seekBy(-1, overlay = false); interaction++ }
                         val ended = player.playbackState == Player.STATE_ENDED
+                        // Where the ring turns there is no button to read under it.
+                        val rings = buffering && player.playWhenReady && !ended
                         RoundButton(
-                            when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
-                            if (playing) uiText("Pause") else uiText("Play"),
+                            if (rings) null else when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
+                            if (playing || rings) uiText("Pause") else uiText("Play"),
                             size = 72,
                         ) {
                             when {
                                 ended -> { player.seekTo(0L); player.play() }
-                                player.isPlaying -> player.pause()
+                                player.isPlaying || rings -> player.pause()
                                 else -> player.play()
                             }
                             interaction++
@@ -1313,6 +1326,7 @@ internal fun VideoSurface(
                     addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     surface.tag = player
                     player.setVideoSurfaceView(surface)
+                    VideoHandOver.surface = java.lang.ref.WeakReference(surface)
                 }
                 addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
                 subtitleView?.let {
@@ -1635,7 +1649,7 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, description: String, size: Int, onClick: () -> Unit) {
+private fun RoundButton(icon: ImageVector?, description: String, size: Int, onClick: () -> Unit) {
     Box(
         Modifier
             .size(size.dp)
@@ -1644,7 +1658,7 @@ private fun RoundButton(icon: ImageVector, description: String, size: Int, onCli
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size((size * 0.58f).dp))
+        if (icon != null) Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size((size * 0.58f).dp))
     }
 }
 

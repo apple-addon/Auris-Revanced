@@ -89,11 +89,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Stable
 class CoverFlights internal constructor(internal val graphics: GraphicsContext) {
-    /** The words that go along, on the same pages: see [TitleFlights]. */
-    internal val titles = TitleFlights(graphics)
     internal val pages = HashMap<String, FlightPage>()
     internal val under = mutableStateListOf<Flight>()
     internal var touched: Touched? = null
+
+    /** The page in front, by its key. A cover flies only as long as the page it came from or goes to is that one. */
+    var front: String? by mutableStateOf(null)
+
+    internal fun holds(flight: Flight): Boolean = flightHolds(front, flight.page.key, origins[flight.page.key]?.page)
     internal var layerAt: LayoutCoordinates? = null
 
     /** The card each open page came from: its page, its place and its corners. Back goes there, also from a page built again. */
@@ -131,7 +134,6 @@ val LocalFlightPage = staticCompositionLocalOf<FlightPage?> { null }
 /** One page as the covers see it: a tab, or a page over the tabs. */
 @Stable
 class FlightPage internal constructor(internal val key: String, internal val flights: CoverFlights) {
-    internal val titles = TitlePage(flights.titles, parent = null, rest = null)
     internal val covers = LinkedHashSet<FlightNode>()
     internal val names = LinkedHashSet<FlightNode>()
 
@@ -145,6 +147,8 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     private var waiting: Touched? = null
 
     internal fun touch(at: Offset, near: Float, fromRight: Boolean) {
+        // A page on its way out lies over the one that is meant.
+        if (flights.front.let { it != null && it != key }) return
         val spots = covers.mapNotNull { node -> node.rest()?.takeIf { it.width > 1f && it.height > 1f }?.let { node to it } }
         val (node, rect) = coverFor(at, spots, near, fromRight) ?: return
         flights.touched = Touched(key, node, rect, node.corner(rect.size))
@@ -153,7 +157,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
     /** How much there is to see of the page round the cover and its words: they pass over it, and two texts cannot be read. */
     internal fun restShows(): Float {
         val flight = flight ?: return 1f
-        val t = 1f - place().coerceIn(0f, 1f)
+        val t = coverShare(place(), flight.returning)
         return if (flight.returning) smooth(WORDS_GO, 1f, t) else smooth(0.36f, 0.84f, t)
     }
 
@@ -164,7 +168,7 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         val to = flight.stood ?: head.rest() ?: return 0f
         if (to.width < 1f) return 0f
         val end = names.mapNotNull { (if (flight.returning) it.last else null) ?: it.rest() }.maxOfOrNull { it.bottom } ?: to.bottom
-        return drop(lerp(flight.card, to, 1f - place().coerceIn(0f, 1f)), to, maxOf(end, to.bottom))
+        return drop(lerp(flight.card, to, coverShare(place(), flight.returning)), to, maxOf(end, to.bottom))
     }
 
     /** The page begins to open. The flight itself begins when it is known where to. */
@@ -191,6 +195,8 @@ class FlightPage internal constructor(internal val key: String, internal val fli
         waiting = null
         if (flight != null) return
         val from = origin ?: return
+        // Another tab came up instead of the page with the card: the cover flew to a card nobody saw (the user, 2026-12-30).
+        if (flights.front.let { it != null && it != from.page }) return
         val head = head ?: return
         val now = head.now() ?: return
         val rest = head.rest() ?: return
@@ -254,6 +260,19 @@ internal class Flight(
     private val whole = layer()
     private val nameLayers = HashMap<FlightNode, GraphicsLayer>()
 
+    /** What it was on its way to is not in front any more: how far it was just then, and how much of it is left. */
+    private var stopped: Float? = null
+    private val strength = Animatable(1f)
+
+    private fun share(): Float = stopped ?: coverShare(page.place(), returning)
+
+    /** It goes where it is, at once, and its card has its picture back. The way of the page is not its own any more. */
+    suspend fun letGo() {
+        stopped = share()
+        cover?.takenBy = null
+        strength.animateTo(0f, tween(LET_GO_MS, easing = LinearEasing))
+    }
+
     /** Whether the page has the other kind of head by now. */
     fun exchanged(): Boolean = !returning && page.head?.let { it.wide != wide } == true
 
@@ -284,7 +303,7 @@ internal class Flight(
     fun DrawScope.draw() {
         if (over) return
         val origin = flights.layerAt?.takeIf { it.isAttached }?.positionInWindow() ?: return
-        val t = 1f - page.place().coerceIn(0f, 1f)
+        val t = share()
         val head = page.head
         val rest = stood ?: head?.rest()
         val other = exchanged()
@@ -315,8 +334,8 @@ internal class Flight(
         whole.setRoundRectOutline(Offset.Zero, size.toSize(), lerp(cardCorner, headCorner, t))
         whole.clip = true
         // The page shows it for this one more frame, a little apart from here: seen twice, a title is a smear.
-        whole.alpha = if (if (returning) handed else cover?.aloft != false) 1f else 0f
-        whole.shadowElevation = LIFT.dp.toPx() * sin(PI.toFloat() * t)
+        whole.alpha = if (if (returning) handed else cover?.aloft != false) strength.value else 0f
+        whole.shadowElevation = LIFT.dp.toPx() * sin(PI.toFloat() * t) * strength.value
         translate(rect.left - origin.x, rect.top - origin.y) { drawLayer(whole) }
 
         if (carded) cover?.aloft = true
@@ -342,7 +361,7 @@ internal class Flight(
             if (layer.size.width == 0) continue
             val was = wordsWere
             val at = if (was == null) now else lerp(was[name] ?: now, now, grows.value)
-            layer.alpha = named
+            layer.alpha = named * strength.value
             if (!name.aloft) {
                 // Seen on the page still. Not by its alpha: that is the layer's own, and the page's copy would go with it.
                 clipRect(0f, 0f, 0f, 0f) { drawLayer(layer) }
@@ -367,6 +386,21 @@ internal class Flight(
 }
 
 private const val LIFT = 14
+private const val LET_GO_MS = 60
+
+/** Whether a flight between the page [from] with the card and [page] still has a meaning with [front] in front. */
+internal fun flightHolds(front: String?, page: String, from: String?): Boolean = front == null || front == page || front == from
+
+/**
+ * How far the cover is on its way to the page, which stands at [place]. A little ahead of the page's spring: that one creeps
+ * over its last stretch, and for 0.15 s the cover stood almost there with a strip of the page beside it (the user's film, 2026-12-30).
+ */
+internal fun coverShare(place: Float, returning: Boolean): Float {
+    val at = place.coerceIn(0f, 1f)
+    val left = if (returning) 1f - at else at
+    val ahead = left * kotlin.math.sqrt(left)
+    return if (returning) ahead else 1f - ahead
+}
 
 /**
  * How much of the page's picture there is to see over the card's, [t] of the way to the page. Where they are [another] picture
@@ -420,11 +454,16 @@ internal fun sameSpot(now: Rect, then: Rect): Boolean =
  */
 internal fun <T> coverFor(at: Offset, spots: List<Pair<T, Rect>>, near: Float, fromRight: Boolean = false): Pair<T, Rect>? {
     spots.filter { it.second.contains(at) }.minByOrNull { it.second.width * it.second.height }?.let { return it }
-    spots.filter { (_, r) -> at.x in r.left..r.right && at.y > r.bottom && at.y - r.bottom <= near }.minByOrNull { at.y - it.second.bottom }?.let { return it }
+    spots.filter { (_, r) -> at.x in r.left..r.right && at.y > r.bottom && at.y - r.bottom <= near }.minByOrNull { at.y - it.second.bottom }?.let { above ->
+        // Between the covers of two rows it means the nearer one; only a card has words under it.
+        val next = spots.filter { (_, r) -> at.x in r.left..r.right && r.top >= at.y && r.top - above.second.bottom <= near * 0.4f }.minByOrNull { it.second.top }
+        return if (next != null && next.second.top - at.y < at.y - above.second.bottom) next else above
+    }
     // A row's cover is small, and the words run a long way from it. Not the next row's beyond them.
     fun away(r: Rect) = if (fromRight) r.left - at.x else at.x - r.right
     return spots.filter { (_, r) -> r.height <= near * 1.6f && at.y in r.top - near * 0.2f..r.bottom + near * 0.2f && away(r) >= 0f }
-        .minByOrNull { away(it.second) }
+        // In the gap between two rows both answer: the first of them flew when the second was tapped (2026-12-30).
+        .minWithOrNull(compareBy({ (away(it.second) / 4f).toInt() }, { abs(at.y - it.second.center.y) }))
 }
 
 /** A cover, a head or a line of words that can be taken into the air. It costs nothing until it is. */
@@ -593,9 +632,7 @@ fun Modifier.flightPage(page: FlightPage?): Modifier {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             at[0]?.takeIf { it.isAttached }?.let {
-                val finger = it.localToWindow(down.position).asDrawn()
-                page.flights.titles.heard(finger)
-                page.touch(finger, 76.dp.toPx(), rtl)
+                page.touch(it.localToWindow(down.position).asDrawn(), 76.dp.toPx(), rtl)
             }
         }
     }
@@ -607,7 +644,6 @@ fun Modifier.flightPage(page: FlightPage?): Modifier {
 @Composable
 fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
     if (page == null) return
-    TitleFlightOf(page.titles, place, goes)
     page.place = place
     val began = remember(page) { booleanArrayOf(false) }
     SideEffect {
@@ -619,6 +655,11 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
         page.goes = goes
     }
     val flight = page.flight ?: return
+    LaunchedEffect(flight) {
+        snapshotFlow { page.flights.holds(flight) }.first { !it }
+        flight.letGo()
+        page.flights.end(flight)
+    }
     LaunchedEffect(flight) {
         if (flight.returning) {
             // The page behind may be built only now, and its cards placed a moment later.
@@ -662,9 +703,7 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
 fun CoverFlightLayer(flights: CoverFlights) = Box(
     Modifier.fillMaxSize().onPlaced {
         flights.layerAt = it
-        flights.titles.layerAt = it
     }.drawBehind {
         for (flight in flights.under) with(flight) { draw() }
-        for (flight in flights.titles.under) with(flight) { draw() }
     },
 )

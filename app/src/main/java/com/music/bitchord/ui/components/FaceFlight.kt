@@ -100,7 +100,7 @@ internal object FaceFlight {
                 size = with(LocalDensity.current) { to.width.toDp() },
                 modifier = Modifier.graphicsLayer {
                     val home = layer?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero
-                    val rect = faceAt(from, to, page.place())
+                    val rect = faceAt(from, to, page.place(), returning = arrived[0])
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = rect.width / to.width
                     scaleY = scaleX
@@ -125,9 +125,10 @@ internal object FaceFlight {
 private val FARTHEST = 420.dp
 
 /** The picture between the button [from] and the head [to] of a page that stands at [place]: 1 is closed, 0 is there. */
-internal fun faceAt(from: Rect, to: Rect, place: Float): Rect {
-    // Ahead of the page, or its rows are read with the picture still over them.
-    val t = place.coerceIn(0f, 1f).let { 1f - it * it }
+internal fun faceAt(from: Rect, to: Rect, place: Float, returning: Boolean = false): Rect {
+    // Ahead of the page both ways, or its rows are read with the picture still over them: going back it came after the page,
+    // and crossed a Home that was long there (2026-12-30).
+    val t = place.coerceIn(0f, 1f).let { if (returning) (1f - it) * (1f - it) else 1f - it * it }
     val size = lerp(from.width, to.width, t)
     val x = lerp(from.center.x, to.center.x, t)
     val y = lerp(from.center.y, to.center.y, t)

@@ -274,6 +274,116 @@ private class Teardown {
     }
 }
 
+/** Begins at the frame the clip shows elsewhere (the bar's, the player's), so that the first one drawn is that one, not frame 0. */
+private fun ExoPlayer.open(url: String, syncKey: String) {
+    val item = MediaItem.Builder().setUri(url)
+    mimeTypeOf(url)?.let { item.setMimeType(it) }
+    val start = ClipSync.startPosition(syncKey)
+    if (start != null && start > 0L) setMediaItem(item.build(), start) else setMediaItem(item.build())
+    prepare()
+}
+
+/** The player of one moving cover: silent, round and round, and what it has read stays in [CanvasCache]. */
+@OptIn(UnstableApi::class)
+private fun clipPlayer(context: android.content.Context, maxVideoPx: Int?, weight: Int): ExoPlayer =
+    ExoPlayer.Builder(context)
+        // Shares the app's one OkHttp client, as everything that fetches
+        // over the network here does — and wrapped in CanvasCache so a
+        // loop past the first is read off disk rather than re-fetched;
+        // see that object's doc for why this matters far more here than
+        // it would for a clip played once.
+        // Raw-resource clips (the Flow station) bypass the HTTP cache
+        // through DefaultDataSource, while remote clips keep it.
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(
+                DefaultDataSource.Factory(
+                    context,
+                    CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
+                ),
+            ),
+        )
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    CANVAS_MIN_BUFFER_MS,
+                    CANVAS_MAX_BUFFER_MS,
+                    CANVAS_START_BUFFER_MS,
+                    CANVAS_RESUME_BUFFER_MS,
+                )
+                .setTargetBufferBytes(CANVAS_TARGET_BUFFER_BYTES)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build(),
+        )
+        .build()
+        .apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                // A motion cover is a few seconds of video, so there is
+                // no bandwidth reason to step down a rendition: take the
+                // highest the device can decode. AVC first because every
+                // Apple motion HLS carries it and it is the variant least
+                // likely to fail on a phone whose HEVC decoder is picky.
+                .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
+                .setForceLowestBitrate(false)
+                .apply {
+                    // A card in a list asks for the rendition its size
+                    // needs; a page header or the player keeps the best.
+                    if (maxVideoPx != null) {
+                        // The list rule (see CanvasCache.listClipRendition):
+                        // one fixed rendition, the one a card of this size
+                        // prefetched, so an opened page's header can start
+                        // from the bytes its card already fetched.
+                        setForceHighestSupportedBitrate(true)
+                        setMaxVideoSize(maxVideoPx, maxVideoPx)
+                        setMaxVideoBitrate(CanvasCache.LIST_CLIP_MAX_BITRATE)
+                    } else {
+                        setForceHighestSupportedBitrate(true)
+                        setMaxVideoBitrate(ClipWeight.most(weight))
+                    }
+                }
+                .build()
+        }
+
+/**
+ * The moving cover of a page that is just opening. Its player is put together with the page's first frame, before anything
+ * moves, and reads and decodes while the page comes; the page takes it over as it stands. Made only then, the cover stood still
+ * for 1.2 s on every page (the user's film, 2026-12-30).
+ */
+@OptIn(UnstableApi::class)
+internal object ClipAhead {
+    private class Made(val url: String, val maxVideoPx: Int?, val player: ExoPlayer)
+
+    private var made: Made? = null
+
+    fun make(context: android.content.Context, canvas: CanvasArtwork, maxVideoPx: Int?) {
+        made?.let { putAway(it.url) }
+        val player = clipPlayer(context, maxVideoPx, if (maxVideoPx == null) ClipWeight.now() else 0)
+        player.open(canvas.url, canvas.syncKey)
+        made = Made(canvas.url, maxVideoPx, player)
+    }
+
+    /** The one made for this very clip, if there is one and nothing went wrong with it. */
+    fun take(url: String, maxVideoPx: Int?): ExoPlayer? {
+        val ready = made?.takeIf { it.url == url && it.maxVideoPx == maxVideoPx } ?: return null
+        if (ready.player.playerError != null) {
+            putAway(url)
+            return null
+        }
+        made = null
+        return ready.player
+    }
+
+    /** The page went before it stood, or took another clip. */
+    fun putAway(url: String) {
+        val left = made?.takeIf { it.url == url } ?: return
+        made = null
+        left.player.stop()
+        ListClipReleases.release(left.player)
+    }
+}
+
 /**
  * Knows, by the time its surface is taken away, whether that is because the view itself is going.
  * The framework calls [onDetachedFromWindow] first and drops the surface right after it; an app sent
@@ -435,67 +545,9 @@ internal fun AndroidCanvasArtworkPlayer(
     var weight by remember { mutableIntStateOf(if (maxVideoPx == null) ClipWeight.now() else 0) }
     var rounds by remember { mutableIntStateOf(0) }
 
-    val player = remember {
-        ExoPlayer.Builder(context)
-            // Shares the app's one OkHttp client, as everything that fetches
-            // over the network here does — and wrapped in CanvasCache so a
-            // loop past the first is read off disk rather than re-fetched;
-            // see that object's doc for why this matters far more here than
-            // it would for a clip played once.
-            // Raw-resource clips (the Flow station) bypass the HTTP cache
-            // through DefaultDataSource, while remote clips keep it.
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    DefaultDataSource.Factory(
-                        context,
-                        CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
-                    ),
-                ),
-            )
-            .setLoadControl(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(
-                        CANVAS_MIN_BUFFER_MS,
-                        CANVAS_MAX_BUFFER_MS,
-                        CANVAS_START_BUFFER_MS,
-                        CANVAS_RESUME_BUFFER_MS,
-                    )
-                    .setTargetBufferBytes(CANVAS_TARGET_BUFFER_BYTES)
-                    .setPrioritizeTimeOverSizeThresholds(false)
-                    .build(),
-            )
-            .build()
-            .apply {
-                volume = 0f
-                repeatMode = Player.REPEAT_MODE_ONE
-                trackSelectionParameters = trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                    // A motion cover is a few seconds of video, so there is
-                    // no bandwidth reason to step down a rendition: take the
-                    // highest the device can decode. AVC first because every
-                    // Apple motion HLS carries it and it is the variant least
-                    // likely to fail on a phone whose HEVC decoder is picky.
-                    .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
-                    .setForceLowestBitrate(false)
-                    .apply {
-                        // A card in a list asks for the rendition its size
-                        // needs; a page header or the player keeps the best.
-                        if (maxVideoPx != null) {
-                            // The list rule (see CanvasCache.listClipRendition):
-                            // one fixed rendition, the one a card of this size
-                            // prefetched, so an opened page's header can start
-                            // from the bytes its card already fetched.
-                            setForceHighestSupportedBitrate(true)
-                            setMaxVideoSize(maxVideoPx, maxVideoPx)
-                            setMaxVideoBitrate(CanvasCache.LIST_CLIP_MAX_BITRATE)
-                        } else {
-                            setForceHighestSupportedBitrate(true)
-                            setMaxVideoBitrate(ClipWeight.most(weight))
-                        }
-                    }
-                    .build()
-            }
-    }
+    // Put together while the page was opening, and as good as playing: see [ClipAhead].
+    val given = remember { ClipAhead.take(canvas.url, maxVideoPx) }
+    val player = remember { given ?: clipPlayer(context, maxVideoPx, weight) }
 
     LaunchedEffect(playbackSpeed) {
         player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 2f))
@@ -601,6 +653,7 @@ internal fun AndroidCanvasArtworkPlayer(
             }
         }
         player.addListener(listener)
+        given?.videoSize?.takeIf { it.height > 0 }?.let(listener::onVideoSizeChanged)
         onDispose {
             player.removeListener(listener)
             // Not release(), which blocks the main thread until the decoder
@@ -622,17 +675,12 @@ internal fun AndroidCanvasArtworkPlayer(
     }
 
     LaunchedEffect(url) {
+        if (given != null && url == canvas.url) return@LaunchedEffect
         rendered = false
         clipAspect = 0f
         currentVideoSize = null
         reportAspect(0f)
-        val item = MediaItem.Builder().setUri(url)
-        mimeTypeOf(url)?.let { item.setMimeType(it) }
-        // Open on the frame the clip was showing elsewhere (the bar's, the
-        // player's), so the first frame drawn is that one, not frame 0.
-        val start = ClipSync.startPosition(syncKey)
-        if (start != null && start > 0L) player.setMediaItem(item.build(), start) else player.setMediaItem(item.build())
-        player.prepare()
+        player.open(url, syncKey)
     }
 
     // Gated on the app being on screen as well as on the caller's own state.
@@ -852,7 +900,8 @@ internal fun AndroidCanvasArtworkPlayer(
 
     val alpha by animateFloatAsState(
         targetValue = if (rendered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        // Over the still of the very same picture, as the page comes to rest: nobody is to see it begin.
+        animationSpec = tween(durationMillis = if (given != null) 80 else 200),
         label = "canvasAlpha",
     )
 
@@ -1484,7 +1533,7 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
  * right as the page change finished. Queued here, they go a frame apart once
  * the change is over, and nothing on screen is waiting for them.
  */
-private object ListClipReleases {
+internal object ListClipReleases {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var nextAt = 0L
 

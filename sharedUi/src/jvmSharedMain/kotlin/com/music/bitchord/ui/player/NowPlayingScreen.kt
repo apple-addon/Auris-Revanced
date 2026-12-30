@@ -468,7 +468,13 @@ private val MESH_SEAM_NUDGE = 16.dp
  * way up has a fifth of the journey left and gets a fifth of the time for it.
  * Only the toggle, which travels end to end, ever spends all of it.
  */
-private const val QUEUE_TRAVEL_MS = 420
+private const val QUEUE_TRAVEL_MS = 360
+
+/**
+ * The sleeve's way into the head and back, for the lyrics and the queue. It leaves with the finger: the curve before it had gone
+ * a 25th of the way after 50 ms, and closing the lyrics looked like a pause and then a movement (the user's film, 2026-12-30).
+ */
+private val SLEEVE_EASING = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.2f, 1f)
 /**
  * How far up the sleeve has to have been dragged for a release to carry on
  * opening the queue rather than falling back, as a share of the sleeve's travel.
@@ -901,11 +907,11 @@ private var lastControlSpread: Dp = 0.dp
 private var lastHeroSettled = false
 
 /**
- * How much of the sheet's travel the rest of the player has gone by before
- * the artwork arrives at the mini player: it is fully faded with this share of
- * the way still to go.
+ * Between these two shares of the way the rest of the player comes, and goes on the way back: with the cover, its names and
+ * the buttons as good as in their places. Any sooner it is seen moving through them.
  */
-private const val DOCK_FADE_LEAD = 0.3f
+internal const val DOCK_REST_COMES = 0.8f
+private const val DOCK_REST_THERE = 0.96f
 
 /** How long a motion cover takes to come in over the still one once it starts. */
 private const val CLIP_REVEAL_MS = 350
@@ -1017,7 +1023,7 @@ internal const val LYRICS_CONTROLS_IDLE_MS = 5_000L
 /** Default Spotify Canvas delay before its optional automatic collapse. */
 internal const val SPOTIFY_CANVAS_CONTROLS_IDLE_MS = 5_000L
 /** One shared travel time keeps the deck, credits and stats moving as a unit. */
-internal const val SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS = 420
+internal const val SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS = 360
 /** The deck's fade back in on returning from lyrics or the queue. */
 private const val PLAYER_DECK_FADE_IN_MS = 700
 /** Shared top-only scrim transition for the Canvas lower deck. */
@@ -1029,7 +1035,7 @@ internal const val SPOTIFY_DECK_TOP_FADE_FRACTION = 0.28f
 internal fun playerDeckSlideIn() = slideInVertically(
     animationSpec = tween(
         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-        easing = FastOutSlowInEasing,
+        easing = SLEEVE_EASING,
     ),
     initialOffsetY = { it },
 )
@@ -1037,7 +1043,7 @@ internal fun playerDeckSlideIn() = slideInVertically(
 internal fun playerDeckSlideOut() = slideOutVertically(
     animationSpec = tween(
         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-        easing = FastOutSlowInEasing,
+        easing = SLEEVE_EASING,
     ),
     targetOffsetY = { it },
 )
@@ -1093,7 +1099,7 @@ private fun SlidingPlayerDeck(
                     1f,
                     tween(
                         SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-                        easing = FastOutSlowInEasing,
+                        easing = SLEEVE_EASING,
                     ),
                 )
             }
@@ -1102,7 +1108,7 @@ private fun SlidingPlayerDeck(
                 0f,
                 tween(
                     SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS,
-                    easing = FastOutSlowInEasing,
+                    easing = SLEEVE_EASING,
                 ),
             )
             mounted = false
@@ -1565,7 +1571,7 @@ fun NowPlayingScreen(
             targetValue = target,
             animationSpec = tween(
                 durationMillis = (QUEUE_TRAVEL_MS * abs(target - from)).roundToInt(),
-                easing = FastOutSlowInEasing,
+                easing = SLEEVE_EASING,
             ),
         ) { value, _ -> panels.queueSlide.floatValue = value }
     }
@@ -1614,11 +1620,11 @@ fun NowPlayingScreen(
     // start and end of every scrub and volume drag, and read here they
     // recomposed the whole player each time.
     LyricsControlsIdleEffect(panels = panels, scrub = scrub, volume = volume)
-    // How collapsed the sleeve is, whichever surface asked for it — one 420ms
-    // ease for the queue and the lyrics both.
+    // How collapsed the sleeve is, whichever surface asked for it — one ease
+    // of [QUEUE_TRAVEL_MS] for the queue and the lyrics both.
     val animatedCollapse = animateFloatAsState(
         targetValue = if (panels.lyricsOpen || panels.queueOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = QUEUE_TRAVEL_MS, easing = SLEEVE_EASING),
         label = "sleeveCollapse",
     )
     // How far the sleeve has collapsed, and the thresholds composition asks
@@ -1838,7 +1844,7 @@ fun NowPlayingScreen(
     // the queue opened, and the thumbnail appeared to zoom in without moving.
     val headerUncrop by animateFloatAsState(
         targetValue = if (panels.lyricsOpen || panels.queueOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = QUEUE_TRAVEL_MS, easing = SLEEVE_EASING),
         label = "headerUncrop",
     )
     // What the layout measures and publishes back — see [PlayerMeasures].
@@ -2050,6 +2056,9 @@ fun NowPlayingScreen(
     // [resolveInk]. Written by the backdrops' own effects and read only by the
     // ink's, so neither recomposes this screen.
     val inkSurfaces = remember { PlayerInkSurfaces() }
+    if (dock != null) LaunchedEffect(dock, inkSurfaces) {
+        androidx.compose.runtime.snapshotFlow { inkSurfaces.panel ?: inkSurfaces.main }.collect { dock.backdropColor = it?.middle() }
+    }
     // The full-cover blur's bands, off the main thread. Read off the still
     // copy as soon as it exists, so the ink is ready before the panel opens;
     // the backdrop then reports what it actually shows — the live blur of a
@@ -2331,7 +2340,7 @@ fun NowPlayingScreen(
     }
     // The rest of the player gets out of the way a little ahead of the artwork,
     // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    val dockFade: () -> Float = { com.music.bitchord.ui.motion.smooth(DOCK_REST_COMES, DOCK_REST_THERE, dockT()) }
     // The sleeve, drawn over the faded player while it docks — see the sleeve.
     val sleeveLayer = rememberGraphicsLayer()
     // The title, the artist and the buttons for the same trip: each leaves one screen and arrives on the other.
@@ -3242,7 +3251,10 @@ fun NowPlayingScreen(
                 // [lyricsOpen] asked first: a close has already hidden the
                 // panel, and doesn't then listen for the sleeve leaving the
                 // header — which is its first frame of moving.
-                val lyricsPanelVisible = panels.lyricsOpen && collapse.done
+                // Building the words costs a weak phone one long picture (110 ms on the S22): there it falls where nothing moves.
+                val wordsLand = playerPrewarmStage >= 2 &&
+                    com.music.bitchord.ui.motion.LocalPageTier.current == com.music.bitchord.ui.motion.PageTier.FLAGSHIP
+                val lyricsPanelVisible = panels.lyricsOpen && (collapse.done || (wordsLand && collapse.landing))
                 // Toggles and the queue arrive after the sleeve has finished
                 // travelling, and leave before it starts coming back.
                 // Held back until the sleeve has settled, exactly as the lyric
@@ -3256,7 +3268,8 @@ fun NowPlayingScreen(
                 // than a frame later when the sleeve first moves: listening
                 // for that frame was a recomposition on it.
                 val queuePanelVisible = !panels.lyricsOpen &&
-                    (panels.queueDragging || (panels.queueOpen && collapse.queueShowing && collapse.done))
+                    (panels.queueDragging || (panels.queueOpen && collapse.queueShowing &&
+                        (collapse.done || (playerPrewarmStage >= 3 && collapse.landing))))
                 val panelFades = rememberPanelFades(lyricsPanelVisible, queuePanelVisible)
                 if (lyricsPanelVisible || playerPrewarmStage >= 2) {
                     PortraitLyricsPane(

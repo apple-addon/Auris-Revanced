@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleHead
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -490,13 +488,11 @@ fun ListenTogetherScreen(
             .sectionLight(SettingsHue.PLAYER.tint)
             .padding(contentPadding),
     ) {
-        val words = rememberTitleWords()
         Text(
             text = stringResource(R.string.listen_together),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp).titleHead(words),
-            onTextLayout = words.read,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
         )
 
         if (!signedIn) {

@@ -280,6 +280,22 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        // The picture Android shows while the app starts is drawn before any of our code: it is told the app's own theme, or a
+        // dark app opened with a white flash on a phone set to light (2026-12-30).
+        if (android.os.Build.VERSION.SDK_INT >= 31) backgroundScope().launch {
+            val ui = getSystemService(android.app.UiModeManager::class.java) ?: return@launch
+            com.music.bitchord.data.settings.AppSettings.themeMode.collect { theme ->
+                runCatching {
+                    ui.setApplicationNightMode(
+                        when (theme) {
+                            com.music.bitchord.data.settings.ThemeMode.DARK -> android.app.UiModeManager.MODE_NIGHT_YES
+                            com.music.bitchord.data.settings.ThemeMode.LIGHT -> android.app.UiModeManager.MODE_NIGHT_NO
+                            com.music.bitchord.data.settings.ThemeMode.SYSTEM -> android.app.UiModeManager.MODE_NIGHT_AUTO
+                        },
+                    )
+                }
+            }
+        }
         com.music.bitchord.data.account.Devices.init(this, authStore)
         com.music.bitchord.data.account.Refusals.install()
         com.music.bitchord.auth.AppAuth.init(this, authStore)

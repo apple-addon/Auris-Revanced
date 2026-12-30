@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import com.music.bitchord.sharedui.resources.*
@@ -537,15 +536,13 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     )
                 }
                 Spacer(Modifier.width(LINK_ICON_GAP))
-                val words = rememberTitleWords()
                 Text(
                     text = link.item.title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).titleFrom(words),
-                    onTextLayout = words.read,
+                    modifier = Modifier.weight(1f),
                 )
                 Icon(
                     imageVector = BitChordIcons.ChevronRight,
@@ -749,6 +746,7 @@ private fun PlaylistListRow(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(8.dp))
+                .thumbnailBorder(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(12.dp))

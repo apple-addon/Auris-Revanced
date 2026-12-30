@@ -168,7 +168,7 @@ internal fun PlayerPanelHost(
             // The track menu, hung off the three-dot button. Same surface and
             // same rows as the long-press menu, anchored to the button rather
             // than lifted out of a held row.
-            if (menuSong != null && menuAnchor != null) {
+            com.music.bitchord.ui.components.MenuStays(menuSong?.let { song -> menuAnchor?.let { song to it } }) { (menuSong, menuAnchor) ->
                 val local = IntRect(
                     left = menuAnchor.left - rootOrigin.x.toInt(),
                     top = menuAnchor.top - rootOrigin.y.toInt(),

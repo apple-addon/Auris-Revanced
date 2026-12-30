@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -56,6 +59,9 @@ private val LineShape = RoundedCornerShape(4.dp)
 private val TitleWidths = listOf(0.68f, 0.46f, 0.58f, 0.74f, 0.52f)
 private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 
+private const val SKELETON_WAITS_MS = 160L
+private const val SKELETON_COMES_MS = 180
+
 /**
  * One placeholder block, with a highlight sweeping across it.
  *
@@ -66,6 +72,12 @@ private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val motionEnabled = rememberDecorativeMotionEnabled()
+    // What is here a moment later never shows them: a page of blocks for a tenth of a second is a blink (2026-12-30).
+    val shows = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(SKELETON_WAITS_MS)
+        shows.animateTo(1f, tween(SKELETON_COMES_MS))
+    }
     val base = MaterialTheme.colorScheme.surfaceVariant
     val highlight = MaterialTheme.colorScheme.onSurfaceVariant
         .copy(alpha = 0.16f)
@@ -96,7 +108,7 @@ fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
                     startX = startX,
                     endX = startX + band,
                 )
-                onDrawBehind { drawRect(brush) }
+                onDrawBehind { drawRect(brush, alpha = shows.value) }
             },
     )
 }

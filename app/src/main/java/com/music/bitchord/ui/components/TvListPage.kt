@@ -1,7 +1,6 @@
 package com.music.bitchord.ui.components
 
 import com.music.bitchord.ui.uiText
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.apple.AppleCatalogue
 import com.music.bitchord.data.apple.AppleSources
@@ -80,8 +76,11 @@ private data class TvListContent(
 )
 
 @Composable
-fun TvListHost(target: TvListTarget?, onDismiss: () -> Unit, onOpen: (ShelfItem) -> Unit) {
-    if (target == null) return
+fun TvListHost(target: TvListTarget?, onDismiss: () -> Unit, onOpen: (ShelfItem) -> Unit) =
+    MenuStays(target) { TvListWindow(it, onDismiss, onOpen) }
+
+@Composable
+private fun TvListWindow(target: TvListTarget, onDismiss: () -> Unit, onOpen: (ShelfItem) -> Unit) {
     val content by produceState(target.opening(), target) {
         value = target.opening()
         val handle = AppleSources.handle()
@@ -110,11 +109,7 @@ fun TvListHost(target: TvListTarget?, onDismiss: () -> Unit, onOpen: (ShelfItem)
                     .onFailure { value = value.copy(failed = true) }
         }
     }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        BackHandler(onBack = onDismiss)
+    TitleWindow(onDismiss) {
         TitleBackdrop(
             artworkUrl = content.wideArt ?: content.photo,
             key = content.title,
@@ -127,24 +122,15 @@ fun TvListHost(target: TvListTarget?, onDismiss: () -> Unit, onOpen: (ShelfItem)
 
 @Composable
 private fun TvListPage(content: TvListContent, onDismiss: () -> Unit, onOpen: (ShelfItem) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    TitleFrame({ list.scrolledPx() }, onDismiss) { LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "list:head") {
             if (content.wideArt != null) {
-                TitleHero(artworkUrl = content.wideArt, title = content.title, onDismiss = onDismiss)
+                TitleHero(artworkUrl = content.wideArt, title = content.title)
             } else {
                 Box(Modifier.fillMaxWidth().padding(top = statusBarTop())) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .padding(10.dp)
-                            .background(Color.Black.copy(alpha = 0.36f), CircleShape),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.close),
-                            tint = Color.White,
-                        )
-                    }
+                    // As high as the close button that stands here.
+                    Spacer(Modifier.height(68.dp))
                     if (content.photo != null) {
                         AsyncImage(
                             model = content.photo.artworkAt(600),
@@ -170,7 +156,7 @@ private fun TvListPage(content: TvListContent, onDismiss: () -> Unit, onOpen: (S
             }
             rows == null && !content.failed -> item(key = "list:wait") {
                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color.White)
+                    LateSpinner()
                 }
             }
             else -> item(key = "list:none") {
@@ -181,7 +167,7 @@ private fun TvListPage(content: TvListContent, onDismiss: () -> Unit, onOpen: (S
                 )
             }
         }
-    }
+    } }
 }
 
 /** Four lines, and all of it on a tap. */

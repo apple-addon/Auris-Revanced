@@ -65,7 +65,15 @@ internal class InkSurface(
      * the white grade when judging dark ink, in the order it is drawn.
      */
     val darkOverlay: Float = 0f,
-)
+) {
+    /** One colour for the whole of it. */
+    fun middle(): Color? {
+        val all = light + dark
+        if (all.isEmpty()) return null
+        fun part(shift: Int) = all.sumOf { (it shr shift) and 0xFF } / all.size / 255f
+        return Color(part(16), part(8), part(0))
+    }
+}
 
 /**
  * The extremes of each horizontal strip of a picture: its lightest and its

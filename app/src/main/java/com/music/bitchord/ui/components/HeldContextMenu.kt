@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.luminance
@@ -218,7 +219,7 @@ fun <T : Any> HeldContextMenu(
                         Modifier.heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
                     ),
             ) {
-                MenuGround(coverUrl(menuItem), Modifier.fillMaxWidth()) { actions(menuItem) }
+                MenuGround(coverUrl(menuItem), Modifier.graphicsLayer { alpha = menuWords(progress.value) }.fillMaxWidth()) { actions(menuItem) }
             }
         },
     ) { measurables, constraints ->
@@ -283,7 +284,7 @@ fun <T : Any> HeldContextMenu(
             spot.place(itemBounds.left.roundToInt(), itemBounds.top.roundToInt())
             menu.placeWithLayer(menuX, menuY) {
                 val p = progress.value
-                alpha = ((p - 0.1f) / 0.9f).coerceIn(0f, 1f)
+                alpha = menuPlate(p)
                 if (!reduceMotion) {
                     // The menu is not arriving somewhere: it is the plate the
                     // finger was on, opening out to where the layout put it.
@@ -302,7 +303,7 @@ fun <T : Any> HeldContextMenu(
     }
 }
 
-private suspend fun PointerInputScope.swallowAll() {
+internal suspend fun PointerInputScope.swallowAll() {
     awaitPointerEventScope {
         while (true) {
             awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }

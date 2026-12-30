@@ -110,15 +110,17 @@ internal fun Modifier.playerDockHost(
         // whole window is painted beside the screen first and then onto it, in every frame of the slide.
         .drawWithContent {
             val fade = if (docking()) dockFade() else 1f
+            val up = if (docking()) flights?.restUp() ?: 0f else 0f
             when {
                 // Nothing of it is to be seen, but it goes on being drawn, into nothing: the cover and the names above are
                 // recorded from inside it.
                 fade <= 0f -> clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() }
                 fade < 1f && dock != null && dock.panelFill() >= 1f -> {
-                    drawContent()
-                    drawRect(dock.floor, alpha = 1f - fade)
+                    translate(top = -up) { this@drawWithContent.drawContent() }
+                    drawRect(dock.floorNow(), alpha = 1f - fade)
                 }
-                else -> drawContent()
+                up == 0f -> drawContent()
+                else -> translate(top = -up) { this@drawWithContent.drawContent() }
             }
         }
         .graphicsLayer {

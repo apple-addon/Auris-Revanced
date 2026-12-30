@@ -323,6 +323,18 @@ class PlayerDock {
     /** What lies under the player on the panel. */
     val floor: Color get() = clipColor ?: panelColor
 
+    /** The middle of the colours the open player's backdrop shows, once it is known. */
+    var backdropColor by mutableStateOf<Color?>(null)
+
+    /**
+     * [floor] as it is this frame: on its way to the backdrop's own colour. Kept to the end, a dark panel turned into a light
+     * cover's backdrop within three frames, and the song's name stood dark on dark until then (2026-12-30).
+     */
+    fun floorNow(): Color {
+        val to = backdropColor
+        return if (clipColor != null || to == null) floor else androidx.compose.ui.graphics.lerp(floor, to, com.music.bitchord.ui.motion.smooth(0.12f, 0.72f, openFraction()))
+    }
+
     /** 0 on the pill (all glass), 1 once the plain panel has fully covered the glass. */
     fun panelFill(until: Float = PANEL_FILL_UNTIL): Float = (openFraction() / until).coerceIn(0f, 1f)
 

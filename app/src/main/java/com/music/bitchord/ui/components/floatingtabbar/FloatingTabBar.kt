@@ -314,6 +314,13 @@ class FloatingTabBarScrollConnection(
         }
 
         val scrollDelta = consumed.y
+        // A page that stands at its top and is pulled down opens it. The end of a page not much higher than the window comes
+        // down with the folding bar, which may bring the page to its top: there was nothing left to scroll back then.
+        if (scrollDelta == 0f && available.y > 0f && isInline && source == NestedScrollSource.UserInput &&
+            inlineBehavior == FloatingTabBarInlineBehavior.OnScrollDown
+        ) {
+            expand()
+        }
         if (scrollDelta == 0f) return Offset.Zero
 
         // Reset accumulated scroll if changing direction
