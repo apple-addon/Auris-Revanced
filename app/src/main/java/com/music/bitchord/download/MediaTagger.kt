@@ -75,6 +75,9 @@ object MediaTagger {
      */
     private const val IN_MEMORY_TAG_LIMIT = 32L * 1024 * 1024
 
+    /** Left free on the phone beside the copy a file is finished in. */
+    private const val SPARE_BYTES = 64L * 1024 * 1024
+
     /**
      * Whether a file of [extension] gets tags at all.
      *
@@ -249,6 +252,10 @@ object MediaTagger {
             return
         }
 
+        // And an MP4 whose `moov` lies in front, which is every one a stream
+        // was saved as: see [Mp4OnDisk].
+        if (extension == "m4a" && tagMp4OnDisk(context, uri, track, plain, words, artwork)) return
+
         // What is left needs the whole file in memory: an MP4's `stco`
         // offsets move when the `moov` grows, so the file has to be reachable
         // from both ends at once.
@@ -418,6 +425,59 @@ object MediaTagger {
             if (!tagged) Log.w(TAG, "streaming webm tag failed for ${track.videoId}")
         }
     }
+
+    /**
+     * Tags an MP4 and gives it its index without holding it in memory. False leaves it to the general route, with the file
+     * untouched: the finished copy replaces it in one move.
+     */
+    private fun tagMp4OnDisk(
+        context: Context,
+        uri: Uri,
+        track: Song,
+        lyrics: String?,
+        wordLyrics: String?,
+        artwork: Artwork?,
+    ): Boolean {
+        val temp = File(context.cacheDir, "tagging-${track.videoId.hashCode()}-${System.nanoTime()}.m4a")
+        return runCatching {
+            // The copy stands beside the file for a moment.
+            if (context.cacheDir.usableSpace < fileSize(context, uri) + SPARE_BYTES) return false
+            val done = temp.outputStream().use { sink ->
+                withChannel(context, uri) { source ->
+                    Mp4OnDisk.rewrite(source, sink) { front ->
+                        Mp4Tagger.tag(
+                            front,
+                            track.title,
+                            track.artist,
+                            track.albumName,
+                            lyrics,
+                            artwork?.bytes,
+                            coverIsPng = false,
+                            wordLyrics = wordLyrics,
+                        )
+                    }
+                }
+            } ?: false
+            if (done) replaceWith(context, uri, temp)
+            done
+        }.onFailure {
+            Log.w(TAG, "m4a tag on disk failed for ${track.videoId}: ${it.message}")
+        }.getOrDefault(false).also { temp.delete() }
+    }
+
+    /** Saved before [Mp4OnDisk] and over the old limit: it cannot be jumped in and carries no lyrics. */
+    internal fun unfinished(context: Context, uri: Uri): Boolean =
+        fileSize(context, uri) > IN_MEMORY_TAG_LIMIT &&
+            runCatching { withChannel(context, uri) { Mp4OnDisk.unfinished(it) } }.getOrNull() == true
+
+    private fun <T> withChannel(context: Context, uri: Uri, use: (java.nio.channels.FileChannel) -> T): T? =
+        if (uri.scheme == "file") {
+            File(requireNotNull(uri.path)).inputStream().use { use(it.channel) }
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { opened ->
+                java.io.FileInputStream(opened.fileDescriptor).use { use(it.channel) }
+            }
+        }
 
     /** Move [temp] over whatever [uri] names, leaving nothing behind either way. */
     private fun replaceWith(context: Context, uri: Uri, temp: File) {

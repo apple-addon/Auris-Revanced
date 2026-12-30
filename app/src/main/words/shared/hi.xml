@@ -89,6 +89,7 @@
     <string name="more">और</string>
     <string name="next_in_queue">कतार में अगला</string>
     <string name="no_lyrics_for_track">इस ट्रैक के लिए कोई लिरिक्स नहीं हैं</string>
+    <string name="lyrics_need_connection">लिरिक्स के लिए इंटरनेट कनेक्शन चाहिए</string>
     <string name="try_other_lyrics_sources">लिरिक्स के दूसरे स्रोत आज़माएँ</string>
     <string name="now_playing">अभी चल रहा है</string>
     <string name="open_lyrics">बोल</string>

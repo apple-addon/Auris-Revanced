@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,9 @@ fun AurisSlider(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .height(44.dp)
+            // As the player's bars: a drag from the edge is not "Back".
+            .systemGestureExclusion(),
         enabled = enabled,
         steps = steps,
         valueRange = valueRange,

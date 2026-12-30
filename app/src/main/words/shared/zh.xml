@@ -64,6 +64,7 @@
     <string name="more">更多</string>
     <string name="next_in_queue">队列中的下一首</string>
     <string name="no_lyrics_for_track">此曲目没有歌词</string>
+    <string name="lyrics_need_connection">查看歌词需要连接互联网</string>
     <string name="try_other_lyrics_sources">尝试其他歌词来源</string>
     <string name="now_playing">正在播放</string>
     <string name="open_lyrics">歌词</string>

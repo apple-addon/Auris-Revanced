@@ -1,6 +1,7 @@
 package com.music.bitchord.download
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
@@ -394,12 +395,33 @@ object Downloads {
             restoreList(appContext)
         }
         queueScope.launch { keepLists(appContext) }
+        queueScope.launch { finishEarlierDownloads(appContext) }
         queueScope.launch { gate.collect { if (it == DownloadGate.OPEN) goOn(appContext) } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) = goOn(appContext)
             },
         )
+    }
+
+    /**
+     * Songs over 32 MB were saved without their lyrics and could not be jumped in ([Mp4OnDisk], 2026-12-30). Those on the
+     * phone are finished once, one after the other, when there is a connection to ask for the lyrics.
+     */
+    private suspend fun finishEarlierDownloads(context: Context) {
+        if (prefs.getBoolean(KEY_FINISHED, false)) return
+        awaitIndexReady()
+        delay(FINISH_AFTER_MS)
+        withContext(Dispatchers.IO) {
+            for (song in snapshotSongs()) {
+                val uri = Uri.parse(song.localUri ?: continue)
+                if (!MediaTagger.unfinished(context, uri)) continue
+                gate.first { it == DownloadGate.OPEN }
+                MediaTagger.embed(context, uri, song, "m4a", LyricsTag.forTrack(song), MediaTagger.artworkFor(context, song))
+                Log.d(TAG, "finished ${song.videoId}, saved before")
+            }
+            prefs.edit().putBoolean(KEY_FINISHED, true).apply()
+        }
     }
 
     /**
@@ -2228,6 +2250,10 @@ object Downloads {
     }
 
     private const val KEY_SAVED = "downloaded_tracks"
+    private const val KEY_FINISHED = "large_m4a_tagged"
+
+    /** Not while the app opens. */
+    private const val FINISH_AFTER_MS = 30_000L
 
     /** The tracks the listener deleted by hand; see [deletedByHand]. */
     private const val KEY_DELETED_BY_HAND = "deleted_by_hand"

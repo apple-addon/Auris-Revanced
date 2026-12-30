@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import android.os.Build
@@ -157,3 +158,5 @@ internal actual fun DrawScope.drawAppleBackdropFrame(
     }
     drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }
+
+internal actual fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier = systemGestureExclusion()

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.systemGestureExclusion
 import com.music.bitchord.ui.videoKeyHeld
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.KeptChoices
@@ -841,6 +842,7 @@ fun AppleHlsVideoPlayer(
                                         .background(Color.White.copy(alpha = 0.45f)),
                                 )
                                 Slider(
+                                    modifier = Modifier.systemGestureExclusion(),
                                     value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
                                     onValueChange = { f ->
                                         scrubbing = true

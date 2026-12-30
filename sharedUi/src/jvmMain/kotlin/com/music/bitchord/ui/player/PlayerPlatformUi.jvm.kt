@@ -148,3 +148,5 @@ internal actual fun DrawScope.drawAppleBackdropFrame(
     )
     drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = scrim * alpha))
 }
+
+internal actual fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier = this

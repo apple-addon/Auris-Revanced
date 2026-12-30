@@ -64,6 +64,7 @@
     <string name="more">Mehr</string>
     <string name="next_in_queue">Als Nächstes in der Warteschlange</string>
     <string name="no_lyrics_for_track">Keine Lyrics für diesen Titel</string>
+    <string name="lyrics_need_connection">Lyrics brauchen eine Internetverbindung</string>
     <string name="try_other_lyrics_sources">Andere Lyrics-Quellen versuchen</string>
     <string name="now_playing">Wird wiedergegeben</string>
     <string name="open_lyrics">Lyrics</string>

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.mutableIntStateOf
 import com.music.bitchord.ui.plainWords
@@ -375,6 +376,7 @@ private fun MusicVideoPreview(
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
             Slider(
+                modifier = Modifier.systemGestureExclusion(),
                 value = if (duration > 0L) {
                     (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
                 } else {

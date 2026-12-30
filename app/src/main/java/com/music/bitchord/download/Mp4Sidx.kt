@@ -42,6 +42,33 @@ object Mp4Sidx {
         val moofs = top.filter { it.type == "moof" }
         if (moofs.isEmpty() || moofs.first().offset < moov.end) return null
 
+        val track = track(bytes, moov) ?: return null
+        val fragments = moofs.map { moof ->
+            val samples = Mp4Boxes.samples(bytes, moof, track.id, track.duration, track.sampleSize) ?: return null
+            Fragment(moof.offset, moof.end, samples.sumOf { it.duration }, decodeTime(bytes, moof))
+        }
+        // A fragment runs until the next one starts, so whatever sits between a
+        // moof and the following one — its mdat, a `free` — is counted into it,
+        // and the last one runs to the end of the file.
+        fragments.forEachIndexed { i, f ->
+            f.end = fragments.getOrNull(i + 1)?.offset ?: bytes.size
+        }
+        val index = box(
+            track,
+            (fragments.first().offset - moov.end).toLong(),
+            fragments.first().decodeTime ?: 0L,
+            fragments.map { Span((it.end - it.offset).toLong(), it.ticks) },
+        ) ?: return null
+        return bytes.copyOf(moov.end) + index + bytes.copyOfRange(moov.end, bytes.size)
+    }
+
+    internal class Track(val id: Long, val timescale: Long, val duration: Long, val sampleSize: Long)
+
+    /** A fragment with all that lies up to the next, in bytes, and how long it plays. */
+    internal class Span(val bytes: Long, val ticks: Long)
+
+    /** The only track of a file in fragments; null for anything else. */
+    internal fun track(bytes: ByteArray, moov: Mp4Boxes.Box): Track? {
         val moovChildren = boxes(bytes, moov.content, moov.end)
         val mvex = moovChildren.firstOrNull { it.type == "mvex" } ?: return null
         val traks = moovChildren.filter { it.type == "trak" }
@@ -53,47 +80,42 @@ object Mp4Sidx {
         val trackId = readU32(bytes, tkhd.content + if (bytes[tkhd.content].toInt() == 1) 20 else 12)
         val trex = boxes(bytes, mvex.content, mvex.end)
             .firstOrNull { it.type == "trex" && readU32(bytes, it.content + 4) == trackId }
-        val trexDuration = trex?.let { readU32(bytes, it.content + 12) } ?: 0L
-        val trexSize = trex?.let { readU32(bytes, it.content + 16) } ?: 0L
+        return Track(
+            trackId,
+            timescale,
+            trex?.let { readU32(bytes, it.content + 12) } ?: 0L,
+            trex?.let { readU32(bytes, it.content + 16) } ?: 0L,
+        )
+    }
 
-        val fragments = moofs.map { moof ->
-            val samples = Mp4Boxes.samples(bytes, moof, trackId, trexDuration, trexSize) ?: return null
-            Fragment(moof.offset, moof.end, samples.sumOf { it.duration }, decodeTime(bytes, moof))
-        }
-        // A fragment runs until the next one starts, so whatever sits between a
-        // moof and the following one — its mdat, a `free` — is counted into it,
-        // and the last one runs to the end of the file.
-        fragments.forEachIndexed { i, f ->
-            f.end = fragments.getOrNull(i + 1)?.offset ?: bytes.size
-        }
-        if (fragments.any { it.ticks <= 0 || it.end - it.offset <= 0 }) return null
-
-        val sidxSize = 40 + 12 * fragments.size
-        // Measured from the end of the sidx, which sits where moov ended: the
-        // first moof moves by the sidx's own length and so does that anchor.
-        val firstOffset = (fragments.first().offset - moov.end).toLong()
-        val out = ByteArray(sidxSize)
-        writeU32(out, 0, sidxSize.toLong())
+    /**
+     * The `sidx` itself. [firstOffset] is measured from its own end, which sits where `moov` ended: the first `moof` moves by
+     * the index's length and so does that anchor.
+     */
+    internal fun box(track: Track, firstOffset: Long, decodeTime: Long, spans: List<Span>): ByteArray? {
+        // The count has sixteen bits, a reference's size thirty-one.
+        if (spans.isEmpty() || spans.size > 0xFFFF || spans.any { it.ticks <= 0 || it.bytes !in 1..0x7FFFFFFFL }) return null
+        val out = ByteArray(40 + 12 * spans.size)
+        writeU32(out, 0, out.size.toLong())
         "sidx".forEachIndexed { i, c -> out[4 + i] = c.code.toByte() }
         out[8] = 1 // version 1: 64-bit times and offset
-        writeU32(out, 12, trackId)
-        writeU32(out, 16, timescale)
-        writeU64(out, 20, fragments.first().decodeTime ?: 0L)
+        writeU32(out, 12, track.id)
+        writeU32(out, 16, track.timescale)
+        writeU64(out, 20, decodeTime)
         writeU64(out, 28, firstOffset)
-        out[38] = (fragments.size shr 8).toByte()
-        out[39] = fragments.size.toByte()
-        fragments.forEachIndexed { i, f ->
+        out[38] = (spans.size shr 8).toByte()
+        out[39] = spans.size.toByte()
+        spans.forEachIndexed { i, span ->
             val at = 40 + 12 * i
-            writeU32(out, at, (f.end - f.offset).toLong())
-            writeU32(out, at + 4, f.ticks)
+            writeU32(out, at, span.bytes)
+            writeU32(out, at + 4, span.ticks)
             // starts_with_SAP, SAP type 1: every audio frame is a sync sample.
             writeU32(out, at + 8, 0x90000000L)
         }
-
-        return bytes.copyOf(moov.end) + out + bytes.copyOfRange(moov.end, bytes.size)
+        return out
     }
 
-    private fun decodeTime(bytes: ByteArray, moof: Mp4Boxes.Box): Long? {
+    internal fun decodeTime(bytes: ByteArray, moof: Mp4Boxes.Box): Long? {
         val traf = child(bytes, moof, "traf") ?: return null
         val tfdt = child(bytes, traf, "tfdt") ?: return null
         return if (bytes[tfdt.content].toInt() == 1) readU64(bytes, tfdt.content + 4) else readU32(bytes, tfdt.content + 4)

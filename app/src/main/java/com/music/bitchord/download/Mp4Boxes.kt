@@ -63,6 +63,35 @@ internal object Mp4Boxes {
         for (i in 0 until 8) b[off + i] = ((value shr (8 * (7 - i))) and 0xFF).toByte()
     }
 
+    /** How long the track [trackId] plays in a `moof`, from the `moof` alone; null as in [samples]. */
+    fun duration(bytes: ByteArray, moof: Box, trackId: Long, trexDuration: Long): Long? {
+        var ticks = 0L
+        for (traf in boxes(bytes, moof.content, moof.end).filter { it.type == "traf" }) {
+            val parts = boxes(bytes, traf.content, traf.end)
+            val tfhd = parts.firstOrNull { it.type == "tfhd" } ?: continue
+            if (readU32(bytes, tfhd.content + 4) != trackId) continue
+            val tf = flags(bytes, tfhd)
+            if (tf and 0x1 != 0) return null
+            val each = if (tf and 0x8 != 0) readU32(bytes, tfhd.content + 8 + if (tf and 0x2 != 0) 4 else 0) else trexDuration
+            for (trun in parts.filter { it.type == "trun" }) {
+                val f = flags(bytes, trun)
+                val count = readU32(bytes, trun.content + 4)
+                if (f and 0x100 == 0) {
+                    ticks += count * each
+                    continue
+                }
+                val step = 4 * listOf(0x100, 0x200, 0x400, 0x800).count { f and it != 0 }
+                var at = trun.content + 8 + (if (f and 0x1 != 0) 4 else 0) + (if (f and 0x4 != 0) 4 else 0)
+                if (at + count * step > trun.end) return null
+                repeat(count.toInt()) {
+                    ticks += readU32(bytes, at)
+                    at += step
+                }
+            }
+        }
+        return ticks
+    }
+
     /**
      * One track's samples within a `moof`: where each sits in the segment and
      * how long it lasts. Only the track [trackId] is read; a `base_data_offset`

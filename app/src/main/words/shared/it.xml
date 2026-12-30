@@ -64,6 +64,7 @@
     <string name="more">Altro</string>
     <string name="next_in_queue">Prossimo in coda</string>
     <string name="no_lyrics_for_track">Nessun testo per questo brano</string>
+    <string name="lyrics_need_connection">Per i testi serve una connessione a Internet</string>
     <string name="try_other_lyrics_sources">Prova altre fonti di testi</string>
     <string name="now_playing">In riproduzione</string>
     <string name="open_lyrics">Testo</string>

@@ -2738,6 +2738,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _lyricsChecked.value = false
+        com.music.bitchord.ui.player.LyricsAnswer.missing = false
         lyricsJob = viewModelScope.launch {
             // The file first, and without the duration gate below: a length is
             // only needed to *match* a track against a stranger's database, and
@@ -2774,14 +2775,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // for as long as the song is this one. The page says "none" only after a while.
             var tries = 0
             while (found == null && unanswered && tries < LYRICS_ASKED_AGAIN_MAX) {
-                if (tries == LYRICS_TRIES_WAITED_FOR) _lyricsChecked.value = true
-                delay(lyricsAskedAgainAfterMs(tries++))
+                val offline = AppSettings.effectiveOffline.value
+                if (offline || tries >= LYRICS_TRIES_WAITED_FOR) {
+                    com.music.bitchord.ui.player.LyricsAnswer.missing = true
+                    _lyricsChecked.value = true
+                }
+                // Without a connection there is nobody to ask: the next try comes with it, however long that takes.
+                if (offline) AppSettings.effectiveOffline.first { !it } else delay(lyricsAskedAgainAfterMs(tries++))
                 unanswered = false
                 found = ask()
             }
             val selected = selectedLyricsSource?.let(lyricsProviderResults::get) ?: found
             _lyrics.value = selected?.lines
             _lyricsSource.value = selected?.source
+            com.music.bitchord.ui.player.LyricsAnswer.missing = selected == null && unanswered
             _lyricsChecked.value = true
             com.music.bitchord.data.TransitionLog.note {
                 "lyrics " + (selected?.let { "in, ${it.lines.size} lines from ${it.source}" } ?: "not found") +

@@ -64,6 +64,7 @@
     <string name="more">Plus</string>
     <string name="next_in_queue">Suivant dans la file d’attente</string>
     <string name="no_lyrics_for_track">Aucune parole pour ce titre</string>
+    <string name="lyrics_need_connection">Les paroles nécessitent une connexion Internet</string>
     <string name="try_other_lyrics_sources">Essayer d’autres sources de paroles</string>
     <string name="now_playing">Lecture en cours</string>
     <string name="open_lyrics">Paroles</string>

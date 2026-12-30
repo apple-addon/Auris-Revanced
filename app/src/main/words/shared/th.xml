@@ -64,6 +64,7 @@
     <string name="more">เพิ่มเติม</string>
     <string name="next_in_queue">ถัดไปในคิว</string>
     <string name="no_lyrics_for_track">ไม่มีเนื้อเพลงสำหรับแทร็กนี้</string>
+    <string name="lyrics_need_connection">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดูเนื้อเพลง</string>
     <string name="try_other_lyrics_sources">ลองแหล่งเนื้อเพลงอื่น</string>
     <string name="now_playing">กำลังเล่น</string>
     <string name="open_lyrics">เนื้อเพลง</string>

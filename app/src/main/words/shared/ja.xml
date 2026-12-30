@@ -64,6 +64,7 @@
     <string name="more">その他</string>
     <string name="next_in_queue">キューの次の曲</string>
     <string name="no_lyrics_for_track">この曲の歌詞はありません</string>
+    <string name="lyrics_need_connection">歌詞の表示にはインターネット接続が必要です</string>
     <string name="try_other_lyrics_sources">ほかの歌詞ソースを試す</string>
     <string name="now_playing">再生中</string>
     <string name="open_lyrics">歌詞</string>

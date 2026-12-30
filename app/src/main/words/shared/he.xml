@@ -64,6 +64,7 @@
     <string name="more">עוד</string>
     <string name="next_in_queue">הבא בתור</string>
     <string name="no_lyrics_for_track">אין מילים לשיר הזה</string>
+    <string name="lyrics_need_connection">כדי לראות מילים צריך חיבור לאינטרנט</string>
     <string name="try_other_lyrics_sources">ניסיון מקורות מילים אחרים</string>
     <string name="now_playing">מתנגן עכשיו</string>
     <string name="open_lyrics">מילים</string>

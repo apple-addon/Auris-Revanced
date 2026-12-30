@@ -1813,7 +1813,7 @@ internal fun LyricsPanel(
         } else {
             Box(empty, contentAlignment = Alignment.Center) {
                 Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
+                    text = noLyricsWords(),
                     style = MaterialTheme.typography.titleMedium,
                     // The panel's ink, like every other word in it: a message
                     // that says there are no lyrics is part of the panel, and it
