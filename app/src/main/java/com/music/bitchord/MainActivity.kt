@@ -7683,7 +7683,13 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
             showField = true,
             title = stringResource(R.string.search),
             onExitSearch = pageActions.onLeaveSearch,
-            searchTopPadding = topWindowInset() + 8.dp,
+            // Level with the menu's button where there is one.
+            searchTopPadding = topWindowInset() + if (com.music.bitchord.ui.components.LocalBigScreen.current) {
+                com.music.bitchord.ui.components.topButtonsDrop() +
+                    (com.music.bitchord.ui.components.TopBarContentHeight - com.music.bitchord.ui.components.AppleTokens.SearchFieldHeight) / 2
+            } else {
+                8.dp
+            },
             appleTabs = false,
             // The settings page's own two-state selector, so the
             // app has one look for "pick one of these".

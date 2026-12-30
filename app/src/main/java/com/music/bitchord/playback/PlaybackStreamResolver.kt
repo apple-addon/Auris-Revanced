@@ -177,6 +177,7 @@ internal class PlaybackStreamResolver(
         val fullMediaId = mediaIdIn(dataSpec.uri)
         val trackParam = dataSpec.uri.getQueryParameter("t")
         val configId = dataSpec.uri.getQueryParameter("s")
+        val version = AudioCache.renditionOf(dataSpec)
         if (!directYouTube) {
             // An upgraded item carries a marker and its stream has
             // already been found — see [QualityUpgrade]. Answered
@@ -228,7 +229,8 @@ internal class PlaybackStreamResolver(
             // YouTube branch holds it: the cache entry is shared by
             // every writer, and two servers' bytes at the same
             // offsets are two different files.
-            val pinned = fullMediaId?.let { StreamChoice.of(it) }
+            // While a song goes from one version to the other two players read it, each its own file.
+            val pinned = fullMediaId?.let { StreamChoice.of(it, version) }
                 ?.takeIf { serving ->
                     // A source turned off after the pin was made does
                     // not get to keep serving: "Off" has to mean off
@@ -237,8 +239,6 @@ internal class PlaybackStreamResolver(
                         SourceRegistry.active().any { it.configId == id }
                     } ?: true
                 }
-                // While a song goes from one version to the other two players read it, each its own file.
-                ?.takeIf { it.format.isDolbyAtmos == AudioCache.wantsDolby(dataSpec.uri) }
             if (pinned != null) {
                 val pinnedName = pinned.sourceConfigId
                     ?.let { SourceRegistry.config(it)?.displayName }
@@ -264,10 +264,10 @@ internal class PlaybackStreamResolver(
                     } else if (com.music.bitchord.data.sources.addon.SongOpening.isOfThePlayer(dataSpec)) {
                         // Heard from its first byte, now: address and beginning in one answer.
                         kotlinx.coroutines.withContext(com.music.bitchord.data.sources.addon.SongOpening.Starting) {
-                            SourceResolver.resolve(AudioCache.withHeldRendition(dataSpec.uri))
+                            SourceResolver.resolve(AudioCache.withItsRendition(dataSpec))
                         }
                     } else {
-                        SourceResolver.resolve(AudioCache.withHeldRendition(dataSpec.uri))
+                        SourceResolver.resolve(AudioCache.withItsRendition(dataSpec))
                     }
                 }
             }
@@ -288,7 +288,7 @@ internal class PlaybackStreamResolver(
         val serving = if (directYouTube || fullMediaId == null) {
             stream
         } else {
-            pinOrPinned(fullMediaId, stream, substituted = true)
+            pinOrPinned(fullMediaId, stream, substituted = true, version = version)
         }
         val sourceName = if (directYouTube) {
             "YouTube"
@@ -734,11 +734,11 @@ internal class PlaybackStreamResolver(
         videoId: String,
         stream: SourceStream,
         substituted: Boolean,
+        version: String? = null,
     ): SourceStream {
-        if (StreamChoice.remember(videoId, stream, substituted)) return stream
-        val pinned = StreamChoice.of(videoId) ?: return stream
-        // The song's other version, for the player beside this one.
-        if (pinned.format.isDolbyAtmos != stream.format.isDolbyAtmos) return stream
+        if (StreamChoice.remember(videoId, stream, substituted, version)) return stream
+        // None for the song's other version, which the player beside this one reads.
+        val pinned = StreamChoice.of(videoId, version) ?: return stream
         TrackLog.d(
             "BitChord",
             "$videoId is already pinned; serving the pin rather than a second server's answer",

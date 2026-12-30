@@ -392,6 +392,9 @@ fun AudioPipelineDialog(
                 ),
             )
 
+            // The sink judges what the decoder hands it; a decoder asked for 16 bits of a 24-bit song has lost them before.
+            val depthLoss = AudioFidelity.depthLoss(sourceDepth, outputDepth)
+
             FidelitySummary(fidelity)
 
             PipelineRule()
@@ -472,7 +475,7 @@ fun AudioPipelineDialog(
                 rawDsdOutput -> "Packed DSD unchanged; no PCM resampling or DSP"
                 dsdRateHz != null -> "DSD to PCM, full band below the cutoff"
                 inRate == null || outRate == null -> "—"
-                isPassthrough -> "Passthrough — zero bits changed"
+                isPassthrough -> "Passthrough — no resampling"
                 liveResampler != null && liveResampler.startsWith("SoX") -> "Live SoX VHQ"
                 else -> "Resampled"
             }
@@ -560,8 +563,8 @@ fun AudioPipelineDialog(
                     bitExactVerdict(
                         dsd = dsdRateHz != null,
                         rawDsdOutput = rawDsdOutput,
-                        outputExact = outputStatus.outputExact,
-                        outputExactDetail = outputStatus.outputExactDetail,
+                        outputExact = outputStatus.outputExact && depthLoss == null,
+                        outputExactDetail = depthLoss ?: outputStatus.outputExactDetail,
                         eqActive = effectsActive,
                         dspBypassed = outputStatus.dspBypassed,
                         mixerBitPerfect = outputStatus.bitPerfectMixer?.active == true ||

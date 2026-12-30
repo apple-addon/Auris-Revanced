@@ -184,7 +184,7 @@ object SourceResolver {
         "lossless" -> StreamRequest.Lossless
         "best" -> StreamRequest.Best
         "low" -> StreamRequest.Capped(AudioQuality.LOW.maxKbps)
-        else -> null
+        else -> rendition?.takeIf { it.startsWith("capped") }?.removePrefix("capped")?.toIntOrNull()?.let { StreamRequest.Capped(it) }
     }
 
     /**

@@ -2879,7 +2879,7 @@ private fun AppleReleaseHeader(
         ?: if (isPlaylist) "" else songs.firstOrNull()?.artist.orEmpty()
     val count = page.trackCount ?: trackCount
     val duration = page.durationMs?.let { appleDuration(it) }
-        ?: songs.playtime()
+        ?: songs.playtime(count)
     val year = page.releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) }
     val albumMeta = listOfNotNull(
         page.genre,
@@ -3823,7 +3823,7 @@ private fun ReleaseHeader(
     onArtistClick: (String, String) -> Unit,
     onToggleLibrary: (() -> Unit)?,
 ) {
-    val (credit, meta) = page.headerLines(trackCount, songs.playtime())
+    val (credit, meta) = page.headerLines(trackCount, songs.playtime(maxOf(trackCount, songs.size)))
     // Every row on a release carries the same credit — see [pageCredit] — so
     // the first one speaks for the whole page, the same source the rows'
     // own long-press "Open artist" already reads from.
@@ -5983,15 +5983,18 @@ private fun BrowseType.localizedLabel(): String? = when (this) {
     }
 
 /**
- * How long the page plays for — "41 min", "1h 25m" — summed over the rows
- * on it, or null when none of them carry a duration. A playlist still filling
- * in counts up with it, so the figure is never ahead of the list it sits over.
+ * How long the page of [total] songs plays for — "41 min", "1h 25m" — summed over the rows on it. Nothing while
+ * more than a few of them are without a time: a playlist from Spotify said "57 tracks, 1 hr 43 min" for as long as
+ * its songs were being looked up, and 4 hr 19 min after it (2026-12-30).
  */
 @Composable
-private fun List<Song>.playtime(): String? {
+private fun List<Song>.playtime(total: Int): String? {
     val minutes = (sumOf { it.durationMillis() } / 60_000).toInt()
-    return if (minutes <= 0) null else durationText(LocalContext.current, minutes)
+    return if (minutes <= 0 || !timesKnown(count { it.durationMillis() > 0 }, total)) null else durationText(LocalContext.current, minutes)
 }
+
+/** One song in twenty may be without a time for good. */
+internal fun timesKnown(known: Int, total: Int): Boolean = known * 20 >= total * 19
 
 
 /**

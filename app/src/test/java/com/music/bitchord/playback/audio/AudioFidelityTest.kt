@@ -218,4 +218,13 @@ class AudioFidelityTest {
 
         assertTrue(result.deductions.any { it.label.contains("depth") })
     }
+
+    /** Perfect Bit Perfect on the phone's own speaker said "Bit-exact: Yes" for a 24-bit song sent out as 16-bit (2026-12-30). */
+    @Test
+    fun `a narrower output is a loss, whatever the sink says of what it was handed`() {
+        assertEquals("24-bit song, 16-bit output", AudioFidelity.depthLoss(24, 16))
+        assertEquals(null, AudioFidelity.depthLoss(16, 16))
+        assertEquals(null, AudioFidelity.depthLoss(24, 32))
+        assertEquals(null, AudioFidelity.depthLoss(null, 16))
+    }
 }

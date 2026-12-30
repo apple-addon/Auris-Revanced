@@ -93,4 +93,22 @@ class AudioModePolicyTest {
         )
         assertFalse(off.followTrackSampleRate)
     }
+
+    /** The page went on showing the mark "Bit Perfect" after its switch was off (2026-12-30). */
+    @Test
+    fun `leaving Bit Perfect leaves nothing of it switched on`() {
+        val before = AppSettings.audioEngineMode.value
+        val state = AppSettings.audiophileAudioState.value
+        try {
+            AppSettings.setAudioEngineMode(AudioEngineMode.PURE_BIT_PERFECT)
+            assertTrue(AppSettings.audiophileAudioState.value.bitPerfect.perfectBitPerfectEnabled)
+            AppSettings.setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER)
+            assertFalse(AppSettings.audiophileAudioState.value.bitPerfect.perfectBitPerfectEnabled)
+            assertTrue(AppSettings.audiophileAudioState.value.qualityOptionsEnabled)
+        } finally {
+            AppSettings.setAudioEngineMode(before)
+            // The one state of the app, which the tests after this one read too.
+            AppSettings.audiophileAudioState.value = state
+        }
+    }
 }

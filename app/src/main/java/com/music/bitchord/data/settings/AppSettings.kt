@@ -2887,14 +2887,26 @@ object AppSettings {
         bitPerfect.value = derived.bitPerfectLegacy
         qualityOptions.value = derived.qualityOptionsActive
         preferUsbDac.value = derived.bitPerfectLegacy
-        if (mode == AudioEngineMode.UNIFIED_MASTER && ::prefs.isInitialized && prefs.contains(KEY_FOLLOW_TRACK_OWN)) {
+        if (mode == AudioEngineMode.UNIFIED_MASTER) {
+            val now = audiophileAudioState.value
             // Out of Bit Perfect: the listener's own answer again. The mode's "on" used to stay
             // behind, and a 96 kHz song then went out at the highest rate on the output's list, 48.
-            val own = prefs.getBoolean(KEY_FOLLOW_TRACK_OWN, false)
-            val back = audiophileAudioState.value.let { it.copy(bitPerfect = it.bitPerfect.copy(followTrackSampleRate = own)) }
-            prefs.edit().remove(KEY_FOLLOW_TRACK_OWN)
-                .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(back)).apply()
-            audiophileAudioState.value = back
+            val kept = ::prefs.isInitialized && prefs.contains(KEY_FOLLOW_TRACK_OWN)
+            val back = now.copy(
+                qualityOptionsEnabled = derived.qualityOptionsActive,
+                bitPerfect = now.bitPerfect.copy(
+                    // Left on, the page went on showing the mark "Bit Perfect" (2026-12-30).
+                    perfectBitPerfectEnabled = false,
+                    followTrackSampleRate = if (kept) prefs.getBoolean(KEY_FOLLOW_TRACK_OWN, false) else now.bitPerfect.followTrackSampleRate,
+                ),
+            )
+            if (kept || back != now) {
+                if (::prefs.isInitialized) {
+                    prefs.edit().remove(KEY_FOLLOW_TRACK_OWN)
+                        .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(back)).apply()
+                }
+                audiophileAudioState.value = back
+            }
         }
         if (mode == AudioEngineMode.PURE_BIT_PERFECT) {
             if (::prefs.isInitialized && !prefs.contains(KEY_FOLLOW_TRACK_OWN)) {

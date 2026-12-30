@@ -127,4 +127,13 @@ class StreamChoiceTest {
         assertFalse(StreamChoice.isAwaitingPreparation("track-7"))
         assertNull(StreamChoice.of("track-7"))
     }
+
+    @Test
+    fun `a pin serves the version it was made for and no other`() {
+        StreamChoice.remember("track-versions", stream("low.example"), substituted = true, version = "low")
+        assertEquals(stream("low.example"), StreamChoice.of("track-versions", "low"))
+        assertNull(StreamChoice.of("track-versions", "lossless"))
+        assertEquals(stream("low.example"), StreamChoice.of("track-versions"))
+        StreamChoice.forget("track-versions")
+    }
 }

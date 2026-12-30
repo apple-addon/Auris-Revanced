@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.update
  */
 object StreamChoice {
 
-    private class Choice(val stream: SourceStream, val at: Long, val substituted: Boolean)
+    private class Choice(val stream: SourceStream, val at: Long, val substituted: Boolean, val version: String?)
 
     private val chosen = ConcurrentHashMap<String, Choice>()
 
@@ -61,15 +61,20 @@ object StreamChoice {
      * for it — or the last one was long enough ago that its URL is no longer
      * worth trusting.
      */
-    fun of(videoId: String): SourceStream? {
+    fun of(videoId: String): SourceStream? = held(videoId)?.stream
+
+    private fun held(videoId: String): Choice? {
         val choice = chosen[videoId] ?: return null
         if (SystemClock.elapsedRealtime() - choice.at > TTL_MS) {
             // By value: a fresh pin made since the read above is not this one.
             chosen.remove(videoId, choice)
             return null
         }
-        return choice.stream
+        return choice
     }
+
+    /** [of], when it is the [version] asked for: each version of a song is a cache file, and an address, of its own. */
+    fun of(videoId: String, version: String?): SourceStream? = held(videoId)?.takeIf { it.version == version }?.stream
 
     /**
      * Records [stream] as the one copy of [videoId] this play is reading.
@@ -98,7 +103,7 @@ object StreamChoice {
      *   that fails has not.
      * @return whether this pin became the one in force.
      */
-    fun remember(videoId: String, stream: SourceStream, substituted: Boolean): Boolean {
+    fun remember(videoId: String, stream: SourceStream, substituted: Boolean, version: String? = null): Boolean {
         val now = SystemClock.elapsedRealtime()
         val existing = chosen[videoId]
         if (existing != null && now - existing.at <= TTL_MS) {
@@ -136,7 +141,7 @@ object StreamChoice {
                 current
             } else {
                 won = true
-                Choice(stream, now, substituted)
+                Choice(stream, now, substituted, version)
             }
         }
         if (!won) return false

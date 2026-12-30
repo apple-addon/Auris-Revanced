@@ -130,6 +130,20 @@ class SearchPresentationTest {
     }
 
     @Test
+    fun `an artist whose songs were found beats an album of the same name`() {
+        val band = browse("Coldplay", BrowseType.ARTIST)
+        val album = browse("Coldplay", BrowseType.ALBUM)
+        val songs = listOf("Yellow", "Paradise", "Clocks").map { SearchResult.Track(song(it).copy(artist = "Coldplay")) }
+
+        val found = searchPresentation(songs + album + band, SearchFilter.ALL, query = "coldplay")
+        assertEquals(listOf<SearchResult>(band), found.sections.first().rows)
+
+        // Somebody else's songs: the name is all the artist has.
+        val others = songs.map { SearchResult.Track(it.song.copy(artist = "Adele")) }
+        assertEquals(listOf<SearchResult>(album), searchPresentation(others + album + band, SearchFilter.ALL, query = "coldplay").sections.first().rows)
+    }
+
+    @Test
     fun `an artist is promoted only when nothing else has the name`() {
         val tribute = browse("Blinding Lights", BrowseType.ARTIST)
         val single = browse("Blinding Lights", BrowseType.ALBUM)

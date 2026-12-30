@@ -434,7 +434,9 @@ fun SearchScreen(
                         } else {
                             stringResource(Res.string.search_hint)
                         },
-                        modifier = Modifier.padding(
+                        // On a tablet's window the menu's button stands at the head of the page: it covered the field's
+                        // own arrow back (2026-12-30).
+                        modifier = (if (exitSearch != null) Modifier.besideMenuButton() else Modifier).padding(
                             start = PAGE_GUTTER,
                             end = PAGE_GUTTER,
                             bottom = if (exitSearch != null) 8.dp else 4.dp,
@@ -739,7 +741,8 @@ private const val APPLE_MUSIC_VIDEO_PREFIX = "apple:mv:"
  * The one row named exactly what was typed, in the order Apple weighs them:
  * the song of that name first, then a playlist, album or station, and an
  * artist last — a query that is a song title also matches the tribute acts
- * named after it, and those are never what was meant. Each kind keeps the
+ * named after it, and those are never what was meant; an artist whose songs
+ * the search found is, and comes first. Each kind keeps the
  * catalogue's own ranking, so the first match of a kind is its best one.
  * Nothing is promoted when the promoted song at the top already is that match.
  */
@@ -751,12 +754,20 @@ internal fun exactTopResult(
     val key = searchMatchKey(query)
     if (key.isEmpty()) return null
     if (topResult != null && searchMatchKey(topResult.song.title) == key) return null
-    rows.firstOrNull { it is SearchResult.Track && searchMatchKey(it.song.title) == key }?.let { return it }
     val named = rows.filterIsInstance<SearchResult.Browse>().filter {
         it.item.type != BrowseType.PODCAST && searchMatchKey(it.item.title) == key
     }
+    // Most of the songs found are theirs: "Coldplay" is the band, not somebody's album of that name (2026-12-30).
+    named.firstOrNull { it.item.type == BrowseType.ARTIST }?.let { artist ->
+        val songs = rows.filterIsInstance<SearchResult.Track>().take(SONGS_ASKED)
+        if (songs.count { key in searchMatchKey(it.song.artist) } * 2 > songs.size) return artist
+    }
+    rows.firstOrNull { it is SearchResult.Track && searchMatchKey(it.song.title) == key }?.let { return it }
     return named.firstOrNull { it.item.type != BrowseType.ARTIST } ?: named.firstOrNull()
 }
+
+/** The songs asked whose they are. */
+private const val SONGS_ASKED = 6
 
 /** Case, accents' spacing and punctuation do not decide whether a title is what was typed. */
 internal fun searchMatchKey(text: String): String =

@@ -27,9 +27,6 @@ internal class RenditionTagHold(
     /** The tag [base] was opened as, or null if it has not been. */
     fun of(base: String): String? = held[base]
 
-    /** [of], only when the setting now asks for a different rendition. */
-    fun differing(base: String): String? = held[base]?.takeIf { it != currentTag() }
-
     /** Lets go of every track outside [kept] held to a tag the setting no longer asks for. */
     fun release(kept: Set<String>): Set<String> {
         if (held.isEmpty()) return emptySet()

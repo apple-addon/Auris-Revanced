@@ -87,6 +87,10 @@ object AudioFidelity {
 
     private const val EQUALIZER_POINTS = 8
 
+    /** What a song loses when the output is narrower than it, in words; null when nothing is, or it is not known. */
+    fun depthLoss(sourceBits: Int?, outputBits: Int?): String? =
+        if (sourceBits != null && outputBits != null && outputBits < sourceBits) "$sourceBits-bit song, $outputBits-bit output" else null
+
     fun assess(inputs: Inputs): Assessment {
         val deductions = mutableListOf<Deduction>()
 

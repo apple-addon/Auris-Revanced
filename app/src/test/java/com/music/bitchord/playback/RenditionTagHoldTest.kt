@@ -16,9 +16,7 @@ class RenditionTagHoldTest {
         assertEquals("lossless", hold.tagFor("src|1"))
         tag = "best"
         assertEquals("lossless", hold.tagFor("src|1"))
-        assertEquals("lossless", hold.differing("src|1"))
         assertEquals("best", hold.tagFor("src|2"))
-        assertNull(hold.differing("src|2"))
     }
 
     @Test
@@ -45,6 +43,7 @@ class RenditionTagHoldTest {
     @Test
     fun `explicit rendition tags resolve back to stream requests`() {
         assertEquals(StreamRequest.Atmos, SourceResolver.renditionRequest("atmos"))
+        assertEquals(StreamRequest.Capped(160), SourceResolver.renditionRequest(StreamRequest.Capped(160).renditionTag))
         assertEquals(StreamRequest.Lossless, SourceResolver.renditionRequest("lossless"))
         assertEquals(StreamRequest.HiRes, SourceResolver.renditionRequest("hires"))
         assertEquals(StreamRequest.Best, SourceResolver.renditionRequest("best"))
@@ -84,9 +83,29 @@ class RenditionTagHoldTest {
     }
 
     @Test
-    fun `the kept copy is held and spelled out for the resolver`() {
+    fun `the kept copy is held`() {
         val hold = RenditionTagHold(keptTag = { _, _ -> "lossless" }) { "best" }
         assertEquals("lossless", hold.tagFor("src|1"))
-        assertEquals("lossless", hold.differing("src|1"))
+    }
+
+    /** A song begun in low quality and upgraded played the wrong version after a tap on the badge, or broke (2026-12-30). */
+    @Test
+    fun `an upgraded song that is switched to Dolby gets a file of its own`() {
+        val upgraded = "s=src&t=1&n=Song&q=hifi-2"
+        assertEquals("s=src&t=1&n=Song&rend=atmos", queryWithRendition(upgraded, "atmos"))
+        assertEquals("s=src&t=1&n=Song&rend=lossless", queryWithRendition("s=src&t=1&n=Song&rend=atmos", "lossless"))
+        assertEquals("s=src&t=1&n=Song", queryWithRendition("s=src&t=1&n=Song&rend=atmos", null))
+        assertNull(queryWithRendition("rend=atmos", null))
+        // YouTube's own upload, chosen by hand, stays what it is.
+        assertEquals("v=1&q=original&rend=lossless", queryWithRendition("v=1&q=original", "lossless"))
+    }
+
+    @Test
+    fun `what is fetched is the version the file stands for`() {
+        assertEquals("lossless", renditionOfKey("src|1", "src|1"))
+        assertEquals("atmos", renditionOfKey("src|1#atmos", "src|1"))
+        assertEquals("low", renditionOfKey("src|1#low", "src|1"))
+        assertEquals("lossless", renditionOfKey("src|1#hifi-3", "src|1"))
+        assertNull(renditionOfKey("src|12#low", "src|1"))
     }
 }

@@ -569,14 +569,19 @@ object AudioCache {
         return length > 0 && cache.getCachedLength(key, 0, length) >= length
     }
 
+    /** The version of its song that [spec] is read as: the one its cache file stands for. Null for anything but a source's song. */
+    fun renditionOf(spec: DataSpec): String? =
+        sourceBaseKey(spec.uri)?.let { base -> renditionOfKey(spec.key ?: cacheKeyOf(spec.uri), base) }
+
     /**
-     * [uri] with the rendition its track is held to spelled out, when that is
-     * no longer what the setting asks for; otherwise [uri] itself.
+     * [spec]'s address with the version its cache file stands for spelled out, when the address and the setting
+     * would ask for another by now; otherwise the address itself.
      */
-    fun withHeldRendition(uri: Uri): Uri {
-        if (uri.getQueryParameter("rend") != null) return uri
-        val held = sourceBaseKey(uri)?.let(renditions::differing) ?: return uri
-        return uri.buildUpon().appendQueryParameter("rend", held).build()
+    fun withItsRendition(spec: DataSpec): Uri {
+        val uri = spec.uri
+        val version = renditionOf(spec) ?: return uri
+        if (version == (uri.getQueryParameter("rend") ?: SourceResolver.requestForNow().renditionTag)) return uri
+        return uri.buildUpon().encodedQuery(queryWithRendition(uri.encodedQuery, version)).build()
     }
 
     /**
@@ -3291,9 +3296,6 @@ object AudioCache {
 
     /** The cache key [uri] itself resolves to right now — the rendition the player is using. */
     fun cacheKeyOf(uri: Uri): String = keyFactory.buildCacheKey(DataSpec(uri))
-
-    /** Whether [uri] asks for a song's Dolby version: another file than its lossless one. */
-    fun wantsDolby(uri: Uri): Boolean = cacheKeyOf(uri).endsWith("#atmos")
 
     private fun renditionFor(key: String): Rendition? {
         val contentLength =

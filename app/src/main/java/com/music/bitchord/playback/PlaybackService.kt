@@ -6091,22 +6091,16 @@ class PlaybackService : MediaLibraryService() {
         }
         if (target == "atmos") atmosFallbackAttempted = false
         if (uri.getQueryParameter("rend") == target) return
-        // Uri.Builder has no remove; replace the whole query with every
-        // parameter except the old rendition, then the new one.
-        val kept = uri.encodedQuery.orEmpty()
-            .split('&')
-            .filterNot { it.substringBefore('=') == "rend" }
         val mediaId = item.mediaId
         if (target == "atmos") {
             val mime = active.audioFormat?.sampleMimeType
+            // Not an upgrade's file: its stream is forgotten below, and nothing could fill the rest of it.
             losslessBeforeAtmos = (mediaId to uri)
-                .takeIf { mime == MimeTypes.AUDIO_FLAC || mime == MimeTypes.AUDIO_ALAC }
+                .takeIf { (mime == MimeTypes.AUDIO_FLAC || mime == MimeTypes.AUDIO_ALAC) && QualityUpgrade.cacheTag(uri) == null }
         }
         val switchedUri = losslessBeforeAtmos
             ?.takeIf { target == "lossless" && it.first == mediaId }?.second
-            ?: uri.buildUpon()
-                .encodedQuery((kept + "rend=$target").joinToString("&"))
-                .build()
+            ?: uri.buildUpon().encodedQuery(queryWithRendition(uri.encodedQuery, target)).build()
         val switched = item.buildUpon().setUri(switchedUri).build()
         // Both pins are keyed by media id and outlive a rendition change. Left
         // alone they would hand the new item the old mix's URL.
@@ -6428,12 +6422,7 @@ class PlaybackService : MediaLibraryService() {
         // refuses while a fade/crossfade is active or another switch is still
         // in flight, and in that state the failed Atmos item was simply
         // retried until the recovery budget ran out.
-        val kept = uri.encodedQuery.orEmpty()
-            .split('&')
-            .filterNot { it.substringBefore('=') == "rend" }
-        val switchedUri = uri.buildUpon()
-            .encodedQuery((kept + "rend=lossless").joinToString("&"))
-            .build()
+        val switchedUri = uri.buildUpon().encodedQuery(queryWithRendition(uri.encodedQuery, "lossless")).build()
         val switched = item.buildUpon().setUri(switchedUri).build()
         TrackLog.w(
             "ATMOS",
@@ -8341,7 +8330,12 @@ class PlaybackService : MediaLibraryService() {
         val active = player ?: return@buildSet
         active.currentMediaItem?.mediaId?.let(::add)
         val next = active.nextMediaItemIndex
-        if (next != C.INDEX_UNSET && next < active.mediaItemCount) add(active.getMediaItemAt(next).mediaId)
+        if (next != C.INDEX_UNSET && next < active.mediaItemCount) {
+            // A player begins with the next song once this one is loaded to its end, and not before.
+            val begun = !active.currentTimeline.getWindow(next, Timeline.Window()).isPlaceholder ||
+                active.duration <= 0 || active.bufferedPosition > active.duration - NEXT_BEGINS_MS
+            if (begun) add(active.getMediaItemAt(next).mediaId)
+        }
         spare?.currentMediaItem?.mediaId?.let(::add)
     }
 
@@ -8380,9 +8374,7 @@ class PlaybackService : MediaLibraryService() {
                 val item = active.getMediaItemAt(index)
                 val uri = item.localConfiguration?.uri ?: continue
                 if (item.mediaId in open || !uri.isHierarchical || uri.getQueryParameter("rend") == null) continue
-                val kept = uri.encodedQuery.orEmpty().split('&')
-                    .filterNot { it.substringBefore('=') == "rend" }
-                val plain = uri.buildUpon().encodedQuery(kept.joinToString("&").ifEmpty { null }).build()
+                val plain = uri.buildUpon().encodedQuery(queryWithRendition(uri.encodedQuery, null)).build()
                 StreamChoice.forget(item.mediaId)
                 QualityUpgrade.forget(item.mediaId)
                 active.replaceMediaItem(index, item.buildUpon().setUri(plain).build())
@@ -10038,14 +10030,14 @@ class PlaybackService : MediaLibraryService() {
                 .collect { scheduleForeignCachePurge() }
         }
         scope.launch {
-            // Dolby on or off, from Settings or by moving between Wi-Fi and
+            // Another quality, from Settings or by moving between Wi-Fi and
             // mobile data with different choices: from the next song that is
             // not loaded yet, the new choice is what plays.
             kotlinx.coroutines.flow.combine(
                 AppSettings.audioQualityWifi,
                 AppSettings.audioQualityCellular,
                 AppSettings.meteredConnection,
-            ) { _, _, _ -> SourceResolver.requestForNow().wantsAtmos }
+            ) { _, _, _ -> SourceResolver.requestForNow().renditionTag }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
@@ -12552,6 +12544,8 @@ class PlaybackService : MediaLibraryService() {
         private const val SWITCHED_RETURN_MS = 3_000L
 
         /** See [replaceOldDolbyCopy]: long enough for the format to settle, and for the old copy to be closed. */
+        /** This much of a song still to be loaded: the player has not begun with the next one. */
+        private const val NEXT_BEGINS_MS = 10_000L
         private const val OLD_DOLBY_CHECK_MS = 300L
         private const val OLD_DOLBY_DROP_MS = 8_000L
 
