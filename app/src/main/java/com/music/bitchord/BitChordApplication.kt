@@ -280,6 +280,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        // Before the first tap, which used to wait for these answers.
+        backgroundScope().launch { runCatching { com.music.bitchord.ui.haptics.prepareHaptics(this@BitChordApplication) } }
         // The picture Android shows while the app starts is drawn before any of our code: it is told the app's own theme, or a
         // dark app opened with a white flash on a phone set to light (2026-12-30).
         if (android.os.Build.VERSION.SDK_INT >= 31) backgroundScope().launch {

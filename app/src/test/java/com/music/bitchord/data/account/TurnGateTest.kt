@@ -46,10 +46,13 @@ class TurnGateTest {
     @Volatile private var elsewhere = false
     @Volatile private var stopped = 0
 
+    /** The press is answered only after a request was refused: 150 ms were too few for one on a busy machine. */
+    @Volatile private var requestFirst = false
+
     private val turn = TurnKeeper(
         scope = scope,
         ask = { awaitCancellation() },
-        take = { delay(150); elsewhere = false; Taken.Done },
+        take = { while (requestFirst && asked.isEmpty()) delay(5); delay(150); elsewhere = false; Taken.Done },
         stop = { _, _ -> stopped++ },
         now = { System.nanoTime() / 1_000_000 },
     )
@@ -101,6 +104,7 @@ class TurnGateTest {
     @Test
     fun `faster than the press itself it is asked once more, and nobody hears of it`() {
         elsewhere = true
+        requestFirst = true
         turn.pressed(Source.MUSIC); turn.playing(Source.MUSIC, true)
         assertEquals("200 sound", call("/a/x/media/1").later().get(5, TimeUnit.SECONDS))
         assertEquals(2, asked.size)

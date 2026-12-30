@@ -1552,6 +1552,9 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** What each of the two players has opened, heard or not. */
+    private val deckFacts = java.util.WeakHashMap<Player, DeckFacts>()
+
     /** Registered alongside [playbackListener], and moved with it. */
     private val formatListener = object : AnalyticsListener {
         override fun onAudioInputFormatChanged(
@@ -3714,6 +3717,7 @@ class PlaybackService : MediaLibraryService() {
         currentAudioInputFormat = incoming.audioFormat ?: currentAudioInputFormat
         activeTrackIsDolbyAtmos = NerdStats.isDolbyAtmosMime(incoming.audioFormat?.sampleMimeType)
         publishNerdStats()
+        deckFacts[incoming]?.publish()
 
         // Before the outgoing player is stopped: the controller's listener now
         // sits on the player about to be silenced.
@@ -4225,6 +4229,7 @@ class PlaybackService : MediaLibraryService() {
         .also { started?.releaseLooper() }
         .also { outputTweaks.onPlayerBuilt(it) }
         .also { it.goBy(lane.playhead) }
+        .also { built -> built.addAnalyticsListener(DeckFacts().also { deckFacts[built] = it }) }
 
     /**
      * Moves the session onto the player the crossfade has just started the
@@ -4487,6 +4492,8 @@ class PlaybackService : MediaLibraryService() {
         currentAudioInputFormat = null
         NerdStats.onTrackTransition()
         AudioOutputStatus.onTrackTransition()
+        // The decoder that stands is this song's: opened while the other player was heard, or kept from the song before.
+        deckFacts[exoPlayer]?.publish()
         // The entry this track is read from now counts as played — the only
         // kind the Cached songs folder lists. See [AudioCache.Origin].
         mediaItem?.let { AudioCache.notePlayed(it.toSong(), it.localConfiguration?.uri) }

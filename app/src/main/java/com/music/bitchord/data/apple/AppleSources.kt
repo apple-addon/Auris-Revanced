@@ -65,6 +65,10 @@ internal object AppleSources {
 
     /** A library playlist, opened as a page of its own. */
     const val PAGE_PREFIX = "apple:page:"
+
+    /** A playlist of the listener's own library: its page has no colour from Apple, neither in the row nor on the page. */
+    fun isLibraryPlaylist(browseId: String): Boolean = browseId.startsWith(PAGE_PREFIX + "p.")
+
     /**
      * A playlist of Apple's catalogue, as opposed to one of the listener's.
      *

@@ -35,6 +35,10 @@ internal fun radioSong(item: ShelfItem, configId: String): Song? {
     )
 }
 
+/** One music video or one interview on film: it is played, and has no list of songs to shuffle, queue or download. */
+internal fun isSingleVideo(browseId: String?): Boolean = browseId != null &&
+    (browseId.startsWith(AppleSources.MUSIC_VIDEO_PREFIX) || browseId.startsWith(AppleSources.VIDEO_EXTRA_PREFIX))
+
 /** What an Apple card opens, from its page id; null for another service's. */
 internal fun appleCardType(browseId: String): BrowseType? = when {
     browseId.startsWith(AppleSources.ALBUM_PREFIX) || browseId.startsWith(AppleSources.LIB_ALBUM_PREFIX) -> BrowseType.ALBUM

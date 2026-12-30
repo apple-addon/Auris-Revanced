@@ -681,6 +681,8 @@ fun DetailScreen(
         (if (darkTheme) page.pageBackgroundColor else page.artworkBgColor).isNullOrBlank() &&
         // Apple has no colour for this cover, so there is none to wait for.
         !com.music.bitchord.data.apple.ReleaseLooks.readsOwnColour(page.browseId) &&
+        // Nor for any playlist of the library ("Favourite Songs" opened in a guess and faded to its own colour, 2026-12-30).
+        !com.music.bitchord.data.apple.AppleSources.isLibraryPlaylist(page.browseId) &&
         page.songs is UiState.Loading ||
         // A library playlist with only Apple's generated placeholder: its
         // colour comes from the collage of its own songs, so reading the

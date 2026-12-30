@@ -162,6 +162,27 @@ class PlayerSheetMotion(
 
     /** Built under a finger that rests on the bar, and nothing has come of it yet. See [touch]. */
     private var prepared = false
+
+    /** Put together for nobody, folded into the bar: nothing on the page takes it for an open player. See [rehearse]. */
+    var rehearsing by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    /**
+     * Once, in a pause after the start: the player is built as under a finger ([touch]) and let go again. Its first real
+     * opening took twice as long as every later one, for fonts, colours and code that were read for the first time.
+     */
+    suspend fun rehearse() {
+        if (shown() || holding) return
+        rehearsing = true
+        try {
+            touch()
+            withTimeoutOrNull(LAYOUT_WAIT_MS) { snapshotFlow { laidOut }.first { it } }
+        } finally {
+            // Somebody has taken hold of it meanwhile: it is theirs now.
+            if (rehearsing) untouch()
+            rehearsing = false
+        }
+    }
     private var forget: Job? = null
 
     /**
@@ -196,6 +217,7 @@ class PlayerSheetMotion(
     private var finger by androidx.compose.runtime.mutableStateOf(false)
 
     override fun finger(down: Boolean) {
+        if (down) rehearsing = false
         finger = down
     }
 
@@ -211,6 +233,7 @@ class PlayerSheetMotion(
 
     /** A tap on the mini player. */
     fun open() {
+        rehearsing = false
         if (prepared) {
             prepared = false
             com.music.bitchord.data.TransitionLog.open { "player opens, built under the finger" }

@@ -198,7 +198,7 @@ fun BrowseActionsSheet(
     isSavedVideo: Boolean = false,
     onToggleSavedVideo: (() -> Unit)? = null,
     /**
-     * False for a film or a show: there is no track list to play, queue or
+     * False for a film, a show or a video: there is no track list to play, queue or
      * download, so those rows are left off rather than offered and doing
      * nothing.
      */
@@ -369,6 +369,9 @@ private fun BrowseActionsBody(
                 )
             }
 
+            // A single video has no page: opening it plays it, and the row says so.
+            val video = com.music.bitchord.ui.isSingleVideo(target.browseId)
+            if (video) onOpen?.let { ActionRow(Icons.Rounded.PlayArrow, stringResource(R.string.play), onClick = it) }
             if (musicActions) {
             onPlay?.let { ActionRow(Icons.Rounded.PlayArrow, stringResource(R.string.play), onClick = it) }
             onShuffle?.let { ActionRow(BitChordIcons.Shuffle, stringResource(R.string.shuffle), onClick = it) }
@@ -431,7 +434,7 @@ private fun BrowseActionsBody(
                     onClick = it,
                 )
             }
-            onOpen?.let {
+            onOpen?.takeIf { !video }?.let {
                 ActionRow(
                     BitChordIcons.ChevronRight,
                     target.type.localizedOpenLabel(),

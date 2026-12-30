@@ -707,10 +707,12 @@ open class MainActivity : AppCompatActivity() {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             com.music.bitchord.ui.components.LongPressOrigin.touchDown(ev.x, ev.y)
             rateRest.finger(true)
+            com.music.bitchord.ui.performance.Quiet.finger(true)
         } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
             ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
         ) {
             rateRest.finger(false)
+            com.music.bitchord.ui.performance.Quiet.finger(false)
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -926,7 +928,7 @@ private fun BitChordApp(
     // dark artwork either way.
     val darkPageOpen = com.music.bitchord.ui.components.PagePalettes.darkUnderBar.isNotEmpty() && !nav.showSettings
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && !nav.showReplay && nav.replayStory == null && !darkPageOpen,
+        dark = !darkTheme && (!showNowPlaying || playerSheetMotion.rehearsing) && !nav.showReplay && nav.replayStory == null && !darkPageOpen,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
@@ -3303,7 +3305,7 @@ private fun BitChordApp(
     // which album or artist page it belongs to. Fill that in while the player
     // is actually up — when the sheet is raised, so playing an album from the
     // mini player still costs nothing.
-    val playerShowing = showNowPlaying
+    val playerShowing = showNowPlaying && !playerSheetMotion.rehearsing
     var links by remember { mutableStateOf<Song?>(null) }
     LaunchedEffect(player.song?.videoId, playerShowing) {
         links = null
@@ -4762,7 +4764,7 @@ private fun BitChordApp(
         val pageFocusManager = LocalFocusManager.current
         val pageKeyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(pageCoveredByPlayer) {
-            if (pageCoveredByPlayer) {
+            if (pageCoveredByPlayer && !playerSheetMotion.rehearsing) {
                 pageFocusManager.clearFocus(force = true)
                 pageKeyboard?.hide()
             }
@@ -4912,13 +4914,18 @@ private fun BitChordApp(
                         .then(if (big.docks) Modifier.turnsWith(big.turn, MaterialTheme.colorScheme.background, com.music.bitchord.ui.components.topBarHeight()) else Modifier)
                 ) {
                 val tabsPresent = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0
-                KeptTabPages(
-                    kept = keptTabs,
-                    selectedTab = nav.selectedTab,
-                    present = tabsPresent,
-                    inputs = pageInputs,
-                    motionMode = motionMode,
-                )
+                // Not while somebody types: the keyboard's touches are not the app's, and the field must keep its focus.
+                val rehearsal: suspend () -> Unit =
+                    if (reducePlayerMotion || playerSong == null || searchKeyboardActive) ({}) else playerSheetMotion::rehearse
+                CompositionLocalProvider(LocalPlayerRehearsal provides rehearsal) {
+                    KeptTabPages(
+                        kept = keptTabs,
+                        selectedTab = nav.selectedTab,
+                        present = tabsPresent,
+                        inputs = pageInputs,
+                        motionMode = motionMode,
+                    )
+                }
                 AnimatedContent(
                     targetState = stackKey,
                     // Through [latestTransitionSpec]: AnimatedContent keeps the
@@ -8862,14 +8869,9 @@ private fun RootOverlays(
                         },
                 )
             }.takeIf { remote },
-            // Films and shows have no music actions; music videos and
-            // extras keep theirs.
+            // Nothing on film has a list of songs: a video's Shuffle, Play next, queue and download could only fail.
             musicActions = radioItem == null && target.type != BrowseType.ARTIST &&
-                !com.music.bitchord.ui.hasNoSongs(target.browseId) && (
-                savedVideoId == null ||
-                    savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX) ||
-                    savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX)
-                ),
+                !com.music.bitchord.ui.hasNoSongs(target.browseId) && savedVideoId == null,
             isSavedVideo = if (inAppleLibrary != null) {
                 inAppleLibrary
             } else if (radioItem != null) {
@@ -10454,6 +10456,47 @@ internal class TabPlace {
     suspend fun moveTo(to: Float, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>) = at.landOn(to, spec, 0.002f)
 }
 
+/** Builds the tabs nobody has opened yet, see [com.music.bitchord.ui.performance.TabsAhead]; then the player, once. */
+@Composable
+private fun TabsBuiltAhead(ahead: com.music.bitchord.ui.performance.TabsAhead, kept: MutableList<Int>, viewModel: MainViewModel) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val rehearse by rememberUpdatedState(LocalPlayerRehearsal.current)
+    val context = LocalContext.current
+    LaunchedEffect(ahead) {
+        if (context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true) return@LaunchedEffect
+        viewModel.home.first { it is UiState.Success }
+        kotlinx.coroutines.delay(com.music.bitchord.ui.performance.TabsAhead.AFTER_START_MS)
+        suspend fun pause() {
+            while (true) {
+                com.music.bitchord.ui.performance.Quiet.await()
+                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+                lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+            }
+        }
+        ahead.prepare(
+            tabs = listOf(TAB_SEARCH, TAB_LIBRARY, TAB_APPLE_NEW, TAB_RADIO),
+            kept = kept,
+            pause = ::pause,
+            loaded = { tab ->
+                kotlinx.coroutines.withTimeoutOrNull(com.music.bitchord.ui.performance.TabsAhead.LOADED_WITHIN_MS) {
+                    when (tab) {
+                        TAB_APPLE_NEW -> viewModel.appleBrowse.first { it is UiState.Success }
+                        TAB_RADIO -> viewModel.appleRadio.first { it is UiState.Success }
+                        TAB_LIBRARY -> viewModel.appleLibrary.first { it is UiState.Success }
+                    }
+                }
+            },
+        )
+        pause()
+        // Not under a screen reader: for that moment the page would be gone from it.
+        val reader = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+        if (!reader) rehearse()
+    }
+}
+
+/** Puts the player together once, unseen, so that its first opening finds everything read and ready. */
+private val LocalPlayerRehearsal = androidx.compose.runtime.compositionLocalOf<suspend () -> Unit> { {} }
+
 /** A phone's width: what a tab's way is measured by on a big screen. */
 private val TAB_SPAN = 400.dp
 private const val TAB_COMES_FROM = 1f / 14f
@@ -10484,6 +10527,10 @@ private fun KeptTabPages(
 ) {
     val visited = remember { mutableListOf<Int>() }
     if (selectedTab !in visited) visited += selectedTab
+    val ahead = remember { com.music.bitchord.ui.performance.TabsAhead() }
+    @Suppress("UNUSED_EXPRESSION")
+    ahead.added
+    TabsBuiltAhead(ahead, visited, inputs.viewModel)
     // The swap. The tab coming in is put at its side in the very composition
     // that switches, so the first frame is already the start of the movement
     // rather than a frame of the finished page.
@@ -10597,7 +10644,13 @@ private fun KeptTabPages(
         val placeables = measurables.mapIndexedNotNull { index, measurable ->
             val tab = tabs[index]
             val show = present && tab in seen
-            if (show) tab to measurable.measure(constraints) else null
+            if (show) return@mapIndexedNotNull tab to measurable.measure(constraints)
+            // Built ahead: measured, which is when its lists make their rows, and not placed.
+            ahead.measuring?.takeIf { it.tab == tab }?.let { step ->
+                val height = (constraints.maxHeight * step.share).toInt()
+                measurable.measure(if (step.share >= 1f) constraints else constraints.copy(minHeight = 0, maxHeight = height))
+            }
+            null
         }
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeables.forEach { (tab, placeable) ->

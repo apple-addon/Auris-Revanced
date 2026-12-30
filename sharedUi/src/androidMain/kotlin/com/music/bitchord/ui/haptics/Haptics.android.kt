@@ -30,6 +30,14 @@ actual class Haptics internal constructor(context: Context) {
 }
 
 /** `val haptics = rememberHaptics()`, then `haptics.play(Haptic.Select)`. */
+/**
+ * Looks the motor up and writes the rhythms before anybody taps: questions to the system, 50 of the 100 ms that the very first
+ * tap after a start took on a budget phone (2026-12-30). Not on the main thread.
+ */
+fun prepareHaptics(context: Context) {
+    HapticDevice.of(context.applicationContext)?.prepare()
+}
+
 @Composable
 actual fun rememberHaptics(): Haptics {
     val context = LocalContext.current
@@ -128,6 +136,10 @@ private class HapticDevice private constructor(
     private val systemHapticsEnabled: () -> Boolean,
 ) {
     private val compiled = HashMap<Haptic, VibrationEffect>()
+
+    fun prepare() = synchronized(compiled) {
+        Haptic.entries.forEach { haptic -> compiled.getOrPut(haptic) { compile(rhythmOf(haptic)) } }
+    }
 
     fun play(haptic: Haptic) {
         // The system-wide touch-feedback switch is the user's answer to this
