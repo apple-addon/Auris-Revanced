@@ -2003,9 +2003,9 @@
         <item quantity="other">Отправляется %1$d песни</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d\u00a0песня</item>
-        <item quantity="many">%1$d\u00a0песен</item>
-        <item quantity="other">%1$d\u00a0песни</item>
+        <item quantity="one">%1$d песня</item>
+        <item quantity="many">%1$d песен</item>
+        <item quantity="other">%1$d песни</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="one">%1$d трек</item>
@@ -2109,9 +2109,9 @@
         <item quantity="other">%1$s прослушивания</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s\u00a0песня</item>
-        <item quantity="many">%1$s\u00a0песен</item>
-        <item quantity="other">%1$s\u00a0песни</item>
+        <item quantity="one">%1$s песня</item>
+        <item quantity="many">%1$s песен</item>
+        <item quantity="other">%1$s песни</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">%1$d месяц прослушивания</item>

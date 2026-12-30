@@ -2004,10 +2004,10 @@
         <item quantity="other">Przesyłanie %1$d utworów</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">%1$d\u00a0utwór</item>
-        <item quantity="few">%1$d\u00a0utwory</item>
-        <item quantity="many">%1$d\u00a0utworów</item>
-        <item quantity="other">%1$d\u00a0utworu</item>
+        <item quantity="one">%1$d utwór</item>
+        <item quantity="few">%1$d utwory</item>
+        <item quantity="many">%1$d utworów</item>
+        <item quantity="other">%1$d utworu</item>
     </plurals>
     <plurals name="track_count_plural">
         <item quantity="one">%1$d utwór</item>
@@ -2113,10 +2113,10 @@
         <item quantity="other">%1$s odtworzenia</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">%1$s\u00a0utwór</item>
-        <item quantity="few">%1$s\u00a0utwory</item>
-        <item quantity="many">%1$s\u00a0utworów</item>
-        <item quantity="other">%1$s\u00a0utworu</item>
+        <item quantity="one">%1$s utwór</item>
+        <item quantity="few">%1$s utwory</item>
+        <item quantity="many">%1$s utworów</item>
+        <item quantity="other">%1$s utworu</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">%1$d miesiąc słuchania</item>

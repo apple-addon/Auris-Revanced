@@ -2001,7 +2001,7 @@
         <item quantity="other">מעלה %1$d שירים</item>
     </plurals>
     <plurals name="song_count_plural">
-        <item quantity="one">שיר %1$d</item>
+        <item quantity="one">שיר אחד</item>
         <item quantity="other">‏%1$d שירים</item>
     </plurals>
     <plurals name="track_count_plural">
@@ -2090,7 +2090,7 @@
         <item quantity="other">%1$s השמעות</item>
     </plurals>
     <plurals name="replay_song_count">
-        <item quantity="one">שיר %1$s</item>
+        <item quantity="one">שיר אחד</item>
         <item quantity="other">‏%1$s שירים</item>
     </plurals>
     <plurals name="listening_month_count">
