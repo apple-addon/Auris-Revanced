@@ -222,7 +222,7 @@
     <string name="apple_albums">ऐल्बम</string>
     <string name="apple_playlists">प्लेलिस्ट</string>
     <string name="apple_recently_added">हाल में जोड़े गए</string>
-    <string name="apple_songs">गाने</string>
+    <string name="apple_songs">गीत</string>
     <string name="sign_in_to_service">%1$s में साइन इन करें</string>
     <string name="back">वापस</string>
     <string name="queue_history">हिस्ट्री</string>

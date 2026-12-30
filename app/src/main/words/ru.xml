@@ -1645,13 +1645,13 @@
     <string name="ui_recently_added">Недавно добавленные</string>
     <string name="ui_genres">Жанры</string>
     <string name="ui_compilations">Сборники</string>
-    <string name="ui_composers">Композиторы</string>
+    <string name="ui_composers">Авторы</string>
     <string name="ui_shows">Передачи</string>
     <string name="ui_tv_shows">Сериалы</string>
     <string name="ui_movies">Фильмы</string>
     <string name="ui_documentaries">Документальные</string>
     <string name="ui_concerts">Концерты</string>
-    <string name="ui_music_videos">Клипы</string>
+    <string name="ui_music_videos">Видеоклипы</string>
     <string name="ui_video_extras">Дополнения к видео</string>
     <string name="ui_plans">Планы</string>
     <string name="sound_user_preset">Свой пресет</string>

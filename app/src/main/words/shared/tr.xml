@@ -201,8 +201,8 @@
     <string name="home_chip_all">Tümü</string>
     <string name="apple_recently_added">Son eklenenler</string>
     <string name="apple_albums">Albümler</string>
-    <string name="apple_songs">Şarkılar</string>
-    <string name="apple_playlists">Çalma listeleri</string>
+    <string name="apple_songs">Parçalar</string>
+    <string name="apple_playlists">Listeler</string>
     <string name="library_pins">Sabitlenenler</string>
     <string name="library_saved_videos">Kayıtlı videolar</string>
     <string name="library_extras">Ekstralar</string>

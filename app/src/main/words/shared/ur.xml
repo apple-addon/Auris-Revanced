@@ -228,9 +228,9 @@
     <string name="queue_search_nothing_here">ابھی یہاں کچھ نہیں</string>
     <string name="home_chip_all">سب</string>
     <string name="apple_recently_added">حال ہی میں شامل</string>
-    <string name="apple_albums">البمز</string>
+    <string name="apple_albums">البم</string>
     <string name="apple_songs">گانے</string>
-    <string name="apple_playlists">پلے لسٹس</string>
+    <string name="apple_playlists">پلے لسٹ</string>
     <string name="library_pins">پنز</string>
     <string name="library_saved_videos">محفوظ ویڈیوز</string>
     <string name="library_extras">ایکسٹراز</string>

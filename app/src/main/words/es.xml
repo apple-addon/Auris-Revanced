@@ -1644,14 +1644,14 @@
     <string name="ui_pins">Fijados</string>
     <string name="ui_recently_added">Añadido recientemente</string>
     <string name="ui_genres">Géneros</string>
-    <string name="ui_compilations">Recopilatorios</string>
+    <string name="ui_compilations">Recopilaciones</string>
     <string name="ui_composers">Compositores</string>
     <string name="ui_shows">Programas</string>
     <string name="ui_tv_shows">Series</string>
     <string name="ui_movies">Películas</string>
     <string name="ui_documentaries">Documentales</string>
     <string name="ui_concerts">Conciertos</string>
-    <string name="ui_music_videos">Vídeos musicales</string>
+    <string name="ui_music_videos">Videoclips</string>
     <string name="ui_video_extras">Extras de vídeo</string>
     <string name="ui_plans">Planes</string>
     <string name="sound_user_preset">Preajuste propio</string>

@@ -1645,7 +1645,7 @@
     <string name="ui_recently_added">Zuletzt hinzugefügt</string>
     <string name="ui_genres">Genres</string>
     <string name="ui_compilations">Zusammenstellungen</string>
-    <string name="ui_composers">Komponisten</string>
+    <string name="ui_composers">Komponist:innen</string>
     <string name="ui_shows">Sendungen</string>
     <string name="ui_tv_shows">Serien</string>
     <string name="ui_movies">Filme</string>

@@ -1754,13 +1754,13 @@
     <string name="ui_recently_added">حال ہی میں شامل</string>
     <string name="ui_genres">اصناف</string>
     <string name="ui_compilations">مجموعے</string>
-    <string name="ui_composers">موسیقار</string>
+    <string name="ui_composers">کمپوزر</string>
     <string name="ui_shows">شوز</string>
     <string name="ui_tv_shows">ٹی وی شوز</string>
     <string name="ui_movies">فلمیں</string>
     <string name="ui_documentaries">دستاویزی فلمیں</string>
     <string name="ui_concerts">کنسرٹس</string>
-    <string name="ui_music_videos">میوزک ویڈیوز</string>
+    <string name="ui_music_videos">موسیقی کی ویڈیو</string>
     <string name="ui_video_extras">ویڈیو ایکسٹراز</string>
     <string name="ui_plans">پلانز</string>
     <string name="sound_user_preset">آپ کا پری سیٹ</string>

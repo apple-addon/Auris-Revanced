@@ -1651,7 +1651,7 @@
     <string name="ui_movies">Films</string>
     <string name="ui_documentaries">Documentaires</string>
     <string name="ui_concerts">Concerts</string>
-    <string name="ui_music_videos">Clips</string>
+    <string name="ui_music_videos">Clips vidéo</string>
     <string name="ui_video_extras">Bonus vidéo</string>
     <string name="ui_plans">Formules</string>
     <string name="sound_user_preset">Préréglage perso</string>
