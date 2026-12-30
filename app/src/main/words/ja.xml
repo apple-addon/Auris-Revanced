@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">アカウントにログイン中の機器です。3台まで同時に再生できます。</string>
     <string name="ui_acc_another_player">別のプレーヤー</string>
     <string name="ui_acc_your_things_on_every_phone">どの端末でも同じ内容に</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">アプリで作ったプレイリスト、お気に入り、ピン、保存したビデオとステーション、プリセット、設定、再生履歴。</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">アプリで作ったプレイリスト、お気に入り、ピン、保存したビデオとステーション、途中まで見た映画とシリーズ、プリセット、設定、再生履歴。</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">オフ：アカウントには何も保存されません。</string>
     <string name="ui_acc_saving">保存中…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">まだ保存されていません。自動でもう一度試します。</string>

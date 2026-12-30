@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">อุปกรณ์ที่ลงชื่อเข้าใช้บัญชีของคุณ เล่นพร้อมกันได้สามเครื่อง</string>
     <string name="ui_acc_another_player">เครื่องเล่นอื่น</string>
     <string name="ui_acc_your_things_on_every_phone">สิ่งของคุณบนทุกโทรศัพท์</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">เพลย์ลิสต์ที่สร้างในแอป รายการโปรด ที่ปักหมุด วิดีโอและสถานีที่บันทึก พรีเซ็ต การตั้งค่า และประวัติการฟัง</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">เพลย์ลิสต์ที่สร้างในแอป รายการโปรด ที่ปักหมุด วิดีโอและสถานีที่บันทึก ภาพยนตร์และซีรีส์ที่ดูค้างไว้ พรีเซ็ต การตั้งค่า และประวัติการฟัง</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">ปิด: ไม่บันทึกอะไรกับบัญชีอีก</string>
     <string name="ui_acc_saving">กำลังบันทึก…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">ยังไม่ได้บันทึก ระบบจะลองใหม่เอง</string>

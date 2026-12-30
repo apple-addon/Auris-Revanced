@@ -31,4 +31,25 @@ class MosaicLooksTest {
         assertEquals(four, page(null).fourCovers())
         assertEquals(emptyList<String>(), page("https://x/mine.jpg").fourCovers())
     }
+
+    private val drawnArt = "https://a/image/thumb/gen/600x600AM.PDCXS01.jpg"
+    private val ownArt = "https://a/image/thumb/Features/x/600x600bb.jpg"
+    private val fourOfThem = listOf("s1", "s2", "s3", "s4")
+
+    @Test
+    fun `an answer without them does not take them away`() {
+        assertEquals(fourOfThem, MosaicLooks.stay("apple:page:p.stay", fourOfThem, drawnArt))
+        assertEquals(fourOfThem, MosaicLooks.stay("apple:page:p.stay", emptyList(), drawnArt))
+        assertEquals(fourOfThem, MosaicLooks.stay("apple:page:p.stay", emptyList(), null))
+        // Another playlist knows nothing of them.
+        assertEquals(emptyList<String>(), MosaicLooks.stay("apple:page:p.other", emptyList(), drawnArt))
+    }
+
+    @Test
+    fun `a cover of its own stands`() {
+        MosaicLooks.stay("apple:page:p.own", fourOfThem, drawnArt)
+        assertEquals(emptyList<String>(), MosaicLooks.stay("apple:page:p.own", emptyList(), ownArt))
+        MosaicLooks.forget("apple:page:p.own")
+        assertEquals(emptyList<String>(), MosaicLooks.stay("apple:page:p.own", emptyList(), drawnArt))
+    }
 }

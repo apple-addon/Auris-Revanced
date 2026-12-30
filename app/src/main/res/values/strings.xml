@@ -2057,7 +2057,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">The devices signed in to your account. Three of them can play at the same time.</string>
     <string name="ui_acc_another_player">Another player</string>
     <string name="ui_acc_your_things_on_every_phone">Your things on every phone</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists made in the app, favourites, pins, saved videos and stations, films and series you have begun, presets, settings and listening history.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Off: nothing is saved with your account any more.</string>
     <string name="ui_acc_saving">Saving…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Not saved yet. It is tried again by itself.</string>

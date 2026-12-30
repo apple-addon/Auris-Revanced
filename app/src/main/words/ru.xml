@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">Устройства с вашим аккаунтом. Три из них могут играть одновременно.</string>
     <string name="ui_acc_another_player">Другой плеер</string>
     <string name="ui_acc_your_things_on_every_phone">Ваше на каждом телефоне</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Плейлисты из приложения, избранное, закреплённое, сохранённые видео и станции, пресеты, настройки и история.</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Плейлисты из приложения, избранное, закреплённое, сохранённые видео и станции, начатые фильмы и сериалы, пресеты, настройки и история.</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">Выключено: с аккаунтом больше ничего не сохраняется.</string>
     <string name="ui_acc_saving">Сохраняем…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">Пока не сохранено. Попытка повторится сама.</string>

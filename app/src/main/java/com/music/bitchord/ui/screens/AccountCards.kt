@@ -87,7 +87,7 @@ internal fun SavedThingsCard(status: SavedThings.Status = SavedThings.status.col
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 CardTitle(
                     uiText("Your things on every phone"),
-                    uiText("Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history."),
+                    uiText("Playlists made in the app, favourites, pins, saved videos and stations, films and series you have begun, presets, settings and listening history."),
                 )
             }
             val name = uiText("Your things on every phone")

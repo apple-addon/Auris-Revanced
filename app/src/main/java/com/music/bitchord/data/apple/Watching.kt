@@ -22,7 +22,12 @@ data class WatchedTitle(
     val artworkURL: String? = null,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    /** When it was last watched, on whichever phone: the newest stands in front, and the later one counts. */
+    val at: Long = 0L,
 ) {
+    /** What it stands under in the list and for the account: a series has one place. */
+    val place: String get() = showId.ifBlank { id }
+
     val part: Float get() = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     val minutesLeft: Int get() = ((durationMs - positionMs).coerceAtLeast(0L) / 60_000L).toInt()
 }
@@ -40,21 +45,33 @@ internal fun WatchedTitle.isSeen(): Boolean = durationMs > 0L && durationMs - po
 internal fun List<WatchedTitle>.watched(now: WatchedTitle, next: WatchedTitle?): List<WatchedTitle> {
     if (now.durationMs < SHORTEST_MS) return this
     if (now.positionMs < BEGUN_MS && none { it.id == now.id }) return this
-    val first = if (now.isSeen()) next?.copy(positionMs = 0L) else now
+    val first = if (now.isSeen()) next?.copy(positionMs = 0L, at = now.at) else now
     val rest = filterNot {
         it.id == now.id || it.id == next?.id || now.showId.isNotBlank() && it.showId == now.showId
     }
     return (listOfNotNull(first) + rest).take(MOST)
 }
 
-/** Continue Watching: what was begun on this phone and not seen to its end. */
+/** [changes] of other phones, by [WatchedTitle.place]: null is seen or taken away. The last watched stands in front. */
+internal fun List<WatchedTitle>.joined(changes: Map<String, WatchedTitle?>): List<WatchedTitle> =
+    (filterNot { it.place in changes } + changes.values.filterNotNull()).sortedByDescending { it.at }.take(MOST)
+
+/** Continue Watching: what was begun and not seen to its end, on any phone of the account ([com.music.bitchord.data.account.SavedWatching]). */
 object Watching {
     private const val FILE = "watching"
     private const val KEY = "titles"
+    /** How often a film that plays on tells the account where it is. */
+    private const val TELL_EVERY_MS = 120_000L
     private val json = Json { ignoreUnknownKeys = true }
     private val list = ListSerializer(WatchedTitle.serializer())
     private val _titles = MutableStateFlow<List<WatchedTitle>>(emptyList())
     private var read = false
+    private var toldAt = 0L
+    private var untold = false
+
+    private val _worthTelling = MutableStateFlow(0)
+    /** Goes up when the account should hear of it: another title, a pause, the end, and now and then in between. */
+    val worthTelling: StateFlow<Int> = _worthTelling.asStateFlow()
 
     @Synchronized
     fun titles(context: Context): StateFlow<List<WatchedTitle>> {
@@ -70,9 +87,38 @@ object Watching {
     fun positionOf(context: Context, id: String): Long =
         titles(context).value.firstOrNull { it.id == id }?.positionMs ?: 0L
 
-    fun note(context: Context, now: WatchedTitle, next: WatchedTitle?) = keep(context, titles(context).value.watched(now, next))
+    /** [stands]: it was paused or left just now. */
+    @Synchronized
+    fun note(context: Context, now: WatchedTitle, next: WatchedTitle?, stands: Boolean = false) {
+        val before = titles(context).value
+        val clock = System.currentTimeMillis()
+        keep(context, before.watched(now.copy(at = clock), next))
+        val after = _titles.value
+        if (after == before) return
+        if (stands || clock - toldAt > TELL_EVERY_MS || after.map { it.id } != before.map { it.id }) tell() else untold = true
+    }
 
-    fun forget(context: Context, id: String) = keep(context, titles(context).value.filterNot { it.id == id })
+    /** The video is closed. */
+    @Synchronized
+    fun left() {
+        if (untold) tell()
+    }
+
+    @Synchronized
+    fun forget(context: Context, id: String) {
+        keep(context, titles(context).value.filterNot { it.id == id })
+        tell()
+    }
+
+    /** What other phones of the account watched since. */
+    @Synchronized
+    internal fun take(context: Context, changes: Map<String, WatchedTitle?>) = keep(context, titles(context).value.joined(changes))
+
+    private fun tell() {
+        untold = false
+        toldAt = System.currentTimeMillis()
+        _worthTelling.value++
+    }
 
     private fun keep(context: Context, new: List<WatchedTitle>) {
         if (new == _titles.value) return

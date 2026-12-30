@@ -1850,7 +1850,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">登录了你账号的设备。其中三台可同时播放。</string>
     <string name="ui_acc_another_player">另一个播放器</string>
     <string name="ui_acc_your_things_on_every_phone">每部手机上都有你的内容</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">在应用中创建的播放列表、收藏、置顶、已保存的视频和电台、预设、设置和收听记录。</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">在应用中创建的播放列表、收藏、置顶、已保存的视频和电台、已开始观看的影片和剧集、预设、设置和收听记录。</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">关闭：不再随账号保存任何内容。</string>
     <string name="ui_acc_saving">正在保存…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">尚未保存，会自动重试。</string>

@@ -2198,7 +2198,7 @@
     <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">आपके अकाउंट में साइन इन किए गए डिवाइस। इनमें से तीन एक साथ चल सकते हैं।</string>
     <string name="ui_acc_another_player">कोई और प्लेयर</string>
     <string name="ui_acc_your_things_on_every_phone">आपकी चीज़ें हर फ़ोन पर</string>
-    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">ऐप में बनी प्लेलिस्ट, पसंदीदा, पिन, सेव किए गए वीडियो और स्टेशन, प्रीसेट, सेटिंग और सुनने का इतिहास।</string>
+    <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">ऐप में बनी प्लेलिस्ट, पसंदीदा, पिन, सेव किए गए वीडियो और स्टेशन, अधूरी देखी फ़िल्में और सीरीज़, प्रीसेट, सेटिंग और सुनने का इतिहास।</string>
     <string name="ui_acc_off_nothing_is_saved_with_your_account_any_m">बंद: अब आपके अकाउंट में कुछ सेव नहीं होता।</string>
     <string name="ui_acc_saving">सेव हो रहा है…</string>
     <string name="ui_acc_not_saved_yet_it_is_tried_again_by_itself">अभी सेव नहीं हुआ। अपने आप फिर कोशिश होगी।</string>
