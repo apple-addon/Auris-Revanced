@@ -14,6 +14,7 @@ val wordTags: List<String> = file("src/main/words").listFiles().orEmpty().filter
 fun androidTag(tag: String) = when (tag) {
     "he" -> "iw"
     "id" -> "in"
+    "zh-Hant" -> "zh-rTW"
     else -> tag
 }
 
@@ -765,7 +766,7 @@ abstract class PackWords : DefaultTask() {
         val packs = assets.get().dir("words").asFile.apply { mkdirs() }
         val sharedTexts = lists(sharedEnglish.get().asFile)
         val sharedNames = sharedTexts.keys.sorted()
-        fun shared(own: Map<String, String>) = sharedNames.joinToString("") { own[it].orEmpty() + '\u0000' }
+        fun shared(own: Map<String, String>) = sharedNames.joinToString("") { (own[it] ?: sharedTexts.getValue(it)) + '\u0000' }
         packs.resolve("en").writeText("\u0000".repeat(names.size + plurals.size) + shared(sharedTexts))
         for (file in languages.files.sortedBy { it.name }) {
             val tag = file.nameWithoutExtension
@@ -777,7 +778,7 @@ abstract class PackWords : DefaultTask() {
             for (name in plurals) out.append(ownCounted[name].orEmpty().map { (form, text) -> LETTERS.getValue(form) + text }.joinToString("\u0001")).append('\u0000')
             out.append(shared(lists(sharedLanguages.files.first { it.name == file.name })))
             packs.resolve(tag).writeText(out.toString())
-            val folder = when (tag) { "he" -> "iw"; "id" -> "in"; else -> tag }
+            val folder = when (tag) { "he" -> "iw"; "id" -> "in"; "zh-Hant" -> "zh-rTW"; else -> tag }
             res.get().dir("values-$folder").asFile.apply { mkdirs() }.resolve("words.xml").writeText(
                 asked.filter { it in own }.joinToString("\n", "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n", "\n</resources>\n") { "    <string name=\"$it\">${escaped(own.getValue(it))}</string>" },
             )

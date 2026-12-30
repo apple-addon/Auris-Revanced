@@ -31,16 +31,29 @@ class WordsTest {
         assertEquals("Abbrechen", shown["de"])
         assertEquals("キャンセル", shown["ja"])
         assertEquals("ביטול", shown["he"])
-        assertEquals("only Spanish and Portuguese say it alike", listOf("es", "pt"), shown.entries.groupBy({ it.value }, { it.key }).values.single { it.size > 1 })
+        assertEquals("취소", shown["ko"])
+        assertEquals("إلغاء", shown["ar"])
+        assertEquals("取消", shown["zh-Hant"])
+        assertEquals("nobody but English shows English", listOf("en"), shown.filterValues { it == "Cancel" }.keys.toList())
         LANGUAGES.forEach { assertEquals(it.tag, Words.tag(speaking(it.tag))) }
     }
 
     @Test
     fun aPhoneWithoutOneOfTheLanguagesGetsItsNextOne() {
-        assertEquals("fr", Words.tag(speaking("ko-KR", "fr-CA", "de-DE")))
-        assertEquals("en", Words.tag(speaking("ko-KR")))
-        assertEquals("Cancel", speaking("ko-KR").word(R.string.cancel))
+        assertEquals("fr", Words.tag(speaking("sw-KE", "fr-CA", "de-DE")))
+        assertEquals("en", Words.tag(speaking("sw-KE")))
+        assertEquals("Cancel", speaking("sw-KE").word(R.string.cancel))
         assertEquals("en", Words.tag(speaking("en-IN", "hi-IN")))
+    }
+
+    /** Of the languages that only have Apple's own words. */
+    @Test
+    fun whatAppleDoesNotSayIsInEnglish() {
+        val korean = speaking("ko")
+        assertEquals("보관함", korean.word(R.string.library))
+        assertEquals(speaking("en").word(R.string.app_language_description), korean.word(R.string.app_language_description))
+        assertEquals("Drag to reorder", Words.shared(korean, "drag_to_reorder") ?: "Drag to reorder")
+        assertEquals("3곡", korean.words(R.plurals.song_count_plural, 3, 3))
     }
 
     @Test
@@ -49,9 +62,10 @@ class WordsTest {
         assertEquals("id", tagOf(Locale("in", "ID")))
         assertEquals("zh", tagOf(Locale.forLanguageTag("zh-CN")))
         assertEquals("zh", tagOf(Locale.forLanguageTag("zh")))
-        assertNull(tagOf(Locale.forLanguageTag("zh-TW")))
-        assertNull(tagOf(Locale.forLanguageTag("zh-Hant-HK")))
-        assertNull(tagOf(Locale.forLanguageTag("ko")))
+        assertEquals("zh-Hant", tagOf(Locale.forLanguageTag("zh-TW")))
+        assertEquals("zh-Hant", tagOf(Locale.forLanguageTag("zh-Hant-HK")))
+        assertEquals("nb", tagOf(Locale.forLanguageTag("no-NO")))
+        assertNull(tagOf(Locale.forLanguageTag("sw")))
     }
 
     @Test

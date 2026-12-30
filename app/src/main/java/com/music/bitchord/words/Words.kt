@@ -144,28 +144,58 @@ object Words {
     @Volatile private var keptLocales: androidx.core.os.LocaleListCompat? = null
 }
 
-/** A language of the app: its tag, as in `src/main/words`, and its name in itself. */
-data class AppLanguage(val tag: String, val name: String)
+/**
+ * A language of the app: its tag, as in `src/main/words`, and its name in itself. One that is not [whole] has only the texts that
+ * Apple's own apps have word for word (`/root/appix-tools/apple-words.py` writes them); the others are shown in English.
+ */
+data class AppLanguage(val tag: String, val name: String, val whole: Boolean = true)
 
-/** English first, then the names as a list of languages has them everywhere: Latin letters by the alphabet, the others after. */
+/** Every language Apple Music has. English first, then the names as a list of languages has them everywhere: Latin letters by the alphabet, the others after. */
 val LANGUAGES = listOf(
     AppLanguage("en", "English"),
     AppLanguage("id", "Bahasa Indonesia"),
+    AppLanguage("ms", "Bahasa Melayu", whole = false),
+    AppLanguage("ca", "Català", whole = false),
+    AppLanguage("cs", "Čeština", whole = false),
+    AppLanguage("da", "Dansk", whole = false),
     AppLanguage("de", "Deutsch"),
     AppLanguage("es", "Español"),
     AppLanguage("fr", "Français"),
+    AppLanguage("hr", "Hrvatski", whole = false),
     AppLanguage("it", "Italiano"),
+    AppLanguage("hu", "Magyar", whole = false),
+    AppLanguage("nl", "Nederlands", whole = false),
+    AppLanguage("nb", "Norsk bokmål", whole = false),
     AppLanguage("pl", "Polski"),
     AppLanguage("pt", "Português (Brasil)"),
+    AppLanguage("ro", "Română", whole = false),
+    AppLanguage("sk", "Slovenčina", whole = false),
+    AppLanguage("sl", "Slovenščina", whole = false),
+    AppLanguage("fi", "Suomi", whole = false),
+    AppLanguage("sv", "Svenska", whole = false),
     AppLanguage("vi", "Tiếng Việt"),
     AppLanguage("tr", "Türkçe"),
+    AppLanguage("el", "Ελληνικά", whole = false),
     AppLanguage("ru", "Русский"),
+    AppLanguage("uk", "Українська", whole = false),
     AppLanguage("he", "עברית"),
+    AppLanguage("ar", "العربية", whole = false),
     AppLanguage("ur", "اردو"),
     AppLanguage("hi", "हिन्दी"),
+    AppLanguage("mr", "मराठी", whole = false),
+    AppLanguage("bn", "বাংলা", whole = false),
+    AppLanguage("pa", "ਪੰਜਾਬੀ", whole = false),
+    AppLanguage("gu", "ગુજરાતી", whole = false),
+    AppLanguage("or", "ଓଡ଼ିଆ", whole = false),
+    AppLanguage("ta", "தமிழ்", whole = false),
+    AppLanguage("te", "తెలుగు", whole = false),
+    AppLanguage("kn", "ಕನ್ನಡ", whole = false),
+    AppLanguage("ml", "മലയാളം", whole = false),
     AppLanguage("th", "ไทย"),
     AppLanguage("zh", "简体中文"),
+    AppLanguage("zh-Hant", "繁體中文", whole = false),
     AppLanguage("ja", "日本語"),
+    AppLanguage("ko", "한국어", whole = false),
 )
 
 private val TAGS = LANGUAGES.mapTo(HashSet()) { it.tag }
@@ -175,10 +205,10 @@ fun tagOf(locale: Locale): String? {
     val tag = when (val language = locale.language) {
         "iw" -> "he"
         "in" -> "id"
+        "no", "nn" -> "nb"
+        "zh" -> if (ULocale.addLikelySubtags(ULocale.forLocale(locale)).script == "Hant") "zh-Hant" else language
         else -> language
     }
-    // The app's Chinese is the simplified one; who reads the traditional one is better off with the next language of the phone.
-    if (tag == "zh" && ULocale.addLikelySubtags(ULocale.forLocale(locale)).script == "Hant") return null
     return tag.takeIf { it in TAGS }
 }
 

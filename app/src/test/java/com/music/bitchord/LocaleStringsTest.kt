@@ -35,6 +35,8 @@ class LocaleStringsTest(private val tag: String) {
                 }.toMap()
         }
 
+        /** Written alike in some languages, and so left out of their files. */
+        private val sameAsEnglish = setOf("home", "radio", "play")
         private val english by lazy { texts("res/values/strings.xml") }
         private val VALUE = Regex("""%(?:\d+\$)?[-0-9.,]*[a-zA-Z%]|\{\w+\}""")
         private fun values(text: String) = VALUE.findAll(text).map { it.value }.toSet()
@@ -43,7 +45,11 @@ class LocaleStringsTest(private val tag: String) {
     @Test
     fun everyTextIsThere() {
         fun names(texts: Map<String, String>) = texts.keys.filter { '/' !in it || it.endsWith("/other") }.toSet()
-        assertEquals(tag, names(english), names(texts("words/$tag.xml")))
+        val own = names(texts("words/$tag.xml"))
+        if (LANGUAGES.first { it.tag == tag }.whole) return assertEquals(tag, names(english), own)
+        assertEquals(tag, emptySet<String>(), own - names(english))
+        // The words of the tabs and of the commonest buttons are always Apple's.
+        assertEquals(tag, emptySet<String>(), setOf("home", "apple_new_tab", "radio", "library", "search", "settings", "cancel", "play") - own - sameAsEnglish)
     }
 
     @Test

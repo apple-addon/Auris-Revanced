@@ -31,7 +31,8 @@ class LocalizationTest {
         assertEquals(listOf("values"), File(root, "sharedUi/src/commonMain/composeResources").list().orEmpty().filter { it.startsWith("values") })
         for (tag in tags - "en") {
             val own = texts(File(root, "app/src/main/words/shared/$tag.xml"))
-            assertEquals(tag, english.keys, own.keys)
+            if (LANGUAGES.first { it.tag == tag }.whole) assertEquals(tag, english.keys, own.keys)
+            else assertEquals(tag, emptySet<String>(), own.keys - english.keys)
             own.forEach { (name, text) ->
                 assertEquals("$tag $name", values(english.getValue(name)), values(text))
                 assertEquals("$tag $name", english.getValue(name).split("<item>").size, text.split("<item>").size)
