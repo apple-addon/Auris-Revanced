@@ -41,9 +41,12 @@ class AudioTextsTest {
     @Test
     fun translationsKeepTheirValues() {
         val value = Regex("%\\d\\\$s")
-        File(main, "words").list().orEmpty().filter { it.endsWith(".xml") }.map { strings("words/$it") }.forEach { shown ->
+        File(main, "words").list().orEmpty().filter { it.endsWith(".xml") }.forEach { file ->
+            val shown = strings("words/$file")
+            // The languages with Apple's own words only have no more than those.
+            val whole = com.music.bitchord.words.LANGUAGES.first { "${it.tag}.xml" == file }.whole
             listed.forEach { (text, name) ->
-                val there = shown.getValue(name)
+                val there = if (whole) shown.getValue(name) else shown[name] ?: return@forEach
                 assertEquals(name, value.findAll(text).map { it.value }.toSet(), value.findAll(there).map { it.value }.toSet())
             }
         }
