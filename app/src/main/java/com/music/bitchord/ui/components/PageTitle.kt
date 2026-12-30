@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.components
 
-import com.music.bitchord.ui.motion.titleHead
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ internal val LocalSidePane = staticCompositionLocalOf<SidePane?> { null }
 @Composable
 internal fun PageTitle(text: String, inset: Dp = 20.dp, below: Dp = 14.dp) {
     if (LocalSidePane.current != null) return
-    val words = rememberTitleWords()
     Text(
         text = text,
         style = MaterialTheme.typography.displayLarge,
@@ -44,8 +41,7 @@ internal fun PageTitle(text: String, inset: Dp = 20.dp, below: Dp = 14.dp) {
             Modifier.besideTheWayBack(inset, windowWidthDp())
         } else {
             Modifier.padding(start = inset, end = inset, top = 8.dp, bottom = below)
-        }).titleHead(words),
-        onTextLayout = words.read,
+        }),
     )
 }
 

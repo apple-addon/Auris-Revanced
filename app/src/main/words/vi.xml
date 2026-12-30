@@ -1755,7 +1755,6 @@
     <string name="ui_s_live_stations">Đài trực tiếp</string>
     <string name="ui_s_shows_interviews">Chương trình và phỏng vấn</string>
     <string name="ui_s_no_playlists">Chưa có danh sách phát</string>
-    <string name="ui_s_no_tv_shows">Hiện không có nội dung Apple TV+.</string>
     <string name="ui_s_signin_apple_first">Hãy đăng nhập Apple Music trước.</string>
     <string name="ui_s_apple_list_failed">Không đọc được danh sách của Apple. Thử lại.</string>
     <string name="ui_s_apple_list_empty">Apple không có gì ở đây.</string>

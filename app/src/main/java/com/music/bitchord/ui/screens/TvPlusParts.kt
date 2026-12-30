@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.platform.testTag
+import com.music.bitchord.ui.utils.growsWithPull
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -88,9 +90,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 
-/** Measured on Apple's own TV app (3.2.0, S24 FE, 384 dp wide, 2026-12-30). */
+/** Apple's own TV app 3.2.0: the drawn names (300 x 60, 180 x 60 on a card) and Play (165 x 48 at least) are in its code, the rest is measured on it (S24 FE, 384 dp wide, 2026-12-30). */
 internal object TvLook {
     val Gap = 12.dp
+    /** A standing poster in a lying frame: the faces are in its upper part. A lying picture is not moved by this. */
+    val Faces = androidx.compose.ui.BiasAlignment(0f, -0.62f)
     /** A picture four by three in a wide, low window: the faces are in its upper middle, not at its top. */
     val WidePart = androidx.compose.ui.BiasAlignment(0f, -0.45f)
     val PosterCorner = 10.dp
@@ -316,18 +320,28 @@ class TvWatching(
  * touches them and nothing lies over the page; with animations off they wait to be turned.
  */
 @Composable
-internal fun TvStage(items: List<AppleTvPlusItem>, does: TvStageDoings, onOpen: (AppleTvPlusItem) -> Unit) {
+internal fun TvStage(
+    items: List<AppleTvPlusItem>,
+    does: TvStageDoings,
+    pull: androidx.compose.foundation.OverscrollEffect? = null,
+    onOpen: (AppleTvPlusItem) -> Unit,
+) {
     val width = windowWidth()
     val wide = width >= 600.dp
     val pager = rememberPagerState { items.size }
     val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val stood = remember { mutableFloatStateOf(0f) }
-    TurnByItself(pager, items.size, motion == MotionMode.FULL) { stood.floatValue = it }
-    Box(Modifier.fillMaxWidth().height(TvLook.hero(width, windowHeightDp()))) {
+    // Of the title that stands: while its clip plays, the pages wait and its dot fills with the clip.
+    val clips = remember { mutableMapOf<String, com.music.bitchord.ui.components.TvPreviewState>() }
+    TurnByItself(pager, items.size, motion == MotionMode.FULL, { items.getOrNull(pager.currentPage)?.let { clips[it.id]?.at } ?: -1f }) { stood.floatValue = it }
+    val high = TvLook.hero(width, windowHeightDp())
+    Box(Modifier.fillMaxWidth().growsWithPull(pull) { high.roundToPx() }.testTag("tv:stage")) {
         HorizontalPager(state = pager, beyondViewportPageCount = 1, key = { items[it].id }) { at ->
             StagePage(
                 item = items[at],
                 wide = wide,
+                clip = clips.getOrPut(items[at].id) { com.music.bitchord.ui.components.TvPreviewState() },
+                stands = pager.settledPage == at && !pager.isScrollInProgress,
                 // The picture follows more slowly than its page: it lies behind the words.
                 shift = { ((pager.currentPage - at) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f) },
                 saved = does.isSaved(items[at]),
@@ -352,7 +366,7 @@ private const val STAGE_STEPS = 64
 private const val STAGE_STEP_MS = 125L
 
 @Composable
-private fun TurnByItself(pager: PagerState, count: Int, lively: Boolean, stood: (Float) -> Unit) {
+private fun TurnByItself(pager: PagerState, count: Int, lively: Boolean, clip: () -> Float, stood: (Float) -> Unit) {
     val owner = LocalLifecycleOwner.current
     val front by rememberUpdatedState(LocalWindowInfo.current.isWindowFocused)
     if (count < 2 || !lively) return
@@ -362,8 +376,18 @@ private fun TurnByItself(pager: PagerState, count: Int, lively: Boolean, stood: 
                 stood(0f)
                 snapshotFlow { pager.isScrollInProgress }.first { !it }
                 var step = 0
+                var seen = false
                 while (step < STAGE_STEPS && !pager.isScrollInProgress) {
                     delay(STAGE_STEP_MS)
+                    val played = clip()
+                    if (played >= 0f) {
+                        // Its clip is the time it stands; once that is over and the picture is back, the next one comes.
+                        // One that never showed a picture was no clip: the title stands its eight seconds like any other.
+                        if (played > 0f) seen = true
+                        stood(maxOf(played, step / STAGE_STEPS.toFloat()))
+                        continue
+                    }
+                    if (seen) break
                     if (front) step++
                     stood(step / STAGE_STEPS.toFloat())
                 }
@@ -391,6 +415,8 @@ private val StageShade = Brush.verticalGradient(
 private fun StagePage(
     item: AppleTvPlusItem,
     wide: Boolean,
+    clip: com.music.bitchord.ui.components.TvPreviewState,
+    stands: Boolean,
     shift: () -> Float,
     saved: Boolean,
     onOpen: () -> Unit,
@@ -411,6 +437,11 @@ private fun StagePage(
             alignment = if (wide) TvLook.WidePart else Alignment.TopCenter,
             modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shift() * size.width * 0.3f },
         )
+        com.music.bitchord.ui.components.TvPreview(
+            url = if (wide) item.previewWideURL else item.previewTallURL,
+            state = clip, stands = stands, alignment = if (wide) TvLook.WidePart else Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shift() * size.width * 0.3f },
+        )
         Box(Modifier.fillMaxSize().background(StageShade))
         Column(
             modifier = Modifier
@@ -426,7 +457,7 @@ private fun StagePage(
             }
             TvTitleArt(
                 title = item.title, logo = item.logoURL, logoWidth = item.logoWidth, logoHeight = item.logoHeight,
-                most = 230.dp, high = 64.dp, align = if (wide) Alignment.BottomStart else Alignment.BottomCenter,
+                most = 300.dp, high = 60.dp, align = if (wide) Alignment.BottomStart else Alignment.BottomCenter,
             )
             Spacer(Modifier.height(14.dp))
             Text(
@@ -500,7 +531,7 @@ internal fun TvShowcase(item: AppleTvPlusItem, onClick: () -> Unit, onLongClick:
         Box(Modifier.fillMaxSize().background(LowerShade))
         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
             TvTitleArt(
-                item.title, item.logoURL, item.logoWidth, item.logoHeight, most = 190.dp, high = 50.dp,
+                item.title, item.logoURL, item.logoWidth, item.logoHeight, most = 180.dp, high = 60.dp,
                 align = Alignment.BottomStart,
             )
             Spacer(Modifier.height(10.dp))
@@ -522,7 +553,8 @@ internal fun TvContinueCard(title: WatchedTitle, onClick: () -> Unit, onForget: 
             .thumbnailBorder(shape)
             .clickable(onClick = onClick),
     ) {
-        AsyncImage(title.artworkURL, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        AsyncImage(
+            title.artworkURL, contentDescription = null, contentScale = ContentScale.Crop, alignment = TvLook.Faces, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(LowerShade))
         Box(
             Modifier.align(Alignment.TopEnd).size(48.dp).clickable(onClick = onForget),
@@ -565,4 +597,24 @@ internal fun TvProgress(part: Float, modifier: Modifier) = Canvas(modifier.heigh
     val round = CornerRadius(size.height / 2)
     drawRoundRect(Color.White.copy(alpha = 0.34f), cornerRadius = round)
     drawRoundRect(Color.White, size = Size((size.width * part).coerceAtLeast(size.height), size.height), cornerRadius = round)
+}
+
+/** A picture that stays until the one after it is there: between the kept page's and today's the place went black. */
+@Composable
+internal fun StandingPicture(url: String?, alignment: Alignment, modifier: Modifier = Modifier.fillMaxSize()) {
+    var under by remember { mutableStateOf<String?>(null) }
+    var here by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(here) {
+        if (here == null) return@LaunchedEffect
+        // The new one comes up over it.
+        delay(400L)
+        under = here
+    }
+    if (under != null && under != url) AsyncImage(under, contentDescription = null, contentScale = ContentScale.Crop, alignment = alignment, modifier = modifier)
+    androidx.compose.runtime.key(url) {
+        AsyncImage(
+            url, contentDescription = null, contentScale = ContentScale.Crop, alignment = alignment, modifier = modifier,
+            onSuccess = { here = url },
+        )
+    }
 }

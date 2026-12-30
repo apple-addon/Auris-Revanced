@@ -1755,7 +1755,6 @@
     <string name="ui_s_live_stations">สถานีสด</string>
     <string name="ui_s_shows_interviews">รายการและบทสัมภาษณ์</string>
     <string name="ui_s_no_playlists">ยังไม่มีเพลย์ลิสต์</string>
-    <string name="ui_s_no_tv_shows">ตอนนี้ไม่มีเรื่องใน Apple TV+</string>
     <string name="ui_s_signin_apple_first">ลงชื่อเข้าใช้ Apple Music ก่อน</string>
     <string name="ui_s_apple_list_failed">อ่านรายการของ Apple ไม่ได้ ลองอีกครั้ง</string>
     <string name="ui_s_apple_list_empty">Apple ไม่มีอะไรที่นี่</string>

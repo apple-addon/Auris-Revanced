@@ -4,6 +4,9 @@
  */
 package com.music.bitchord.ui.utils
 
+import kotlin.math.ceil
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -80,13 +83,38 @@ internal fun isHorizontalScrollContainer(
     return fillsWidth && !fillsHeight
 }
 
+/** How far down a page is held under its own top. */
+internal interface PagePull {
+    val pulledPx: Float
+}
+
+/** [PagePull.pulledPx] of a list's own effect: `rememberOverscrollEffect()`, given to the list as well. */
+internal fun OverscrollEffect?.pulledPx(): Float = (this as? PagePull)?.pulledPx ?: 0f
+
+/**
+ * A picture that begins a page at the very top of the window, [height] high. Pulled down, the page takes everything along, and
+ * over the picture there was a black gap (the user's film, 2026-12-30): it grows into that gap instead, its upper edge stays.
+ */
+internal fun Modifier.growsWithPull(pull: OverscrollEffect?, height: Density.(width: Int) -> Int): Modifier =
+    layout { measurable, constraints ->
+        val rest = height(constraints.maxWidth)
+        val more = ceil(pull.pulledPx()).toInt()
+        val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, rest + more))
+        layout(placeable.width, rest) { placeable.place(0, -more) }
+    }
+
+/** What stays where it is while the page under it is pulled: a name beside the buttons, which do not move either. */
+internal fun Modifier.heldAgainst(pull: OverscrollEffect?): Modifier = graphicsLayer { translationY = -pull.pulledPx() }
+
 /**
  * An iOS-style overscroll effect for Compose scroll containers.
  *
  * It replaces Android's stretch/glow with a UIScrollView-like rubber band during a
  * drag, then critically damps the content back to its resting position on release.
  */
-private class IosOverscrollEffect(private val scope: CoroutineScope) : OverscrollEffect {
+private class IosOverscrollEffect(private val scope: CoroutineScope) : OverscrollEffect, PagePull {
+    override val pulledPx: Float get() = overscrollTranslation(rawPullY.floatValue, containerHeightPx).coerceAtLeast(0f)
+
     private val rawPullX = mutableFloatStateOf(0f)
     private val rawPullY = mutableFloatStateOf(0f)
     private var settleXJob: Job? = null

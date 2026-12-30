@@ -63,9 +63,8 @@ internal object AnchoredMenu {
     /** Draws the open menu. Called once, by the root, over its pages. */
     @Composable
     fun Host() {
-        val menu = open ?: return
         val close = { open = null }
-        com.music.bitchord.ui.components.PageShadedMenu(ofPage = true) { GlassActionMenu(
+        MenuStays(open) { menu -> com.music.bitchord.ui.components.PageShadedMenu(ofPage = true) { GlassActionMenu(
             anchor = menu.anchor,
             pageFill = PagePalettes.underMenus,
             onDismiss = close,
@@ -80,7 +79,7 @@ internal object AnchoredMenu {
                     }
                 }
             }
-        } }
+        } } }
     }
 
     @Composable

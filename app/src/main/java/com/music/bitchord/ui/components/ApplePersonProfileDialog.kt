@@ -2,7 +2,6 @@ package com.music.bitchord.ui.components
 
 import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.uiText
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,14 +33,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.apple.AppleSocialPlaylist
 import com.music.bitchord.data.apple.AppleSocialProfile
@@ -66,59 +63,55 @@ fun ApplePersonProfileDialog(
     onOpenPlaylist: (AppleSocialPlaylist) -> Unit = {},
     onRetry: (() -> Unit)? = null,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        BackHandler(onBack = onDismiss)
+    TitleWindow(onDismiss) {
+        val leave = LocalTitleClose.current ?: onDismiss
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
             IconButton(
-                onClick = onDismiss,
+                onClick = leave,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(12.dp),
             ) {
                 Icon(Icons.Rounded.Close, contentDescription = uiText("Close"))
             }
-            when (state) {
-                is UiState.Loading -> Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-
-                is UiState.Error -> Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = PAGE_GUTTER),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (onRetry != null) {
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onRetry) { Text(uiText("Retry")) }
+            TitleSwap(state, key = { it::class }, floor = Color.Transparent) { state -> Box(Modifier.fillMaxSize()) {
+                when (state) {
+                    is UiState.Loading -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LateSpinner(color = MaterialTheme.colorScheme.primary)
                     }
-                }
 
-                is UiState.Success -> PersonProfile(
-                    profile = state.data,
-                    onOpenExternally = onOpenExternally,
-                    onOpenPlaylist = onOpenPlaylist,
-                )
-            }
+                    is UiState.Error -> Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = PAGE_GUTTER),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (onRetry != null) {
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = onRetry) { Text(uiText("Retry")) }
+                        }
+                    }
+
+                    is UiState.Success -> PersonProfile(
+                        profile = state.data,
+                        onOpenExternally = onOpenExternally,
+                        onOpenPlaylist = onOpenPlaylist,
+                    )
+                }
+            } }
         }
     }
 }

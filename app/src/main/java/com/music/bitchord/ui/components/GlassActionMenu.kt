@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.music.bitchord.ui.motion.letsTouchesThrough
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +42,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.utils.containSheetGestures
+
+/** Whether a menu is open or on its way out, and what to call once it is gone. */
+internal class MenuLeaving(val open: Boolean, val gone: () -> Unit)
+
+internal val LocalMenuLeaving = androidx.compose.runtime.compositionLocalOf<MenuLeaving?> { null }
+
+/**
+ * Keeps a menu's subject until its menu has closed: [now] is null from the tap on, and the menu was gone in one frame while the
+ * one of a held row faded (2026-12-30).
+ */
+@Composable
+internal fun <T : Any> MenuStays(now: T?, content: @Composable (T) -> Unit) {
+    var last by remember { mutableStateOf<T?>(null) }
+    val shown = now ?: last ?: return
+    androidx.compose.runtime.SideEffect { if (now != null) last = now }
+    val leaving = remember(now != null) { MenuLeaving(open = now != null) { last = null } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalMenuLeaving provides leaving) { content(shown) }
+}
 
 /**
  * The track menu that hangs off the player's three-dot button.
@@ -98,7 +118,14 @@ fun GlassActionMenu(
     val progress = remember { Animatable(0f) }
     val coversFirst = overPage && heldMenuUsesGlass(reduceDynamicBlur)
     var ready by remember { mutableStateOf(!coversFirst) }
-    LaunchedEffect(Unit) {
+    val leaving = LocalMenuLeaving.current
+    val open = leaving?.open ?: true
+    LaunchedEffect(open) {
+        if (!open) {
+            progress.animateTo(0f, tween(if (reduceMotion) 90 else 170, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            leaving?.gone?.invoke()
+            return@LaunchedEffect
+        }
         if (!ready) {
             com.music.bitchord.ui.awaitMotionCoversHeld()
             ready = true
@@ -116,7 +143,7 @@ fun GlassActionMenu(
     }
 
     // Over the player too: a plain BackHandler loses there to the lyrics or the queue under the menu.
-    com.music.bitchord.ui.player.PlayerBackHandler(enabled = true, onBack = onDismiss)
+    com.music.bitchord.ui.player.PlayerBackHandler(enabled = open, onBack = onDismiss)
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     // The same plate and hairline as the held menu, so the two read as one
@@ -139,6 +166,9 @@ fun GlassActionMenu(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // On its way out it takes nothing any more, and the page under it does again.
+            .letsTouchesThrough { !open }
+            .then(if (open) Modifier else Modifier.pointerInput(Unit) { swallowAll() })
             // Keeps a scroll that runs out of rows from being taken as a drag
             // of the player sheet underneath.
             .containSheetGestures(),
@@ -221,7 +251,7 @@ fun GlassActionMenu(
                 }
                 .graphicsLayer {
                     val p = progress.value.coerceIn(0f, 1f)
-                    alpha = p
+                    alpha = menuPlate(p)
                     if (!reduceMotion) {
                         val below = placement.below
                         transformOrigin = if (below) {
@@ -245,7 +275,7 @@ fun GlassActionMenu(
                 // The panel is bounded by heightIn above, which is what lets
                 // the rows' own scroll work.
         ) {
-            MenuGround(coverUrl, Modifier.fillMaxWidth().padding(vertical = 6.dp), pageFill = pageFill, content = content)
+            MenuGround(coverUrl, Modifier.graphicsLayer { alpha = menuWords(progress.value) }.fillMaxWidth().padding(vertical = 6.dp), pageFill = pageFill, content = content)
         }
     }
 }

@@ -1,11 +1,6 @@
 package com.music.bitchord.ui.screens
 
 import androidx.compose.ui.graphics.drawscope.translate
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -46,9 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.MotionMode
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -141,19 +132,12 @@ internal fun SectionTile(
     state: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    turn: Int = 0,
-    picture: DrawScope.(tint: Color, up: Float) -> Unit,
+    picture: DrawScope.(tint: Color) -> Unit,
 ) {
     val night = isNight()
     val tint = hue.tint
     val floor = if (night) Color(0xFF0D0D0F) else Color.White
     val ground = Brush.linearGradient(listOf(lerp(floor, tint, if (night) 0.36f else 0.24f), lerp(floor, tint, if (night) 0.13f else 0.10f)))
-    val up = remember { Animatable(if (tilesShown) 1f else 0f) }
-    val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        if (motion == MotionMode.OFF) up.snapTo(1f) else up.animateTo(1f, tween(620, delayMillis = 60 + 45 * turn, easing = FastOutSlowInEasing))
-        tilesShown = true
-    }
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier
@@ -164,15 +148,12 @@ internal fun SectionTile(
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         Canvas(Modifier.matchParentSize().clearAndSetSemantics {}) {
-            scale(if (mirrored) -1f else 1f, 1f) { picture(tint, up.value) }
+            scale(if (mirrored) -1f else 1f, 1f) { picture(tint) }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, top = 48.dp, bottom = 11.dp)) {
-            val words = rememberTitleWords()
             Text(
                 title, color = MaterialTheme.colorScheme.onBackground, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.titleFrom(words),
-                onTextLayout = words.read,
             )
             // A long word in another language is written a little smaller before it is cut.
             androidx.compose.foundation.text.BasicText(
@@ -186,16 +167,15 @@ internal fun SectionTile(
     }
 }
 
-private var tilesShown = false
 
 /** The drawings on the tiles. Each stands in the upper corner at the end of the line, about 60 dp of it. */
 internal object SectionPictures {
     /** Waves out of the corner, as many of them bright as the quality has steps. */
-    fun DrawScope.waves(tint: Color, up: Float, bright: Int) {
+    fun DrawScope.waves(tint: Color, bright: Int) {
         val from = Offset(size.width - 18.dp.toPx(), 18.dp.toPx())
         drawCircle(tint, 4.5.dp.toPx(), from)
         for (i in 0 until 4) {
-            val at = ((up * 1.6f) - i * 0.2f).coerceIn(0f, 1f)
+            val at = (1.6f - i * 0.2f).coerceAtMost(1f)
             val r = (12 + 10 * i).dp.toPx() * (0.7f + 0.3f * at)
             drawArc(
                 tint.copy(alpha = (if (i < bright) 0.95f - i * 0.17f else 0.16f) * at), 90f, 90f, false,
@@ -205,14 +185,14 @@ internal object SectionPictures {
     }
 
     /** The equalizer's bars in the equalizer's own colours, red for the low and blue for the high. */
-    fun DrawScope.bands(up: Float) {
+    fun DrawScope.bands() {
         val count = 11
         val thick = 4.dp.toPx()
         val step = 7.6.dp.toPx()
         val right = size.width - 18.dp.toPx()
         val middle = 28.dp.toPx()
         for (i in 0 until count) {
-            val at = ((up * 1.7f) - 0.7f * i / count).coerceIn(0f, 1f)
+            val at = 1f
             val tall = (5 + 12 * abs(sin(i * 0.72 + 0.5)) * (0.55 + 0.45 * abs(sin(i * 1.9)))).toFloat().dp.toPx() * at
             val x = right - (count - 1 - i) * step
             drawLine(Color.hsv(4f + 212f * i / (count - 1), 0.62f, 1f), Offset(x, middle - tall), Offset(x, middle + tall), thick, StrokeCap.Round)
@@ -220,7 +200,7 @@ internal object SectionPictures {
     }
 
     /** The player: a cover, and under it the line of the song. */
-    fun DrawScope.player(tint: Color, up: Float) {
+    fun DrawScope.player(tint: Color) {
         val side = 26.dp.toPx()
         val right = size.width - 16.dp.toPx()
         val long = 54.dp.toPx()
@@ -235,20 +215,20 @@ internal object SectionPictures {
         listOf(0.86f to 0.85f, 1f to 0.42f, 0.7f to 0.42f).forEachIndexed { i, (wide, strong) ->
             val y = top + (4 + 9 * i).dp.toPx()
             val from = left + side + 8.dp.toPx()
-            drawLine(tint.copy(alpha = strong), Offset(from, y), Offset(from + (right - from) * wide * (0.4f + 0.6f * up), y), 3.dp.toPx(), StrokeCap.Round)
+            drawLine(tint.copy(alpha = strong), Offset(from, y), Offset(from + (right - from) * wide, y), 3.dp.toPx(), StrokeCap.Round)
         }
         val y = top + side + 8.dp.toPx()
         drawLine(tint.copy(alpha = 0.26f), Offset(left + 2.dp.toPx(), y), Offset(right, y), 4.dp.toPx(), StrokeCap.Round)
-        drawLine(tint, Offset(left + 2.dp.toPx(), y), Offset(left + 2.dp.toPx() + (long - 2.dp.toPx()) * 0.6f * up, y), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(tint, Offset(left + 2.dp.toPx(), y), Offset(left + 2.dp.toPx() + (long - 2.dp.toPx()) * 0.6f, y), 4.dp.toPx(), StrokeCap.Round)
     }
 
     /** One cover giving way to the next. */
-    fun DrawScope.covers(tint: Color, up: Float) {
+    fun DrawScope.covers(tint: Color) {
         val side = 35.dp.toPx()
         val round = CornerRadius(10.dp.toPx())
         val top = 11.dp.toPx()
         val right = size.width - 16.dp.toPx()
-        val gone = 22.dp.toPx() * up
+        val gone = 22.dp.toPx()
         drawRoundRect(tint.copy(alpha = 0.22f), Offset(right - side - 2 * gone, top + 5.dp.toPx()), Size(side - 10.dp.toPx(), side - 10.dp.toPx()), round)
         drawRoundRect(tint.copy(alpha = 0.42f), Offset(right - side - gone, top + 2.5.dp.toPx()), Size(side - 5.dp.toPx(), side - 5.dp.toPx()), round)
         drawRoundRect(tint, Offset(right - side, top), Size(side, side), round)
@@ -266,11 +246,11 @@ internal object SectionPictures {
     }
 
     /** The app's colours laid over each other as glass. */
-    fun DrawScope.glass(tint: Color, accent: Color, words: Color, up: Float) {
+    fun DrawScope.glass(tint: Color, accent: Color, words: Color) {
         val r = 17.dp.toPx()
         val y = 28.dp.toPx()
         val right = size.width - 16.dp.toPx() - r
-        val apart = 20.dp.toPx() * up
+        val apart = 20.dp.toPx()
         listOf(words.copy(alpha = 0.88f), accent.copy(alpha = 0.86f), tint.copy(alpha = 0.80f)).forEachIndexed { i, colour ->
             val at = Offset(right - (2 - i) * apart, y)
             drawCircle(colour, r, at)
@@ -279,12 +259,12 @@ internal object SectionPictures {
     }
 
     /** Three sliders. */
-    fun DrawScope.sliders(tint: Color, up: Float) {
+    fun DrawScope.sliders(tint: Color) {
         val right = size.width - 18.dp.toPx()
         val long = 64.dp.toPx()
         listOf(0.72f, 0.30f, 0.56f).forEachIndexed { i, to ->
             val y = (15 + 13 * i).dp.toPx()
-            val at = right - long + long * (0.5f + (to - 0.5f) * up)
+            val at = right - long + long * to
             drawLine(tint.copy(alpha = 0.26f), Offset(right - long, y), Offset(right, y), 4.dp.toPx(), StrokeCap.Round)
             drawLine(tint.copy(alpha = 0.9f), Offset(right - long, y), Offset(at, y), 4.dp.toPx(), StrokeCap.Round)
             drawCircle(tint, 6.dp.toPx(), Offset(at, y))

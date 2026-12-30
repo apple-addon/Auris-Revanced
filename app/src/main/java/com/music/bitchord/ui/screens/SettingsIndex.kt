@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
 import com.music.bitchord.words.word
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawBehind
@@ -92,52 +90,52 @@ internal fun SettingsCategoryIndex(
     val crossfade by AppSettings.crossfadeMode.collectAsStateWithLifecycle()
     val synced by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
-    val tiles: List<@Composable (Modifier, Int) -> Unit> = listOf(
-        { place, turn ->
+    val tiles: List<@Composable (Modifier) -> Unit> = listOf(
+        { place ->
             SectionTile(
                 SettingsHue.GENERAL, stringResource(R.string.settings_category_general),
-                if (offline) stringResource(R.string.offline_mode) else quality.audioQualityLabel(), { onOpen(SettingsPage.GENERAL.id) }, place, turn = turn,
-            ) { tint, up -> with(SectionPictures) { waves(tint, up, if (offline) 0 else if (quality == com.music.bitchord.data.settings.AudioQuality.LOW) 2 else 4) } }
+                if (offline) stringResource(R.string.offline_mode) else quality.audioQualityLabel(), { onOpen(SettingsPage.GENERAL.id) }, place,
+            ) { tint -> with(SectionPictures) { waves(tint, if (offline) 0 else if (quality == com.music.bitchord.data.settings.AudioQuality.LOW) 2 else 4) } }
         },
-        { place, turn ->
+        { place ->
             SectionTile(
                 SettingsHue.SOUND, stringResource(R.string.settings_category_audiophiles),
                 com.music.bitchord.ui.audio.audioText(if (engine == com.music.bitchord.data.settings.AudioEngineMode.PURE_BIT_PERFECT) "Bit Perfect" else "Equalizer"),
-                onOpenAudiophiles, place, turn = turn,
-            ) { _, up -> with(SectionPictures) { bands(up) } }
+                onOpenAudiophiles, place,
+            ) { with(SectionPictures) { bands() } }
         },
-        { place, turn ->
+        { place ->
             SectionTile(
                 SettingsHue.PLAYBACK, stringResource(R.string.settings_category_playback),
-                stringResource(R.string.crossfade) + " \u00b7 " + crossfade.localizedLabel(), { onOpen(SettingsPage.PLAYBACK.id) }, place, turn = turn,
-            ) { tint, up -> with(SectionPictures) { covers(tint, up) } }
+                stringResource(R.string.crossfade) + " \u00b7 " + crossfade.localizedLabel(), { onOpen(SettingsPage.PLAYBACK.id) }, place,
+            ) { tint -> with(SectionPictures) { covers(tint) } }
         },
-        { place, turn ->
+        { place ->
             SectionTile(
                 SettingsHue.PLAYER, stringResource(R.string.settings_category_now_playing),
-                if (synced) stringResource(R.string.synced_lyrics) else com.music.bitchord.ui.audio.audioText("Player look"), { onOpen(SettingsPage.NOW_PLAYING.id) }, place, turn = turn,
-            ) { tint, up -> with(SectionPictures) { player(tint, up) } }
+                if (synced) stringResource(R.string.synced_lyrics) else com.music.bitchord.ui.audio.audioText("Player look"), { onOpen(SettingsPage.NOW_PLAYING.id) }, place,
+            ) { tint -> with(SectionPictures) { player(tint) } }
         },
-        { place, turn ->
+        { place ->
             SectionTile(
                 SettingsHue.APPEARANCE, stringResource(R.string.settings_category_appearance),
-                stringResource(R.string.theme) + " \u00b7 " + theme.localizedLabel(), { onOpen(SettingsPage.APPEARANCE.id) }, place, turn = turn,
-            ) { tint, up -> with(SectionPictures) { glass(tint, accent, words, up) } }
+                stringResource(R.string.theme) + " \u00b7 " + theme.localizedLabel(), { onOpen(SettingsPage.APPEARANCE.id) }, place,
+            ) { tint -> with(SectionPictures) { glass(tint, accent, words) } }
         },
-        { place, turn ->
+        { place ->
             SectionTile(
                 SettingsHue.ADVANCED, stringResource(R.string.settings_category_advanced),
-                com.music.bitchord.ui.audio.audioText("Backup & restore"), { onOpen(SettingsPage.ADVANCED.id) }, place, turn = turn,
-            ) { tint, up -> with(SectionPictures) { sliders(tint, up) } }
+                com.music.bitchord.ui.audio.audioText("Backup & restore"), { onOpen(SettingsPage.ADVANCED.id) }, place,
+            ) { tint -> with(SectionPictures) { sliders(tint) } }
         },
     )
     val room = com.music.bitchord.ui.theme.windowWidthDp() - side * 2
     val columns = if (room >= 560.dp) 3 else 2
     Column(Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEachIndexed { line, row ->
+        tiles.chunked(columns).forEach { row ->
             InTurn {
                 Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEachIndexed { at, tile -> tile(Modifier.weight(1f).fillMaxHeight(), line * columns + at) }
+                    row.forEach { tile -> tile(Modifier.weight(1f).fillMaxHeight()) }
                 }
             }
         }
@@ -161,11 +159,9 @@ private fun SupportStrip(unread: Int, onSupport: () -> Unit) {
     ) {
         Icon(Icons.Rounded.Forum, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_SIZE))
         Spacer(Modifier.width(ICON_GAP))
-        val words = rememberTitleWords()
         Text(
             stringResource(R.string.support_and_help), color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp, lineHeight = 20.sp,
-            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).titleFrom(words),
-            onTextLayout = words.read,
+            fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         if (unread > 0) {
             UnreadCount(unread)

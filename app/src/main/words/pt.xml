@@ -1758,7 +1758,6 @@
     <string name="ui_s_live_stations">Estações ao vivo</string>
     <string name="ui_s_shows_interviews">Programas e entrevistas</string>
     <string name="ui_s_no_playlists">Ainda não há playlists</string>
-    <string name="ui_s_no_tv_shows">Nenhum título do Apple TV+ disponível agora.</string>
     <string name="ui_s_signin_apple_first">Entre primeiro no Apple Music.</string>
     <string name="ui_s_apple_list_failed">Não foi possível ler a lista da Apple. Tente de novo.</string>
     <string name="ui_s_apple_list_empty">A Apple não tem nada aqui.</string>

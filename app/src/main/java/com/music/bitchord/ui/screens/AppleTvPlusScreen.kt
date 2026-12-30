@@ -2,8 +2,9 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ends
+import com.music.bitchord.ui.utils.heldAgainst
 import com.music.bitchord.ui.motion.pagePlace
-import com.music.bitchord.ui.motion.titleHead
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -128,13 +129,8 @@ fun AppleTvPlusScreen(
         val hidden = androidx.compose.animation.EnterExitState.PostExit
         val shown = androidx.compose.animation.EnterExitState.Visible
         val place = turn.pagePlace(motionMode, tier) { TvPlusMemory.goesBack }
-        com.music.bitchord.ui.motion.InnerTitlePage(
-            place = { place.value },
-            goes = turn.targetState == hidden && !TvPlusMemory.goesBack,
-            tier = tier,
-        ) { titleBox ->
             Box(
-                titleBox
+                Modifier
                     .fillMaxSize()
                     .pageZoom(tier, leaving = { turn.targetState != shown }) { place.value }
                     .ignoresEarlyTaps { place.value }
@@ -159,7 +155,6 @@ fun AppleTvPlusScreen(
                     }
                 }
             }
-        }
     }
 }
 
@@ -200,15 +195,17 @@ private fun TvPlusHome(
     // back button, and stays where it is while the picture is not there yet.
     val top = if (searching) null else page?.let { it.stage ?: it.shelves.firstOrNull()?.takeIf(AppleTvPlusShelf::isStage) }
         ?.takeIf { it.items.isNotEmpty() }
+    val pull = androidx.compose.foundation.rememberOverscrollEffect()
     LazyColumn(
         state = listState,
+        overscrollEffect = pull,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+        contentPadding = contentPadding.ends(),
     ) {
         item(key = "tvplus:stage") {
             Box {
-                if (top != null) TvStage(top.items, stage, onItemClick)
-                TvPlusName(if (top != null) Color.White else MaterialTheme.colorScheme.onBackground)
+                if (top != null) TvStage(top.items, stage, pull, onItemClick)
+                TvPlusName(if (top != null) Color.White else MaterialTheme.colorScheme.onBackground, pull.takeIf { top != null })
             }
         }
         item(key = "tvplus:search") {
@@ -312,13 +309,13 @@ internal fun LearnTvArt(page: AppleTvPlusPage?) {
 
 /** The page's name, on the level of its buttons. */
 @Composable
-private fun TvPlusName(color: Color) {
-    val words = com.music.bitchord.ui.motion.rememberTitleWords()
+private fun TvPlusName(color: Color, pull: androidx.compose.foundation.OverscrollEffect?) {
     val row = com.music.bitchord.ui.components.TopBarContentHeight
     val menuButton = com.music.bitchord.ui.components.LocalMenuButtonRoom.current
     Box(
         Modifier
             .fillMaxWidth()
+            .heldAgainst(pull)
             .padding(top = com.music.bitchord.ui.components.topBarHeight() - row)
             .height(row)
             .startsAfter { com.music.bitchord.ui.components.WAY_BACK + menuButton() },
@@ -330,8 +327,6 @@ private fun TvPlusName(color: Color) {
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.titleHead(words),
-            onTextLayout = words.read,
         )
     }
 }
@@ -628,6 +623,7 @@ private fun TvPlusWideArt(item: AppleTvPlusItem, modifier: Modifier = Modifier) 
                 model = art,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
+                alignment = TvLook.Faces,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -913,7 +909,7 @@ private fun TvPlusCollectionPage(
         item(key = "tvplus:page:title") {
             val loaded = (page as? UiState.Success)?.data?.title?.takeIf { it.isNotBlank() }
             AppleLargeTitle(
-                // Its row's own words while it opens: they fly here, and Apple's own page may call itself otherwise.
+                // Its row's own words: Apple's own page may call itself otherwise.
                 title = uiText(route.title).ifBlank { loaded.orEmpty() }.replace("\uFEFF", "").replace('\u00A0', ' ').trim(),
                 topPadding = 2.dp, bottomPadding = 10.dp, subPage = true,
             )
@@ -921,7 +917,9 @@ private fun TvPlusCollectionPage(
         when (val state = page) {
             is UiState.Loading -> item(key = "tvplus:page:loading") {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    com.music.bitchord.ui.components.LateSpinner(
+                        Modifier.size(24.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp,
+                    )
                 }
             }
             is UiState.Error -> item(key = "tvplus:page:error") {

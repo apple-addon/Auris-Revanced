@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.Dp
@@ -336,15 +334,12 @@ private fun AccountLine(
     ) {
         leading()
         Spacer(Modifier.width(MARK_GAP))
-        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.titleFrom(words),
-            onTextLayout = words.read,
         )
         Text(
             text = value,

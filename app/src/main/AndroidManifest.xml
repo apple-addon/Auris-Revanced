@@ -164,7 +164,7 @@
             android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|touchscreen"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|touchscreen|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.BitChord">
             <!-- In a window of its own (a Chromebook, a PC) no smaller than a small phone. A mouse or a keyboard that

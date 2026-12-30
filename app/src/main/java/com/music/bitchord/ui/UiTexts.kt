@@ -83,7 +83,6 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Live Stations" to R.string.ui_s_live_stations,
     "Shows and Interviews" to R.string.ui_s_shows_interviews,
     "No playlists yet" to R.string.ui_s_no_playlists,
-    "No Apple TV+ shows are available right now." to R.string.ui_s_no_tv_shows,
     "Sign in to Apple Music first." to R.string.ui_s_signin_apple_first,
     "Apple's list could not be read. Try again." to R.string.ui_s_apple_list_failed,
     "Apple lists nothing here." to R.string.ui_s_apple_list_empty,

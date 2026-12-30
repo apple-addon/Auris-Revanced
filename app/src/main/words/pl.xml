@@ -1758,7 +1758,6 @@
     <string name="ui_s_live_stations">Stacje na żywo</string>
     <string name="ui_s_shows_interviews">Audycje i wywiady</string>
     <string name="ui_s_no_playlists">Nie ma jeszcze playlist</string>
-    <string name="ui_s_no_tv_shows">Brak teraz dostępnych tytułów Apple TV+.</string>
     <string name="ui_s_signin_apple_first">Najpierw zaloguj się do Apple Music.</string>
     <string name="ui_s_apple_list_failed">Nie udało się odczytać listy Apple. Spróbuj ponownie.</string>
     <string name="ui_s_apple_list_empty">Apple nic tu nie ma.</string>

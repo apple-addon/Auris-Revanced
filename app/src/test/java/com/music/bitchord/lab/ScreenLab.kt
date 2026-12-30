@@ -611,6 +611,7 @@ class ScreenLab {
         "tv_show" to { Pictured { TvShow(0) } },
         "tv_show_more" to { Pictured { TvShow(1) } },
         "tv_show_end" to { Pictured { TvShow(6) } },
+        "tv_film" to { Pictured { Film() } },
         "place_extras" to { Pictured { Extras(tvPage()) } },
         "place_extras_first" to { Pictured { Extras(null) } },
         "place_saved" to { Pictured { SavedVideos(savedTitles()) } },
@@ -701,6 +702,19 @@ class ScreenLab {
         }
     }
 
+    @Composable
+    private fun Film() = com.music.bitchord.ui.components.TitleBackdrop(artworkUrl = "https://poster/600x600bb.jpg", key = "film") {
+        com.music.bitchord.ui.components.TitleFrame({ 0 }, {}) {
+            androidx.compose.foundation.layout.Column {
+                com.music.bitchord.ui.components.TitleTop(
+                    id = "1472427154", title = "5 Seconds of Summer on “Easier”", artworkUrl = "https://poster/600x600bb.jpg", detail = null,
+                    info = "5 Seconds of Summer", length = "", onPlay = {}, playText = com.music.bitchord.ui.uiText("Play"), isSaved = false,
+                    onToggleSaved = {}, about = "5 Seconds of Summer explains the story behind “Easier”.",
+                )
+            }
+        }
+    }
+
     private fun savedTitles(): List<ShelfItem> = tvPage().shelves.flatMap { it.items }.distinctBy { it.id }.take(4).map {
         ShelfItem(it.title, it.subtitle, it.wideArtworkURL, null, (if (it.kind == "show") AppleSources.TV_SHOW_PREFIX else AppleSources.TV_MOVIE_PREFIX) + it.id)
     } + tvPage().shelves.last { it.items.isNotEmpty() }.items.take(4).mapIndexed { i, it -> ShelfItem(it.title, "Apple Music", it.posterURL, null, AppleSources.TV_MOVIE_PREFIX + "10$i") } +
@@ -736,7 +750,7 @@ class ScreenLab {
                 com.music.bitchord.ui.screens.ExtrasRow("movies", com.music.bitchord.ui.uiText("Movies"), films.takeIf { page != null }),
                 com.music.bitchord.ui.screens.ExtrasRow("documentaries", com.music.bitchord.ui.uiText("Documentaries"), films.takeIf { page != null }),
             ),
-            {}, {}, {}, rememberLazyListState(), PaddingValues(top = 100.dp, bottom = 150.dp),
+            {}, {}, rememberLazyListState(), PaddingValues(top = 100.dp, bottom = 150.dp),
             searchBar = { com.music.bitchord.ui.screens.TvCatalogueSearchField("", {}) }, results = null,
         )
     }

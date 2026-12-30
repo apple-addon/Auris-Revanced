@@ -1,12 +1,12 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.utils.growsWithPull
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -70,11 +70,12 @@ internal fun AppleRoomHero(
     /** Whether this is the room's own banner, not the art of the card that opened it. */
     ownBanner: Boolean,
     modifier: Modifier = Modifier,
+    pull: androidx.compose.foundation.OverscrollEffect? = null,
 ) {
     Box(
         modifier
             .fillMaxWidth()
-            .aspectRatio(ROOM_HERO_ASPECT)
+            .growsWithPull(pull) { width -> (width / ROOM_HERO_ASPECT).toInt() }
             .clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {

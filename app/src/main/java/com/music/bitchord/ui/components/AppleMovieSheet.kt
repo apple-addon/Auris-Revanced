@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.mutableStateOf
 import com.music.bitchord.ui.screens.havePosters
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
@@ -10,7 +11,6 @@ import com.music.bitchord.ui.durationText
 import com.music.bitchord.R
 import com.music.bitchord.words.stringResource
 import com.music.bitchord.ui.uiText
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,8 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
@@ -98,20 +96,18 @@ fun AppleMovieSheet(
     /** Someone in the cast, or a collection, was tapped. */
     onOpenList: (TvListTarget) -> Unit = {},
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        BackHandler(onBack = onDismiss)
-        TitleBackdrop(artworkUrl = item.thumbnailUrl, key = item.browseId ?: item.title, onDismiss = onDismiss) {
-            Column(
+    TitleWindow(onDismiss) {
+        // A related film takes the place of this one as a page does; it was another film from one picture to the next.
+        TitleSwap(item to detail, key = { it.first.browseId ?: it.first.title }) { (item, detail) -> TitleBackdrop(artworkUrl = item.thumbnailUrl, key = item.browseId ?: item.title, onDismiss = onDismiss) {
+            // A TV+ film's words, facts and rows come with its page's answer; what the card knew of them was shorter and pushed
+            // everything down when the rest came. A music film has only what its row carried.
+            val whole = rememberWhole(item.browseId.orEmpty(), detail != null || !item.browseId.orEmpty().contains("umc."), 2_500L)
+            // A related film opens at its top, not where this one was.
+            val read = androidx.compose.runtime.key(item.browseId) { rememberScrollState() }
+            TitleFrame({ read.value }, onDismiss) { Column(
                 Modifier
                     .fillMaxSize()
-                    // A related film opens at its top, not where this one was.
-                    .verticalScroll(androidx.compose.runtime.key(item.browseId) { rememberScrollState() })
+                    .verticalScroll(read)
                     .padding(bottom = 32.dp),
             ) {
                 val length = detail?.let { runtimeText(it.durationMs) }.orEmpty()
@@ -122,20 +118,22 @@ fun AppleMovieSheet(
                     detail = detail,
                     info = detail?.let { titleInfoLine(it, extra = length) }?.takeIf { it.isNotBlank() } ?: item.subtitle,
                     length = length,
-                    onDismiss = onDismiss,
                     onPlay = onPlay,
                     playText = uiText(if (begun) "Resume" else "Play"),
                     isSaved = isSaved,
                     onToggleSaved = onToggleSaved,
                     about = detail?.description?.takeIf { it.isNotBlank() } ?: item.description,
+                    whole = whole,
                 )
-                TitleExtraRows(detail, onPlayExtra)
-                TitleCastRow(detail?.people.orEmpty(), onOpenList)
-                TitleRelatedRow(detail?.related.orEmpty(), onOpenRelated)
-                TitleCollections(detail, onOpenList)
-                TitleInformation(detail)
-            }
-        }
+                WholePart(whole) {
+                    TitleExtraRows(detail, onPlayExtra)
+                    TitleRelatedRow(detail?.related.orEmpty(), onOpenRelated)
+                    TitleCastRow(detail?.people.orEmpty(), onOpenList)
+                    TitleCollections(detail, onOpenList)
+                    TitleInformation(detail)
+                }
+            } }
+        } }
     }
 }
 
@@ -154,7 +152,11 @@ internal fun TitleBackdrop(
     onDismiss: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val mesh = rememberArtworkColors(artworkUrl)
+    // The colours of the first picture this title came with: its page's own answer brings another address of the same art, and
+    // the background went clear and came again, with the page under it to be seen (30 Dec 2026).
+    var first by remember(key) { mutableStateOf(artworkUrl) }
+    if (first == null && artworkUrl != null) first = artworkUrl
+    val mesh = rememberArtworkColors(first)
     // The page is what the video's mini bar blurs (its frosted glass),
     // as the app's own screen is for its bar.
     val pageHaze = remember { dev.chrisbanes.haze.HazeState() }
@@ -208,6 +210,7 @@ internal fun TitleBackdrop(
             .fillMaxSize()
             .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }
             .graphicsLayer { translationY = pull.value }
+            .background(TITLE_FLOOR)
             .nestedScroll(connection),
     ) {
         Box(Modifier.fillMaxSize().hazeSource(pageHaze)) {
@@ -281,7 +284,7 @@ internal fun statusBarTop(): androidx.compose.ui.unit.Dp {
 }
 
 @Composable
-internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit) {
+internal fun TitleHero(artworkUrl: String?, title: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -297,6 +300,7 @@ internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit
             model = artworkUrl?.artworkAt(1280),
             contentDescription = title,
             contentScale = ContentScale.Crop,
+            alignment = com.music.bitchord.ui.screens.TvLook.Faces,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -316,20 +320,6 @@ internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit
                     )
                 },
         )
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier
-                // Top left: Apple's cards carry the tv logo in their top-right corner.
-                .align(Alignment.TopStart)
-                .padding(10.dp)
-                .background(Color.Black.copy(alpha = 0.36f), RoundedCornerShape(50)),
-        ) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = com.music.bitchord.words.stringResource(com.music.bitchord.R.string.close),
-                tint = Color.White,
-            )
-        }
     }
 }
 

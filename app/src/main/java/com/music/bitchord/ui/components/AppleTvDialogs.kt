@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,23 +73,20 @@ fun AppleTvShowDialog(
     onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)? = null,
     onPlayExtra: (String) -> Unit = {},
     onOpenList: (TvListTarget) -> Unit = {},
+    /** Its episodes are still on their way: Play is [onPlayNow] until they are here. */
+    reading: Boolean = false,
+    onPlayNow: (() -> Unit)? = null,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        BackHandler(onBack = onDismiss)
-        when (state) {
+    TitleWindow(onDismiss) {
+        // Newer details of the same series are no other page; another series is.
+        TitleSwap(state, key = { (it as? UiState.Success)?.data?.id ?: it::class }) { state -> when (state) {
             is UiState.Loading -> Box(
                 Modifier
                     .fillMaxSize()
                     .background(Color(0xFF0B0B0C)),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = Color.White)
+                LateSpinner()
             }
 
             is UiState.Error -> Box(
@@ -120,11 +116,18 @@ fun AppleTvShowDialog(
                         onOpenRelated = onOpenRelated,
                         onPlayExtra = onPlayExtra,
                         onOpenList = onOpenList,
+                        reading = reading,
+                        onPlayNow = onPlayNow,
                     )
                 }
             }
-        }
+        } }
     }
+}
+
+/** A row that comes in with the others when the page's answer is here. */
+private fun androidx.compose.foundation.lazy.LazyListScope.part(key: String, content: @Composable () -> Unit) = item(key = key) {
+    Column(Modifier.animateItem(fadeInSpec = androidx.compose.animation.core.tween(170), placementSpec = null, fadeOutSpec = null)) { content() }
 }
 
 @Composable
@@ -140,7 +143,12 @@ internal fun TvShowPage(
     onPlayExtra: (String) -> Unit,
     onOpenList: (TvListTarget) -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    reading: Boolean = false,
+    onPlayNow: (() -> Unit)? = null,
 ) {
+    val waits = reading && show.episodes.isEmpty()
+    // The episodes and the page's own facts are asked for together and shown together.
+    val whole = rememberWhole(show.id to waits, !waits && (about != null || !show.id.startsWith("umc.")), if (waits) 60_000L else 900L)
     val seasons = remember(show.id, show.episodes) {
         show.episodes.mapNotNull { it.seasonNumber }.distinct().sorted()
     }
@@ -149,7 +157,7 @@ internal fun TvShowPage(
     // Where this series goes on: the episode begun, or the one after the last seen.
     val begun = watched.firstOrNull { it.kind == "episode" && (it.showId == show.id || show.episodes.any { e -> e.id == it.id }) }
     val next = show.episodes.firstOrNull { it.id == begun?.id } ?: show.episodes.firstOrNull()
-    var selectedSeason by remember(show.id) { mutableStateOf(next?.seasonNumber ?: seasons.firstOrNull()) }
+    var selectedSeason by remember(show.id, waits) { mutableStateOf(next?.seasonNumber ?: seasons.firstOrNull()) }
     val episodes = remember(show.episodes, selectedSeason) {
         selectedSeason?.let { season -> show.episodes.filter { it.seasonNumber == season } }
             ?: show.episodes
@@ -162,7 +170,7 @@ internal fun TvShowPage(
         count > 1 -> uiText("%1\$d episodes", count)
         else -> ""
     }
-    LazyColumn(
+    TitleFrame({ listState.scrolledPx() }, onDismiss) { LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
@@ -176,9 +184,10 @@ internal fun TvShowPage(
                     detail = about,
                     info = about?.let { titleInfoLine(it, extra = episodeCount) } ?: episodeCount,
                     length = episodeCount,
-                    onDismiss = onDismiss,
-                    onPlay = next?.let { { onPlayEpisode(it) } },
+                    onPlay = next?.let { { onPlayEpisode(it) } } ?: onPlayNow.takeIf { waits },
                     playText = when {
+                        waits && begun != null ->
+                            listOfNotNull(uiText("Resume"), episodeMark(begun.season, begun.episode)).joinToString(" ")
                         next == null || next === show.episodes.firstOrNull() && begun == null -> uiText("Play")
                         else -> listOfNotNull(
                             uiText(if (begun != null && begun.positionMs > 0L) "Resume" else "Play"),
@@ -188,14 +197,19 @@ internal fun TvShowPage(
                     isSaved = isSaved,
                     onToggleSaved = onToggleSaved,
                     about = show.description.ifBlank { about?.description.orEmpty() },
+                    whole = whole,
                 )
             }
         }
-        item(key = "tv-show:episodes-title") {
+        if (!whole) {
+            item(key = "tv-show:waits") { WholePart(false) {} }
+            return@LazyColumn
+        }
+        part("tv-show:episodes-title") {
             TitleSectionTitle(uiText("Episodes"))
         }
         if (seasons.size > 1) {
-            item(key = "tv-show:seasons") {
+            part("tv-show:seasons") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
@@ -218,7 +232,7 @@ internal fun TvShowPage(
                 }
             }
         }
-        item(key = "tv-show:episodes") {
+        part("tv-show:episodes") {
             val row = androidx.compose.foundation.lazy.rememberLazyListState()
             // It begins at the episode Play means.
             LaunchedEffect(episodes, next?.id) {
@@ -238,7 +252,7 @@ internal fun TvShowPage(
             }
         }
         if (show.episodes.isEmpty()) {
-            item(key = "tv-show:no-episodes") {
+            part("tv-show:no-episodes") {
                 Text(
                     text = uiText("No episodes are available for this account."),
                     style = MaterialTheme.typography.bodyMedium,
@@ -247,16 +261,17 @@ internal fun TvShowPage(
                 )
             }
         }
-        item(key = "tv-show:extras") { Column { TitleExtraRows(about, onPlayExtra) } }
-        item(key = "tv-show:cast") {
-            TitleCastRow(about?.people.orEmpty(), onOpenList)
-        }
-        item(key = "tv-show:related") {
+        part("tv-show:extras") { Column { TitleExtraRows(about, onPlayExtra) } }
+        // In the order of Apple's own page: trailers, bonus, related, cast.
+        part("tv-show:related") {
             TitleRelatedRow(about?.related.orEmpty(), onOpenRelated)
         }
-        item(key = "tv-show:collections") { TitleCollections(about, onOpenList) }
-        item(key = "tv-show:information") { TitleInformation(about) }
-    }
+        part("tv-show:cast") {
+            TitleCastRow(about?.people.orEmpty(), onOpenList)
+        }
+        part("tv-show:collections") { TitleCollections(about, onOpenList) }
+        part("tv-show:information") { TitleInformation(about) }
+    } }
 }
 
 /**
@@ -290,9 +305,9 @@ fun AppleTvPlayerDialog(
         if (!ready || !VideoSession.plays(state.data.manifestURL)) VideoSession.replacing()
         VideoSession.bindDismiss(onDismiss)
     }
-    if (ready && session != null && stage != VideoSession.Stage.FULL) return
+    if (!lingers(!(ready && session != null && stage != VideoSession.Stage.FULL))) return
     val stepDown: () -> Unit = {
-        if (ready && VideoSession.active.value != null) VideoSession.toPlayer() else onDismiss()
+        if (ready && VideoSession.active.value != null) VideoSession.toPlayerFromFull() else onDismiss()
     }
     Dialog(
         onDismissRequest = stepDown,
@@ -301,6 +316,14 @@ fun AppleTvPlayerDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        // Out of the bar or its page it takes over in one piece; asked for the first time it comes as every window does.
+        val takesOver = remember { VideoSession.active.value != null }
+        androidx.compose.runtime.SideEffect {
+            if (takesOver || VideoSession.stage.value != VideoSession.Stage.FULL) {
+                (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setWindowAnimations(0)
+            }
+        }
         BackHandler(onBack = stepDown)
         Box(
             Modifier
@@ -312,7 +335,7 @@ fun AppleTvPlayerDialog(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = Color.White)
+                    VideoRing()
                     if (com.music.bitchord.data.apple.VideoLine.lighter.collectAsStateWithLifecycle().value) {
                         Text(
                             stringResource(R.string.video_slow_line),
@@ -361,7 +384,9 @@ private fun TvVideoPlayer(
         val season = playback.seasonNumber
         val number = playback.episodeNumber
         if (season != null && number != null) add("S$season E$number")
-        add(if (playback.licenseURL.isBlank() && playback.keysURL.isBlank() && playback.keys.isEmpty()) "APPLE MUSIC" else "APPLE TV")
+        // Apple Music's films come without a key; so do Apple TV's trailers, and those carry their title's name.
+        val open = playback.licenseURL.isBlank() && playback.keysURL.isBlank() && playback.keys.isEmpty()
+        add(if (open && playback.showTitle.isBlank()) "APPLE MUSIC" else "APPLE TV")
     }.joinToString("  ·  ")
     AppleHlsVideoPlayer(
         playback = playback,

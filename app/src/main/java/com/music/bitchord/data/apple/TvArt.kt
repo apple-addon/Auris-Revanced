@@ -24,6 +24,8 @@ object TvArt {
                 posterURL = title.posterURL ?: before.posterURL,
                 heroURL = title.heroURL ?: before.heroURL,
                 heroWideURL = title.heroWideURL ?: before.heroWideURL,
+                previewTallURL = title.previewTallURL ?: before.previewTallURL,
+                previewWideURL = title.previewWideURL ?: before.previewWideURL,
                 logoURL = title.logoURL ?: before.logoURL,
                 logoWidth = if (title.logoURL != null) title.logoWidth else before.logoWidth,
                 logoHeight = if (title.logoURL != null) title.logoHeight else before.logoHeight,

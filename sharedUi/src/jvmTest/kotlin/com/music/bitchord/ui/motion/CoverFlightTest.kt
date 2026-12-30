@@ -115,4 +115,37 @@ class CoverFlightTest {
             assertTrue(minOf(seen, words) <= 0.16f, "both at $moved: $seen and $words")
         }
     }
+
+    @Test
+    fun `the cover is ahead of its page there and back, and turns round where it is`() {
+        for (returning in listOf(false, true)) {
+            assertEquals(0f, coverShare(1f, returning), 0.001f)
+            assertEquals(1f, coverShare(0f, returning), 0.001f)
+            val way = (0..100).map { coverShare(it / 100f, returning) }
+            assertTrue(way.zipWithNext().all { (a, b) -> b <= a })
+        }
+        assertTrue(coverShare(0.1f, false) > 0.96f, "no strip beside it while the page's spring creeps")
+        assertTrue(coverShare(0.9f, true) < 0.04f)
+    }
+
+    @Test
+    fun `between two rows the nearer one is meant`() {
+        val near = 200f
+        val rows = listOf("first" to Rect(20f, 100f, 180f, 260f), "second" to Rect(20f, 300f, 180f, 460f))
+        assertEquals("second", coverFor(Offset(400f, 290f), rows, near)?.first, "just above the second row, beside the covers")
+        assertEquals("first", coverFor(Offset(400f, 268f), rows, near)?.first)
+        assertEquals("second", coverFor(Offset(100f, 290f), rows, near)?.first, "and on the covers' own side")
+        assertEquals("first", coverFor(Offset(100f, 268f), rows, near)?.first)
+        val cards = listOf("above" to Rect(20f, 100f, 420f, 500f), "below" to Rect(20f, 640f, 420f, 1040f))
+        assertEquals("above", coverFor(Offset(100f, 600f), cards, near)?.first, "a card's words are its own, however near the next one is")
+    }
+
+    @Test
+    fun `a cover flies only while one of its two pages is in front`() {
+        assertTrue(flightHolds("album", "album", "home"), "it opens")
+        assertTrue(flightHolds("home", "album", "home"), "it goes back")
+        assertFalse(flightHolds("library", "album", "home"), "another tab was tapped meanwhile")
+        assertFalse(flightHolds("other album", "album", "home"), "another cover was tapped meanwhile")
+        assertTrue(flightHolds(null, "album", null), "nobody says what is in front")
+    }
 }

@@ -90,19 +90,20 @@ object CanvasCache {
     /**
      * Caches the opening of [url] (an HLS master) at the rendition a [maxVideoPx] list clip plays. [listsOnly]: its two lists
      * and the header, some 20 KB, which are three trips to Apple one after the other, 1.5 s behind another phone's hotspot
-     * (S24, 2026-12-29); for a card that is only looked at.
+     * (S24, 2026-12-29); for a card that is only looked at. [beginning]: its first second too, about 1 MB, for such a card
+     * where the line costs nothing.
      */
-    fun prefetchOpening(url: String, maxVideoPx: Int, listsOnly: Boolean = false) {
+    fun prefetchOpening(url: String, maxVideoPx: Int, listsOnly: Boolean = false, beginning: Boolean = false) {
         if (!this::cache.isInitialized || url.isBlank()) return
         if (!url.substringBefore('?').endsWith(".m3u8")) return
-        val name = if (listsOnly) "lists|$maxVideoPx|$url" else "$maxVideoPx|$url"
+        val name = (if (listsOnly) "lists|" else if (beginning) "beginning|" else "") + "$maxVideoPx|$url"
         if (!prefetched.add(name)) return
         if (prefetched.size > 512) prefetched.clear()
         val queuedAt = android.os.SystemClock.elapsedRealtime()
         prefetchScope.launch {
             prefetchGate.withPermit {
                 val startedAt = android.os.SystemClock.elapsedRealtime()
-                runCatching { cacheOpening(url, maxVideoPx, listsOnly) }
+                runCatching { cacheOpening(url, maxVideoPx, listsOnly, beginning) }
                     .onSuccess {
                         android.util.Log.d(
                             "CanvasCache",
@@ -162,7 +163,7 @@ object CanvasCache {
     @Volatile
     var headerPx: Int? = null
 
-    private fun cacheOpening(url: String, maxVideoPx: Int, listsOnly: Boolean) {
+    private fun cacheOpening(url: String, maxVideoPx: Int, listsOnly: Boolean, beginning: Boolean) {
         val master = readText(url)
         val variant = listClipRendition(master, maxVideoPx, ClipWeight.now()) ?: return
         val variantUrl = java.net.URI(url).resolve(variant).toString()
@@ -198,11 +199,20 @@ object CanvasCache {
         }
         val segment = uri ?: return
         val segmentUrl = java.net.URI(variantUrl).resolve(segment).toString()
+        val most = if (beginning) firstSecond(master, variant) else Long.MAX_VALUE
         if (range != null) {
-            cacheRange(segmentUrl, range.groupValues[2].toLong(), range.groupValues[1].toLong(), url)
+            cacheRange(segmentUrl, range.groupValues[2].toLong(), minOf(range.groupValues[1].toLong(), most), url)
         } else {
-            cacheRange(segmentUrl, 0, androidx.media3.common.C.LENGTH_UNSET.toLong(), url)
+            cacheRange(segmentUrl, 0, if (beginning) most else androidx.media3.common.C.LENGTH_UNSET.toLong(), url)
         }
+    }
+
+    /** The bytes of about one second of [variant], as [master] tells its weight. */
+    internal fun firstSecond(master: String, variant: String): Long {
+        val lines = master.lines()
+        val told = lines.getOrNull(lines.indexOfFirst { it.trim() == variant } - 1).orEmpty()
+        val bits = Regex("(?<![-A-Z])BANDWIDTH=(\\d+)").find(told)?.groupValues?.get(1)?.toLongOrNull() ?: 8_000_000L
+        return bits / 8L
     }
 
     /**

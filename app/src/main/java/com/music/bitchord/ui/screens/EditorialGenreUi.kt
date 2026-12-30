@@ -1,8 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleHead
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,7 +95,6 @@ internal fun EditorialGenreHeader(
         // short name as a 34sp large title, then the whole row of feature
         // cards — eyebrow, title, subtitle over 1.5 art with its note.
         Column(Modifier.fillMaxWidth()) {
-            val words = rememberTitleWords()
             Text(
                 text = title,
                 style = MaterialTheme.typography.displayLarge.copy(
@@ -115,8 +111,7 @@ internal fun EditorialGenreHeader(
                     end = PAGE_GUTTER,
                     top = topBarContentPadding() + 16.dp,
                     bottom = 32.dp,
-                ).titleHead(words),
-                onTextLayout = words.read,
+                ),
             )
             com.music.bitchord.ui.screens.AppleGenreFeatureCards(
                 items = heroes.map { hero ->
@@ -190,7 +185,6 @@ internal fun EditorialGenreHeader(
             verticalAlignment = Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
-                val words = rememberTitleWords()
                 Text(
                     text = title,
                     style = MaterialTheme.typography.displayLarge.copy(
@@ -202,8 +196,7 @@ internal fun EditorialGenreHeader(
                     color = palette.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.heightIn(min = 78.dp).titleHead(words),
-                    onTextLayout = words.read,
+                    modifier = Modifier.heightIn(min = 78.dp),
                 )
                 val subtitle = hero?.description?.takeIf { it.isNotBlank() }
                     ?: hero?.badge?.takeIf { it.isNotBlank() }
@@ -271,7 +264,6 @@ private fun CuratorHeader(
                 )
             }
         }
-        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge.copy(
@@ -283,8 +275,7 @@ private fun CuratorHeader(
             color = palette.onBackground,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 20.dp).titleHead(words),
-            onTextLayout = words.read,
+            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 20.dp),
         )
         if (!description.isNullOrBlank()) {
             var expanded by remember(description) { mutableStateOf(false) }
@@ -368,13 +359,11 @@ internal fun EditorialGenreShelf(
                 .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val words = rememberTitleWords()
             Text(
                 text = com.music.bitchord.ui.components.appleTitle(shelf.title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.onBackground,
-                modifier = (if (cardRows > 1) Modifier else Modifier.weight(1f)).titleFrom(words),
-                onTextLayout = words.read,
+                modifier = (if (cardRows > 1) Modifier else Modifier.weight(1f)),
             )
             Text(
                 text = "›",

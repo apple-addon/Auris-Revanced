@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.screens
 
-import com.music.bitchord.ui.motion.titleFrom
-import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -110,8 +108,7 @@ internal fun ListenerCard(
     fun leads(to: String?) {
         // Nobody is signed in or no plan runs, and the line says its own name already.
         if (to == null) Spacer(Modifier.width(10.dp)) else {
-            val at = rememberTitleWords()
-            Text(to, color = quiet, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).titleFrom(at), onTextLayout = at.read)
+            Text(to, color = quiet, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
         }
         Icon(BitChordIcons.ChevronRight, contentDescription = null, tint = quiet, modifier = Modifier.size(18.dp))
     }
@@ -123,11 +120,9 @@ internal fun ListenerCard(
             AppleAccountAvatar(size = 54.dp, modifier = if (onAccounts == null) Modifier else with(FaceFlight) { Modifier.faceHead() })
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                val at = rememberTitleWords()
                 Text(
                     name, color = words, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                     maxLines = if (onAccounts == null) 2 else 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (name == accounts && onAccounts != null) Modifier.titleFrom(at) else Modifier, onTextLayout = at.read,
                 )
                 if (about.isNotBlank()) Text(about.inOrder(), color = quiet, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -138,11 +133,10 @@ internal fun ListenerCard(
         val days = if (look == null) 0 else plan.daysNow(System.currentTimeMillis() / 1_000)
         val kind = (if (look != null) plan?.plan.orEmpty() else plan?.let { stringResource(if (it.expiry > 0) R.string.plan_ended else R.string.plan_none) }.orEmpty()).ifBlank { myPlan }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val at = rememberTitleWords()
             Text(
                 text = kind.inOrder(),
                 color = words, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f).then(if (kind == myPlan) Modifier.titleFrom(at) else Modifier), onTextLayout = at.read,
+                modifier = Modifier.weight(1f),
             )
             leads(myPlan.takeIf { it != kind })
         }

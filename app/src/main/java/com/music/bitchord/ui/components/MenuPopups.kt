@@ -83,6 +83,13 @@ internal object PopupHost {
 internal val LocalMenuPalette = staticCompositionLocalOf<ArtworkPalette?> { null }
 
 /**
+ * How solid a menu's plate and its words are on the way in and out: the plate is there first and goes last. Both at one strength,
+ * the menu's rows were read over the page's own for a tenth of a second (S22 and S24, 2026-12-30).
+ */
+internal fun menuPlate(progress: Float): Float = (progress / 0.35f).coerceIn(0f, 1f)
+internal fun menuWords(progress: Float): Float = ((progress - 0.3f) / 0.45f).coerceIn(0f, 1f)
+
+/**
  * A menu's ground: the glass shows the page through it, and where there is no
  * glass the menu stands on its cover's own gradient, as the track sheet did,
  * never on plain black (2026-12-16, user).
@@ -180,6 +187,13 @@ internal fun GlassPopup(
             }
         }
     }
+    // Closed by something on it: the same way out. What it shows is kept for that time by [MenuStays].
+    val stays = LocalMenuLeaving.current
+    LaunchedEffect(stays?.open) {
+        if (stays == null || stays.open) return@LaunchedEffect
+        if (!reduceAnimation && progress.value > 0f) progress.animateTo(0f, tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        stays.gone()
+    }
     val closeLabel = stringResource(R.string.close)
     // Over the player too, whose own back handling outranks a plain one.
     PlayerBackHandler(enabled = true, onBack = leave)
@@ -228,7 +242,7 @@ internal fun GlassPopup(
                     .heightIn(max = maxHeight * 0.88f)
                     .graphicsLayer {
                         val p = progress.value
-                        alpha = p.coerceIn(0f, 1f)
+                        alpha = menuPlate(p)
                         if (!reduceAnimation) {
                             val scale = 0.92f + 0.08f * p
                             scaleX = scale
@@ -244,6 +258,7 @@ internal fun GlassPopup(
                 MenuGround(
                     coverUrl = coverUrl,
                     modifier = Modifier
+                        .graphicsLayer { alpha = menuWords(progress.value) }
                         .fillMaxWidth()
                         .padding(vertical = 14.dp),
                     onGlass = !solid,

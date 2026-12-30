@@ -1,13 +1,9 @@
 package com.music.bitchord.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,8 +16,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.auth.AppAuth
-import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.MotionMode
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -32,21 +26,13 @@ import kotlin.random.Random
 internal fun PlanWave(left: Float, ink: Color, modifier: Modifier = Modifier, height: Dp = 24.dp) {
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val heights = remember(session?.subject) { waveOf(session?.subject.hashCode()) }
-    val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
-    // It comes up once after a start of the app.
-    val risen = remember { Animatable(if (motion == MotionMode.OFF || waveShown) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        waveShown = true
-        risen.animateTo(1f, tween(720, easing = FastOutSlowInEasing))
-    }
     Canvas(modifier.fillMaxWidth().height(height).clearAndSetSemantics {}) {
         val thick = 2.6.dp.toPx()
         val count = ((size.width - thick) / 5.2.dp.toPx()).toInt().coerceAtLeast(2)
         val step = (size.width - thick) / (count - 1)
         val full = left * count
         for (i in 0 until count) {
-            val up = (risen.value * 1.7f - 0.7f * i / count).coerceIn(0f, 1f)
-            val tall = (size.height - thick) * heights[i % heights.size] * up / 2
+            val tall = (size.height - thick) * heights[i % heights.size] / 2
             val at = thick / 2 + step * i
             val x = if (layoutDirection == LayoutDirection.Rtl) size.width - at else at
             drawLine(
@@ -57,8 +43,6 @@ internal fun PlanWave(left: Float, ink: Color, modifier: Modifier = Modifier, he
         }
     }
 }
-
-private var waveShown = false
 
 /** A line of sound out of a number: the same for the same number, with the swell and the rests of a song. */
 internal fun waveOf(seed: Int, count: Int = 180): FloatArray {

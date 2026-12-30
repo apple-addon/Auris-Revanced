@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ends
 import androidx.compose.foundation.layout.widthIn
 import com.music.bitchord.ui.components.songColumns
 import com.music.bitchord.ui.components.itemsInColumns
@@ -249,7 +250,7 @@ fun LocalMusicScreen(
     // The tab row is fixed above the scrolling content, so its own top
     // padding has to clear the frosted top bar / status bar that the
     // LazyColumns beneath it would otherwise scroll under.
-    val bodyContentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())
+    val bodyContentPadding = contentPadding.ends()
 
     // contentPadding.top carries extra breathing room meant for scrolling
     // content resting under the glass bar; the tab row is fixed and sits
@@ -328,9 +329,8 @@ fun LocalMusicScreen(
                     onMore = onCollectionLongPress?.let { more ->
                         { more(open, drillDownShown) }
                     },
-                    contentPadding = PaddingValues(
+                    contentPadding = contentPadding.ends(
                         top = if (selectingDownloads) 0.dp else topBarContentPadding(),
-                        bottom = contentPadding.calculateBottomPadding(),
                     ),
                 )
             }
@@ -534,11 +534,10 @@ private fun SongsTab(
             columns = GridCells.Adaptive(minSize = 140.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
+            contentPadding = contentPadding.ends(
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
                 top = 6.dp,
-                bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -696,11 +695,10 @@ private fun ArtistsTab(
             columns = GridCells.Adaptive(minSize = 130.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
+            contentPadding = contentPadding.ends(
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
                 top = 6.dp,
-                bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -982,11 +980,10 @@ private fun AlbumsTab(
             columns = GridCells.Adaptive(minSize = 140.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
+            contentPadding = contentPadding.ends(
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
                 top = 6.dp,
-                bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1378,11 +1375,10 @@ private fun DrillDownSongList(
             columns = GridCells.Adaptive(minSize = 140.dp),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
+            contentPadding = contentPadding.ends(
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
                 top = contentPadding.calculateTopPadding(),
-                bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

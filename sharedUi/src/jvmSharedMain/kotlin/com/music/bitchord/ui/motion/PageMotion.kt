@@ -139,6 +139,9 @@ object PageZoom {
         else -> 1f
     }
 
+    /** How solid the words of a page are whose picture is on its way to it. */
+    fun come(share: Float): Float = ramp(share, 0.45f, 0.9f)
+
     internal fun ramp(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
 }
 
@@ -338,6 +341,10 @@ private fun Modifier.zoomed(
 @Composable
 fun Transition<EnterExitState>.pagePlace(mode: MotionMode, tier: PageTier, back: () -> Boolean): State<Float> {
     val last = remember { arrayOfNulls<State<Float>>(1) }
+    // Settled as it begins to leave. Asked again when another page was opened over it on its way back, it turned round,
+    // came up once more and took its cover with it (the user, 2026-12-30).
+    val leaves = remember { arrayOfNulls<Boolean>(1) }
+    if (targetState == EnterExitState.PostExit) { if (leaves[0] == null) leaves[0] = back() } else leaves[0] = null
     return animateFloat(
         transitionSpec = {
             // Turned round half way, a transition only carries the speed over on a plain spring.
@@ -351,7 +358,7 @@ fun Transition<EnterExitState>.pagePlace(mode: MotionMode, tier: PageTier, back:
         when {
             mode == MotionMode.OFF || state == EnterExitState.Visible -> 0f
             state == EnterExitState.PreEnter -> if (back()) -1f else 1f
-            else -> if (back()) 1f else -1f
+            else -> if (leaves[0] ?: back()) 1f else -1f
         }
     }.also { last[0] = it }
 }
@@ -455,11 +462,18 @@ fun <T> heldWhileOpening(latest: T, of: Any?): T {
  * built in the middle of the movement holds it up.
  */
 @Composable
-fun pageLanded(of: Any?): Boolean {
+fun pageLanded(
+    of: Any?,
+    /**
+     * How far from its place it counts already. The spring's last thirtieth is a pixel or two of size and lasts a fifth of a
+     * second: what is ready by then and costs nothing to begin need not wait for it.
+     */
+    near: Float = 0f,
+): Boolean {
     val rest = LocalPageRest.current ?: return true
-    var there by remember(of) { mutableStateOf(rest.place() == 0f) }
+    var there by remember(of) { mutableStateOf(abs(rest.place()) <= near) }
     LaunchedEffect(of) {
-        snapshotFlow { rest.place() == 0f }.first { it }
+        snapshotFlow { abs(rest.place()) <= near }.first { it }
         there = true
     }
     return there

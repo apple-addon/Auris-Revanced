@@ -2103,6 +2103,9 @@ data class AppleTvPlusItem(
     @kotlinx.serialization.SerialName("genre") val genre: String = "",
     @kotlinx.serialization.SerialName("rating") val rating: String = "",
     @kotlinx.serialization.SerialName("badge") val badge: String = "",
+    /** Apple's clip of half a minute that plays by itself behind the title, tall and wide. Not protected. */
+    @kotlinx.serialization.SerialName("previewTallURL") val previewTallURL: String? = null,
+    @kotlinx.serialization.SerialName("previewWideURL") val previewWideURL: String? = null,
 ) {
     val playable: Boolean get() = availability.isEmpty() || availability == "play"
 }
@@ -2495,6 +2498,9 @@ data class AppleTvMovieDetail(
     @kotlinx.serialization.SerialName("logoURL") val logoURL: String? = null,
     @kotlinx.serialization.SerialName("logoWidth") val logoWidth: Int = 0,
     @kotlinx.serialization.SerialName("logoHeight") val logoHeight: Int = 0,
+    /** Apple's clip of half a minute that plays by itself behind the title, tall and wide. Not protected. */
+    @kotlinx.serialization.SerialName("previewTallURL") val previewTallURL: String? = null,
+    @kotlinx.serialization.SerialName("previewWideURL") val previewWideURL: String? = null,
 )
 
 /** A room of Apple TV a title belongs to, by the room's [id]. */
