@@ -340,6 +340,8 @@ android {
 
             all {
                 // What tests put down stays in the build folder: thousands of folders lay in /tmp.
+                // Several at once: with 12 workers three, with half the machine (gbuild) two. One process took 100 s (2026-12-30).
+                it.maxParallelForks = (gradle.startParameter.maxWorkerCount / 4).coerceIn(1, 3)
                 val scratch = layout.buildDirectory.dir("tmp/tests").get().asFile
                 it.systemProperty("java.io.tmpdir", scratch.path)
                 it.doFirst { scratch.deleteRecursively(); scratch.mkdirs() }

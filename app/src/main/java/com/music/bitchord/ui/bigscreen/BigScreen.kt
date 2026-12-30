@@ -74,6 +74,9 @@ internal class BigScreen {
     /** Where the bars stand, as [BigBar] has worked it out. */
     var bars by mutableStateOf<BarPlaces?>(null)
 
+    /** Kept for the next start. */
+    internal var keeps: (Boolean) -> Unit = { AppSettings.setSideMenu(it) }
+
     /** 0 behind its wall, 1 the whole menu. */
     val place = Animatable(0f)
 
@@ -95,7 +98,7 @@ internal class BigScreen {
 
     fun show(open: Boolean) {
         fresh = open
-        if (docks) AppSettings.setSideMenu(open) else over = open
+        if (docks) keeps(open) else over = open
     }
 
     /** The page in front looks otherwise with the menu [asked] for, or without it. */
@@ -135,11 +138,13 @@ internal class BigScreen {
             coroutineScope {
                 if (gone && mode.transitionsEnabled && changes(false)) {
                     launch {
-                        snapshotFlow { away.value }.first { it > 0.7f }
+                        // At the end of its way: dim from the middle on, the page waited dark for the menu's last hair (2026-12-30).
+                        snapshotFlow { away.value }.first { it > 0.94f }
                         turn.goes()
                     }
                 }
-                away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f), initialVelocity = speed)
+                // Gone within a pixel or so is gone.
+                away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, if (gone) 0.004f else 0.0005f), initialVelocity = speed)
             }
         } catch (stopped: CancellationException) {
             turn.stands()

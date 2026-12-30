@@ -172,6 +172,41 @@ class BigScreenTest {
         assertEquals(1f, lowest, 0f)
     }
 
+    @Test
+    fun `pushed away by a finger, the page goes dim only at the end of the way`() = kotlinx.coroutines.runBlocking(Clock(16L)) {
+        var kept: Boolean? = null
+        val big = beside().apply {
+            wanted = true
+            keeps = { kept = it }
+        }
+        big.place.snapTo(1f)
+        big.away.snapTo(0.4f)
+        big.turn.asks("covers", WideGrid::covers)
+        var dimFrom = -1f
+        var dimPictures = 0
+        var last = -1f
+        val seen = launch {
+            while (true) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                if (big.turn.share < 1f && big.wanted) {
+                    if (dimFrom < 0f) dimFrom = big.away.value
+                    if (big.away.value != last) dimPictures++
+                    last = big.away.value
+                }
+                kotlinx.coroutines.yield()
+            }
+        }
+        big.letGo(0f, com.music.bitchord.data.settings.MotionMode.FULL)
+        seen.cancel()
+        assertFalse(big.wanted)
+        assertEquals(false, kept)
+        assertEquals(0f, big.away.value, 0f)
+        assertTrue("dim from $dimFrom on", dimFrom > 0.93f)
+        assertTrue("dim for $dimPictures pictures of 16 ms before the columns change", dimPictures in 1..16)
+        big.follow(asked = false, soft = true)
+        assertEquals(1f, big.turn.share, 0f)
+    }
+
     /** A clock that gives a frame whenever one is asked for, each [ms] after the last. */
     private class Clock(private val ms: Long) : androidx.compose.runtime.MonotonicFrameClock {
         private var now = 0L
