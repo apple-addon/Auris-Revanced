@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -457,8 +458,10 @@ internal fun BoxScope.PortraitSleeve(
                 shape = dockFrame.cornerShape(geometry.sleeveCorner())
                 clip = true
                 // The mask below erases part of what this layer
-                // drew, which it can only do in a buffer of its own.
-                compositingStrategy = if (geometry.sleeveShown() > 0f) {
+                // drew, which it can only do in a buffer of its own: the
+                // whole layer for a playing cover, only the strip that
+                // dissolves for a still one, see below.
+                compositingStrategy = if (geometry.sleeveShown() > 0f && clipStrips.share() > 0f) {
                     CompositingStrategy.Offscreen
                 } else {
                     CompositingStrategy.Auto
@@ -473,12 +476,13 @@ internal fun BoxScope.PortraitSleeve(
             // `1 − shown × ramp`, the same alpha the old DstIn mask
             // rebuilt as a fresh 17-stop gradient on every draw.
             .drawWithCache {
+                // The title's row, in the sleeve's own pixels:
+                // the old stage bottom recovered out of the
+                // [HERO_ART_ZOOM] extension, plus the half
+                // [ART_TITLE_GAP] the row sits below it.
+                val dissolveFrom = size.height / HERO_ART_ZOOM + ART_TITLE_GAP.toPx() / 2f
                 val ramp = bannerDissolveRamp(
-                    // The title's row, in the sleeve's own pixels:
-                    // the old stage bottom recovered out of the
-                    // [HERO_ART_ZOOM] extension, plus the half
-                    // [ART_TITLE_GAP] the row sits below it.
-                    startY = size.height / HERO_ART_ZOOM + ART_TITLE_GAP.toPx() / 2f,
+                    startY = dissolveFrom,
                     endY = size.height * ART_FADE_END_FRACTION,
                 )
                 // Over a playing cover's own backdrop: Apple's curve and
@@ -487,18 +491,33 @@ internal fun BoxScope.PortraitSleeve(
                     size.width, appleClipBottom(size.width, size.height), APPLE_CLIP_BAND.toPx(),
                 )
                 val legibility = appleClipLegibility(geometry.playerBounds().height.toFloat())
+                // Above it nothing is erased, so only what is below needs a
+                // buffer. A buffer for the whole cover, 1080 x 1571 for each
+                // picture of the player's way up, was the dearest thing on
+                // the screen for a budget phone (2026-12-30).
+                val cut = kotlin.math.floor(dissolveFrom).coerceIn(0f, size.height)
+                val strip = androidx.compose.ui.geometry.Rect(0f, cut, size.width, size.height)
+                val stripPaint = androidx.compose.ui.graphics.Paint()
                 onDrawWithContent {
-                    drawContent()
                     val shown = geometry.sleeveShown().coerceAtMost(1f)
+                    val clip = clipStrips.share()
+                    if (shown > 0f && clip <= 0f) {
+                        clipRect(bottom = cut) { this@onDrawWithContent.drawContent() }
+                        drawContext.canvas.saveLayer(strip, stripPaint)
+                        clipRect(top = cut) {
+                            this@onDrawWithContent.drawContent()
+                            drawRect(brush = ramp, alpha = shown, blendMode = BlendMode.DstOut)
+                        }
+                        drawContext.canvas.restore()
+                        return@onDrawWithContent
+                    }
+                    drawContent()
                     if (shown > 0f) {
-                        val clip = clipStrips.share()
                         if (clip < 1f) {
                             drawRect(brush = ramp, alpha = shown * (1f - clip), blendMode = BlendMode.DstOut)
                         }
-                        if (clip > 0f) {
-                            drawRect(brush = legibility, alpha = shown * clip, blendMode = BlendMode.SrcAtop)
-                            drawRect(brush = clipMask, alpha = shown * clip, blendMode = BlendMode.DstOut)
-                        }
+                        drawRect(brush = legibility, alpha = shown * clip, blendMode = BlendMode.SrcAtop)
+                        drawRect(brush = clipMask, alpha = shown * clip, blendMode = BlendMode.DstOut)
                     }
                 }
             },

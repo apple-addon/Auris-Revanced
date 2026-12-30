@@ -63,6 +63,17 @@
 # model's serializer is found through its companion. Ktor's queues reach their counters by field name.
 -keepclassmembers class io.ktor.** { volatile <fields>; }
 
+# ---- Compose --------------------------------------------------------------------
+# AccessibilityCare reaches these by name; EasyScrollingTest tells when an update has moved them.
+-keepclassmembers class androidx.compose.ui.platform.AndroidComposeView {
+    *** composeAccessibilityDelegate;
+    public void onSemanticsChange();
+}
+-keepclassmembers class androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat {
+    *** _enabledServices;
+    *** scrollObservationScopes;
+}
+
 # ---- WebView bridges ------------------------------------------------------------
 # PoToken minting and the Spotify token page call back into these from JavaScript.
 -keepclassmembers class * {

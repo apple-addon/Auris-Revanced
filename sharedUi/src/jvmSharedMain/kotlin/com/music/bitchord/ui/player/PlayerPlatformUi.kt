@@ -75,5 +75,6 @@ internal expect fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAppleBa
 /**
  * A finger that starts here is ours, also at the edge of the screen. Without it Android takes a drag from the start of the
  * seek bar for "Back" and closes the player (its zone is 30 dp wide, the bar begins 28 dp from the edge; 2026-12-30).
+ * Android is told once this stands still: Compose's own modifier tells it for every picture of a page that moves.
  */
-internal expect fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier
+expect fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier

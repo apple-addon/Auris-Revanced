@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.observeScrollActivity
+import androidx.compose.ui.Modifier
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -75,7 +77,14 @@ internal fun PageOverApp(back: PageBack, onBack: () -> Unit, content: @Composabl
             // A touch nothing here wants must not fall through to the page beneath.
             isClickable = true
             setParentCompositionContext(parent)
-            setContent { latest() }
+            setContent {
+                com.music.bitchord.ui.performance.EasyScrolling()
+                val scrolls = androidx.compose.runtime.rememberCoroutineScope()
+                androidx.compose.foundation.layout.Box(
+                    Modifier.observeScrollActivity(scrolls),
+                    propagateMinConstraints = true,
+                ) { latest() }
+            }
         }
         val holder = PageHolder(view.context) { back.leaving }.apply { addView(page) }
         root.addView(holder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

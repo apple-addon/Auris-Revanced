@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.foundation.systemGestureExclusion
+import kotlin.math.roundToInt
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import android.os.Build
@@ -159,4 +161,52 @@ internal actual fun DrawScope.drawAppleBackdropFrame(
     drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }
 
-internal actual fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier = systemGestureExclusion()
+actual fun androidx.compose.ui.Modifier.ownsEdgeTouches(): androidx.compose.ui.Modifier =
+    if (android.os.Build.VERSION.SDK_INT >= 29) this then EdgeTouches else this
+
+@androidx.annotation.RequiresApi(29)
+private data object EdgeTouches : androidx.compose.ui.node.ModifierNodeElement<EdgeTouchesNode>() {
+    override fun create() = EdgeTouchesNode()
+    override fun update(node: EdgeTouchesNode) = Unit
+}
+
+@androidx.annotation.RequiresApi(29)
+private class EdgeTouchesNode :
+    androidx.compose.ui.Modifier.Node(),
+    androidx.compose.ui.node.GlobalPositionAwareModifierNode,
+    androidx.compose.ui.node.CompositionLocalConsumerModifierNode {
+    private var view: android.view.View? = null
+    private var now: android.graphics.Rect? = null
+    private var told: android.graphics.Rect? = null
+    private val tell = Runnable { if (now != told) tell(now) }
+
+    override fun onGloballyPositioned(coordinates: androidx.compose.ui.layout.LayoutCoordinates) {
+        val place = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates)
+        val rect = android.graphics.Rect(place.left.roundToInt(), place.top.roundToInt(), place.right.roundToInt(), place.bottom.roundToInt())
+        if (rect == now) return
+        now = rect
+        val host = view ?: currentValueOf(androidx.compose.ui.platform.LocalView).also { view = it }
+        host.removeCallbacks(tell)
+        host.postDelayed(tell, STANDS_STILL_MS)
+    }
+
+    override fun onDetach() {
+        view?.removeCallbacks(tell)
+        if (told != null) tell(null)
+        now = null
+        view = null
+    }
+
+    private fun tell(rect: android.graphics.Rect?) {
+        val host = view ?: return
+        val all = host.systemGestureExclusionRects.toMutableList()
+        told?.let(all::remove)
+        if (rect != null && !rect.isEmpty) all += rect
+        host.systemGestureExclusionRects = all
+        told = rect
+    }
+
+    private companion object {
+        const val STANDS_STILL_MS = 100L
+    }
+}

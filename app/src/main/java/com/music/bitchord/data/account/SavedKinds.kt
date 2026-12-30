@@ -10,6 +10,7 @@ import com.music.bitchord.data.flow.FlowStore
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.PerformanceTier
 import com.music.bitchord.data.spotify.LocalPlaylist
 import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.stats.Backup
@@ -223,6 +224,13 @@ internal object SavedPresets : SavedKind {
 internal object SavedSettings : SavedKind {
     override val kinds = setOf("setting", "flow", "order")
 
+    /**
+     * A setting that no longer travels is passed over, never told as deleted: moving covers and the lyrics' blur did until
+     * 2026-12-30, and a strong phone's choice made every scroll of a weak one stutter ([PerformanceTier] picks them there).
+     */
+    override fun looksAt(key: String): Boolean =
+        key.substringBefore('/') in kinds && (!key.startsWith("setting/") || key.substringAfter('/') in SETTINGS)
+
     override suspend fun here(context: Context, places: Map<String, Double>): Map<String, JsonElement> {
         val out = LinkedHashMap<String, JsonElement>()
         AppSettings.exportPrefs().filterKeys { it in SETTINGS }.toSortedMap().forEach { (key, value) -> typed(value)?.let { out["setting/$key"] = it } }
@@ -252,8 +260,8 @@ internal object SavedSettings : SavedKind {
         "audio_quality_wifi", "audio_quality_cellular", "audio_quality_download",
         "crossfade_mode", "smart_fade_enabled", "skip_silence", "seek_step_seconds", "autoplay", "swipe_to_play_next",
         "dont_repeat_suggestions", "prefer_music_only", "smart_version_alignment", "stop_on_task_removed", "show_upgrade_badge",
-        "synced_lyrics", "show_now_playing_lyrics", "lyrics_blur", "lyrics_sources", "lyrics_sources_seen", "lyrics_source_order",
-        "prioritize_syllable_sync", "animated_canvas", "animated_artwork_mode", "apple_player_theme", "square_cover_clip_colours",
+        "synced_lyrics", "show_now_playing_lyrics", "lyrics_sources", "lyrics_sources_seen", "lyrics_source_order",
+        "prioritize_syllable_sync", "apple_player_theme", "square_cover_clip_colours",
         "apple_page_palette", "full_bleed_artwork", "hide_volume_bar", "hide_song_status",
         "library_sort", "library_playlists_view_type", "home_recents_view_type", "detail_song_sorts",
     )

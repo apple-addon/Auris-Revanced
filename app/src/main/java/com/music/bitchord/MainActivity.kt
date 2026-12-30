@@ -493,6 +493,7 @@ open class MainActivity : AppCompatActivity() {
         // every frame for nothing once the first frame is up.
         window.decorView.post { window.setBackgroundDrawable(null) }
         setContent {
+            com.music.bitchord.ui.performance.EasyScrolling()
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()

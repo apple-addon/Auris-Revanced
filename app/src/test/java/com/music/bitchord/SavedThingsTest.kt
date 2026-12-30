@@ -299,6 +299,58 @@ class SavedThingsTest {
         assertEquals(before, server.sent)
     }
 
+    /** Moving covers and the lyrics' blur travelled until 2026-12-30: a strong phone's choice made the weak one stutter. */
+    @Test
+    fun `how much a phone draws stays its own`() {
+        val server = Server()
+        ready(server)
+        val strong = Phone(1, server)
+        val weak = Phone(2, server)
+        val travelled = "setting/animated_artwork_mode"
+        strong.use {
+            AppSettings.takePrefs(mapOf("animated_artwork_mode" to "ALL", "lyrics_blur" to true, "accent_choice" to "RED"))
+            strong.sync()
+        }
+        val rows = server.accounts.values.first()
+        assertTrue("setting/accent_choice" in rows)
+        assertFalse(travelled in rows || "setting/lyrics_blur" in rows)
+        // An older version put it there, and both phones had agreed about it.
+        rows[travelled] = Server.Row(JsonPrimitive("ALL"), System.currentTimeMillis(), ++server.rev, 9)
+        weak.state = weak.state.copy(agreed = weak.state.agreed + (travelled to com.music.bitchord.data.account.Agreed("old", null)))
+        weak.use {
+            AppSettings.takePrefs(mapOf("animated_artwork_mode" to "OPENED"))
+            weak.sync()
+            assertEquals("OPENED", AppSettings.exportPrefs()["animated_artwork_mode"])
+            assertEquals("RED", AppSettings.exportPrefs()["accent_choice"])
+        }
+        // Nor is it told as deleted, which an older version would carry out.
+        assertEquals(JsonPrimitive("ALL"), rows.getValue(travelled).value)
+    }
+
+    @Test
+    fun `effects carried from a strong phone are put back once`() {
+        ready(Server())
+        val budget = 5_843_251_200L
+        fun start(phone: String = "budget") = AppSettings.applyPerformanceTierOnce(listOf(60, 90), false, budget, 0, 2_400_000, phone)
+        start()
+        assertEquals("OFF", AppSettings.animatedArtwork.value.name)
+        AppSettings.takePrefs(mapOf("animated_artwork_mode" to "ALL", "lyrics_blur" to true, "carried_effects_mended" to null))
+        start()
+        assertEquals("OPENED", AppSettings.animatedArtwork.value.name)
+        assertFalse(AppSettings.lyricsBlur.value)
+        // Chosen again by hand, it stays.
+        AppSettings.setAnimatedArtwork(com.music.bitchord.ui.player.AnimatedArtwork.ALL)
+        start()
+        assertEquals("ALL", AppSettings.animatedArtwork.value.name)
+        // The whole file came from another phone: this one gets its own.
+        start("another")
+        assertEquals("OFF", AppSettings.animatedArtwork.value.name)
+        // A backup of another phone brings the rest, not the effects.
+        AppSettings.importPrefs(mapOf("performance_tier_phone" to "a strong phone", "animated_artwork_mode" to "ALL", "accent_choice" to "RED"))
+        assertEquals("OFF", AppSettings.animatedArtwork.value.name)
+        assertEquals("RED", AppSettings.exportPrefs()["accent_choice"])
+    }
+
     @Test
     fun `a change made without internet keeps its hour`() {
         val server = Server()

@@ -2469,16 +2469,44 @@ object AppSettings {
         totalRamBytes: Long,
         mediaPerformanceClass: Int,
         maxCpuKhz: Int = 0,
+        phone: String = android.os.Build.MODEL,
     ) {
-        if (prefs.getBoolean(KEY_PERFORMANCE_TIER_APPLIED, false) || powerSaveMode) return
+        if (powerSaveMode) return
         val best = supportedRates.filter { it in 50..240 }.maxOrNull() ?: return
         val tier = PerformanceTier.recommended(best, totalRamBytes, lowEndDevice, mediaPerformanceClass, maxCpuKhz)
+        // Null: from before the phone was noted, so this one.
+        val pickedOn = prefs.getString(KEY_PERFORMANCE_TIER_PHONE, null)
+        prefs.edit().putString(KEY_PERFORMANCE_TIER_PHONE, phone).apply()
+        if (prefs.getBoolean(KEY_PERFORMANCE_TIER_APPLIED, false) && (pickedOn == null || pickedOn == phone)) {
+            if (!prefs.getBoolean(KEY_EFFECTS_MENDED, false)) {
+                mendCarriedEffects(tier)
+                prefs.edit().putBoolean(KEY_EFFECTS_MENDED, true).apply()
+            }
+            return
+        }
         // Automatic, so it only fills in what the listener never chose: a
         // setting already written to disk is theirs and stays (an S24 FE that
         // had text glow switched off kept it off). The refresh rate is the
         // tier's whole point and is always set.
-        applyPerformanceTier(tier, best, keepChosen = true)
-        prefs.edit().putBoolean(KEY_PERFORMANCE_TIER_APPLIED, true).apply()
+        // Android's own copy brought another phone's whole file: nothing in it was chosen for this one.
+        applyPerformanceTier(tier, best, keepChosen = pickedOn == null || pickedOn == phone)
+        prefs.edit().putBoolean(KEY_PERFORMANCE_TIER_APPLIED, true).putBoolean(KEY_EFFECTS_MENDED, true).apply()
+    }
+
+    /**
+     * Until 2026-12-30 moving covers and the lyrics' blur followed the account, from the strong phone to the weak one. Where
+     * everything else still is as this phone's [tier] set it, those two came that way: once, they are put back. Covers go on
+     * moving on an opened page and in the player, where one plays at a time.
+     */
+    private fun mendCarriedEffects(tier: PerformanceTier) {
+        val c = tier.combination
+        val asPicked = liquidGlass.value == c.liquidGlass && reduceDynamicBlur.value == c.reduceDynamicBlur &&
+            liveBlur.value == c.liveBlur && highPerformanceMode.value == c.highRefresh && motionMode.value == c.motion
+        if (tier == PerformanceTier.FULL || !asPicked) return
+        val covers = com.music.bitchord.ui.player.AnimatedArtwork.entries
+        val most = maxOf(c.animatedArtwork.ordinal.coerceAtMost(com.music.bitchord.ui.player.AnimatedArtwork.OPENED.ordinal), animatedArtwork.value.ordinal)
+        if (animatedArtwork.value.ordinal != most) setAnimatedArtwork(covers[most])
+        if (lyricsBlur.value && !c.lyricsBlur) setLyricsBlur(false)
     }
 
     /** Writes [tier]'s combination; [maxRefreshRate] is the rate a high-refresh tier asks for. */
@@ -3550,10 +3578,13 @@ object AppSettings {
      */
     fun importPrefs(values: Map<String, Any?>) {
         if (!this::prefs.isInitialized) return
-        val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
+        // A backup of another phone: how much this one can draw is its own.
+        val other = values[KEY_PERFORMANCE_TIER_PHONE]?.let { it != android.os.Build.MODEL } == true
+        val own = if (other) DEVICE_LOCAL + EFFECTS else DEVICE_LOCAL
+        val kept = prefs.all.filterKeys { it in SECRETS || it in own }
         prefs.edit().apply {
             clear()
-            val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
+            val incoming = values.filterKeys { it !in SECRETS && it !in own }
             (kept + incoming).forEach { (key, value) -> if (value != null) putAny(key, value) }
         }.apply()
         reload()
@@ -3584,6 +3615,15 @@ object AppSettings {
      * the files on disk with nothing pointing at them, which is worse — the
      * Downloads page would read as empty while the space stayed used.
      */
+    /** What a [PerformanceTier] sets, and what it remembers: they belong to the phone. */
+    private val EFFECTS by lazy {
+        setOf(
+            KEY_PERFORMANCE_TIER_APPLIED, KEY_PERFORMANCE_TIER_PHONE, KEY_EFFECTS_MENDED, KEY_HIGH_PERFORMANCE_MODE,
+            KEY_PERFORMANCE_REFRESH_RATE, KEY_REDUCE_BLUR, KEY_ANIMATED_ARTWORK, KEY_ANIMATED_CANVAS, KEY_LIQUID_GLASS,
+            KEY_LIVE_BLUR, KEY_LYRICS_BLUR, KEY_TEXT_GLOW, KEY_MOTION_MODE,
+        )
+    }
+
     private val DEVICE_LOCAL = setOf(
         "downloaded_tracks",
         "downloaded_tracks_metadata",
@@ -3718,6 +3758,10 @@ object AppSettings {
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
     private const val KEY_PERFORMANCE_TIER_APPLIED = "performance_tier_applied_v3"
+
+    /** The phone model the tier was picked for. */
+    private const val KEY_PERFORMANCE_TIER_PHONE = "performance_tier_phone"
+    private const val KEY_EFFECTS_MENDED = "carried_effects_mended"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
     private const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
     private const val KEY_SONG_STATUS_RESET_V1 = "song_status_reset_v1"
