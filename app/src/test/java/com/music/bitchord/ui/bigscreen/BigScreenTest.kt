@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.bigscreen
 
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.WideGrid
 import com.music.bitchord.ui.components.isBigScreen
@@ -107,5 +109,76 @@ class BigScreenTest {
         val none = barsGuard(1204.dp, at, song = false)!!
         assertEquals(at.tabs + 16.dp, none.width)
         assertEquals(left, none.toEnd)
+    }
+
+    private fun beside() = BigScreen().apply {
+        active = true
+        docks = true
+        width = 1280.dp
+        wanted = false
+    }
+
+    @Test
+    fun `columns that change with the menu go first and come after, and nothing stays away`() = kotlinx.coroutines.runBlocking(Clock(16L)) {
+        val big = beside()
+        // A page that asks for more than the columns it has: six, and five beside the menu.
+        big.turn.asks("covers", WideGrid::covers)
+        var lowest = 1f
+        val seen = launch { while (true) { lowest = minOf(lowest, big.turn.share); kotlinx.coroutines.yield() } }
+        big.follow(asked = true, soft = true)
+        seen.cancel()
+        assertTrue(big.wanted)
+        assertEquals("dim before the columns changed, never gone", com.music.bitchord.ui.components.PageTurn.DIM, lowest, 0.001f)
+        assertEquals(1f, big.turn.share, 0f)
+        assertFalse(com.music.bitchord.ui.MotionCovers.covered)
+    }
+
+    @Test
+    fun `a page that looks the same beside the menu only moves over`() = kotlinx.coroutines.runBlocking(Clock(16L)) {
+        val big = beside()
+        big.turn.asks("stations", WideGrid::stations)
+        assertFalse(big.turn.changes(1280.dp, 996.dp))
+        var lowest = 1f
+        val seen = launch { while (true) { lowest = minOf(lowest, big.turn.share); kotlinx.coroutines.yield() } }
+        big.follow(asked = true, soft = true)
+        seen.cancel()
+        assertEquals(1f, lowest, 0f)
+    }
+
+    @Test
+    fun `tapped again and again, the page is whole at the end`() = kotlinx.coroutines.runBlocking(Clock(16L)) {
+        val big = beside()
+        big.turn.asks("covers", WideGrid::covers)
+        // Stopped half way by the next tap, which asks for what still stands.
+        val first = launch { big.follow(asked = true, soft = true) }
+        while (big.turn.share > 0.6f) kotlinx.coroutines.yield()
+        first.cancelAndJoin()
+        assertFalse(big.wanted)
+        assertTrue(big.turn.share < 1f)
+        big.follow(asked = false, soft = true)
+        assertEquals(1f, big.turn.share, 0f)
+        assertFalse(com.music.bitchord.ui.MotionCovers.covered)
+    }
+
+    @Test
+    fun `a device too busy for it changes at once and is never seen empty`() = kotlinx.coroutines.runBlocking(Clock(300L)) {
+        val big = beside()
+        big.turn.asks("covers", WideGrid::covers)
+        var lowest = 1f
+        val seen = launch { while (true) { lowest = minOf(lowest, big.turn.share); kotlinx.coroutines.yield() } }
+        big.follow(asked = true, soft = true)
+        seen.cancel()
+        assertTrue(big.wanted)
+        assertEquals(1f, lowest, 0f)
+    }
+
+    /** A clock that gives a frame whenever one is asked for, each [ms] after the last. */
+    private class Clock(private val ms: Long) : androidx.compose.runtime.MonotonicFrameClock {
+        private var now = 0L
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            kotlinx.coroutines.yield()
+            now += ms * 1_000_000L
+            return onFrame(now)
+        }
     }
 }

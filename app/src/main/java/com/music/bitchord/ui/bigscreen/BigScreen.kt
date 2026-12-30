@@ -1,5 +1,14 @@
 package com.music.bitchord.ui.bigscreen
 
+import kotlinx.coroutines.flow.first
+import com.music.bitchord.ui.MOTION_COVERS_REST
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import kotlin.coroutines.cancellation.CancellationException
+import com.music.bitchord.ui.motion.transitionsEnabled
+import com.music.bitchord.ui.components.PageTurn
+import androidx.compose.runtime.withFrameNanos
 import com.music.bitchord.ui.awaitMotionCoversHeld
 import com.music.bitchord.ui.MotionCovers
 import com.music.bitchord.data.settings.MotionMode
@@ -71,6 +80,12 @@ internal class BigScreen {
     /** How far a finger has pushed it out at its own side: 0 where it stands, 1 behind the edge. */
     val away = Animatable(0f)
 
+    /** The page's columns, which change with the menu. */
+    val turn = PageTurn()
+
+    /** The moving covers stand already: not waited for twice. */
+    internal var waited = false
+
     /** What there is to see of it, whichever way it goes. */
     val part: Float get() = place.value * (1f - away.value)
 
@@ -83,10 +98,53 @@ internal class BigScreen {
         if (docks) AppSettings.setSideMenu(open) else over = open
     }
 
+    /** The page in front looks otherwise with the menu [asked] for, or without it. */
+    private fun changes(asked: Boolean): Boolean =
+        active && docks && wanted != asked && turn.changes(pageWidth(width), if (asked) width - MENU_ROOM else width)
+
+    /** The menu's place beside the page becomes what is [asked]. [soft]: where the page changes, it goes first and comes after. */
+    suspend fun follow(asked: Boolean, soft: Boolean) {
+        // Tapped again before it had begun, or put away by a finger: what went still has to come back.
+        if (wanted == asked) return turn.comes()
+        try {
+            if (docks) {
+                MotionCovers.hold(turn)
+                // The page is seen for the first half of this wait: a busy device had it black for all of it (2026-12-30).
+                val from = withFrameNanos { it }
+                val picture = withFrameNanos { it } - from
+                val goes = soft && picture < TOO_SLOW_NS && changes(asked)
+                coroutineScope {
+                    if (goes) launch { turn.goes() }
+                    awaitMotionCoversHeld(MOTION_COVERS_REST - 2)
+                }
+            }
+            waited = docks
+            wanted = asked
+            // The new columns are built in the first picture. Without a change the menu's own way has begun by the second.
+            repeat(if (turn.share < 1f) 1 else 2) { withFrameNanos { } }
+            turn.comes()
+        } finally {
+            MotionCovers.release(turn)
+        }
+    }
+
     /** The finger is lifted off it: gone if it was pushed far enough or thrown ([speed], in menus a second), or back. */
     suspend fun letGo(speed: Float, mode: MotionMode) {
         val gone = if (speed > 0.6f) true else if (speed < -0.6f) false else away.value > 0.3f
-        away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f), initialVelocity = speed)
+        try {
+            coroutineScope {
+                if (gone && mode.transitionsEnabled && changes(false)) {
+                    launch {
+                        snapshotFlow { away.value }.first { it > 0.7f }
+                        turn.goes()
+                    }
+                }
+                away.animateTo(if (gone) 1f else 0f, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f), initialVelocity = speed)
+            }
+        } catch (stopped: CancellationException) {
+            turn.stands()
+            throw stopped
+        }
         if (!gone) return
         // It is behind the edge already: without another way there.
         wanted = false
@@ -104,6 +162,9 @@ internal class BigScreen {
     companion object {
         val MENU_WIDTH = 264.dp
         val MENU_MARGIN = 10.dp
+
+        /** A picture that takes this long: a page that goes dim and comes back would only be a slow one. */
+        const val TOO_SLOW_NS = 100_000_000L
 
         /** The menu with the air round it. */
         val MENU_ROOM = MENU_WIDTH + MENU_MARGIN * 2
@@ -136,9 +197,10 @@ internal fun rememberBigScreen(width: Dp, height: Dp): BigScreen {
         big.docks = docks
         big.over = false
     }
-    if (big.wanted != wanted) big.wanted = wanted
     val mode = rememberMotionMode()
     val seen = remember { arrayOf<Pair<Dp, Dp>?>(null) }
+    if (big.wanted != wanted && seen[0] == null) big.wanted = wanted
+    LaunchedEffect(wanted) { big.follow(wanted, soft = mode.transitionsEnabled) }
     val open = big.open
     LaunchedEffect(open, width, height) {
         val to = if (open) 1f else 0f
@@ -149,7 +211,7 @@ internal fun rememberBigScreen(width: Dp, height: Dp): BigScreen {
             // covers were cut off and stood in each other's room (2026-12-28). Their stills go along instead.
             if (docks) {
                 MotionCovers.hold(big)
-                awaitMotionCoversHeld()
+                if (big.waited) big.waited = false else awaitMotionCoversHeld()
             }
             big.place.animateTo(to, MotionSpec.spring(mode, MotionSpec.PageStiffness, 1f, 0.0005f))
         } finally {

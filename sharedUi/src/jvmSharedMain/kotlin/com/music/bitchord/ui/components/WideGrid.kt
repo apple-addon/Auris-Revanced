@@ -1,5 +1,19 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.LocalPageAnimationActive
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.layout
@@ -100,7 +114,76 @@ fun windowLies(): Boolean = LocalWindowInfo.current.containerSize.let { it.width
 
 /** The width a page is laid out in, which is not the screen's: a tablet's half, a window on a desktop, what the menu leaves. */
 @Composable
-fun windowWidth(): Dp {
+fun windowWidth(): Dp = byWidth { it }
+
+/** What a page makes of its width: how many stand side by side. Known to [PageTurn], so that it changes softly. */
+@Composable
+fun <T> byWidth(of: (Dp) -> T): T {
     val page = LocalPageWidth.current
-    return if (page.isSpecified) page else with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val turn = LocalPageTurn.current
+    if (turn != null && page.isSpecified && LocalPageAnimationActive.current) {
+        val asked by rememberUpdatedState(of)
+        DisposableEffect(turn) {
+            val key = Any()
+            turn.asks(key) { asked(it) }
+            onDispose { turn.leaves(key) }
+        }
+    }
+    return of(if (page.isSpecified) page else with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() })
+}
+
+/**
+ * A page has another width from one picture to the next when the menu comes beside it, and other columns with it. What
+ * changes goes dim first, and what it has become comes up after (2026-12-30). Dim, not gone: the new columns take a slow
+ * device a third of a second to build, and it stood there with an empty page. A page that stays as it is only moves over.
+ */
+@Stable
+class PageTurn {
+    private val asked = HashMap<Any, (Dp) -> Any?>()
+
+    /** 1 the page stands, [DIM] it is about to change below its head. */
+    var share by mutableFloatStateOf(1f)
+        private set
+
+    fun asks(key: Any, of: (Dp) -> Any?) {
+        asked[key] = of
+    }
+
+    fun leaves(key: Any) {
+        asked -= key
+    }
+
+    /** Something on the page in front looks otherwise in the other width. */
+    fun changes(from: Dp, to: Dp): Boolean = asked.values.any { it(from) != it(to) }
+
+    suspend fun goes() = animate(share, DIM, animationSpec = tween(GOES_MS, easing = LinearEasing)) { now, _ -> share = now }
+
+    suspend fun comes() {
+        if (share < 1f) animate(share, 1f, animationSpec = tween(COMES_MS, easing = LinearOutSlowInEasing)) { now, _ -> share = now }
+    }
+
+    fun stands() {
+        share = 1f
+    }
+
+    companion object {
+        /** Low enough that nobody sees the covers change their places, and still a page. */
+        const val DIM = 0.18f
+        private const val GOES_MS = 70
+        private const val COMES_MS = 170
+    }
+}
+
+val LocalPageTurn = staticCompositionLocalOf<PageTurn?> { null }
+
+/** The page goes dim into its own ground and comes out of it again. Its [head] stays, with the name and the buttons. */
+fun Modifier.turnsWith(turn: PageTurn, ground: Color, head: Dp): Modifier = drawWithContent {
+    drawContent()
+    val gone = 1f - turn.share
+    if (gone > 0f) {
+        drawRect(
+            Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = head.toPx(), endY = (head + 12.dp).toPx()),
+            alpha = gone,
+        )
+    }
 }

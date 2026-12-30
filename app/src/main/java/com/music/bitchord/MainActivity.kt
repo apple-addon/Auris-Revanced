@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.components.turnsWith
 import com.music.bitchord.ui.motion.flightPage
 import com.music.bitchord.ui.bigscreen.SideMenuButton
 import com.music.bitchord.ui.components.barGlass
@@ -4742,6 +4743,7 @@ private fun BitChordApp(
             com.music.bitchord.ui.components.LocalSideMenuStands provides big.stands,
             com.music.bitchord.ui.components.LocalPageWidth provides if (big.active) pageWidth else Dp.Unspecified,
             com.music.bitchord.ui.components.LocalMenuButtonRoom provides big.buttonRoom,
+            com.music.bitchord.ui.components.LocalPageTurn provides big.turn,
         ) {
         Row(Modifier.fillMaxSize()) {
             com.music.bitchord.ui.bigscreen.SideMenuRoom(big)
@@ -4868,6 +4870,7 @@ private fun BitChordApp(
                             },
                         )
                         .nestedScroll(topBarScroll)
+                        .then(if (big.docks) Modifier.turnsWith(big.turn, MaterialTheme.colorScheme.background, com.music.bitchord.ui.components.topBarHeight()) else Modifier)
                 ) {
                 val tabsPresent = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0
                 KeptTabPages(

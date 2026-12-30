@@ -114,9 +114,12 @@ object MotionCovers {
  * glass pane included: drawn before the covers were hidden, the pane shrank
  * and shifted them on the page for a moment (2026-12-17).
  */
-suspend fun awaitMotionCoversHeld() {
-    repeat(4) { androidx.compose.runtime.withFrameNanos { } }
+suspend fun awaitMotionCoversHeld(pictures: Int = MOTION_COVERS_REST) {
+    repeat(pictures) { androidx.compose.runtime.withFrameNanos { } }
 }
+
+/** So many pictures it takes until they are. */
+const val MOTION_COVERS_REST = 4
 
 /** Keeps moving covers still for as long as this is composed; see [MotionCovers]. */
 @androidx.compose.runtime.Composable

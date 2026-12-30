@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import coil3.request.ImageRequest
+import coil3.compose.LocalPlatformContext
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -43,7 +46,7 @@ fun AppleCollectionArtwork(
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     for (column in 0 until 2) {
                         AsyncImage(
-                            model = mosaic[rowIndex * 2 + column].artworkAt(quarterPx),
+                            model = coverRequest(mosaic[rowIndex * 2 + column].artworkAt(quarterPx)),
                             contentDescription = if (rowIndex == 0 && column == 0) contentDescription else null,
                             contentScale = ContentScale.Crop,
             onSuccess = onDrawn?.let { drawn -> { drawn() } },
@@ -71,11 +74,20 @@ fun AppleCollectionArtwork(
     }
     Box(modifier) {
         AsyncImage(
-            model = single.artworkAt(artPx),
+            model = coverRequest(single.artworkAt(artPx)),
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             onSuccess = onDrawn?.let { drawn -> { drawn() } },
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+/** In memory in another size, a cover stands until the one asked for is there: a grid with other columns was grey for a moment. */
+@Composable
+internal fun coverRequest(url: String?): ImageRequest {
+    val context = LocalPlatformContext.current
+    return remember(context, url) {
+        ImageRequest.Builder(context).data(url).apply { if (url != null) placeholderMemoryCacheKey(url) }.build()
     }
 }

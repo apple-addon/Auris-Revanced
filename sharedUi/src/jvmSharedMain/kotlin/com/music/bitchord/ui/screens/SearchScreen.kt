@@ -360,7 +360,7 @@ fun SearchScreen(
     // Playback order, the promoted hit and section membership belong to the
     // response/filter snapshot, not to each lazy item's composition.
     val resultRows = (results as? UiState.Success)?.data.orEmpty()
-    val genreColumns = com.music.bitchord.ui.components.WideGrid.genres(com.music.bitchord.ui.components.windowWidth())
+    val genreColumns = com.music.bitchord.ui.components.byWidth(com.music.bitchord.ui.components.WideGrid::genres)
     val presentation = remember(resultRows, filter, query, topResults, sectionOrder) {
         searchPresentation(resultRows, filter, query, topResults, sectionOrder)
     }

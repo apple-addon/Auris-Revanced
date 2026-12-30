@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  * every phone. An album and a playlist stay one list, as Apple's.
  */
 @Composable
-fun songColumns(): Int = if (LocalBigScreen.current && windowWidth() >= TWO_SONGS_FROM) 2 else 1
+fun songColumns(): Int = if (LocalBigScreen.current) byWidth { if (it >= TWO_SONGS_FROM) 2 else 1 } else 1
 
 private val TWO_SONGS_FROM = 760.dp
 
