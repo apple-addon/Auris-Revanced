@@ -39,22 +39,28 @@ class AudiophileLayoutTest {
         uiState = AudiophileAudioUiState()
     }
 
+    /** The rows ask it how lively the app is; whoever ran before may not have put it there. */
+    @org.junit.Before
+    fun platform() = com.music.bitchord.ui.player.PlayerPlatform.install(
+        com.music.bitchord.ui.player.AndroidPlayerHost(org.robolectric.RuntimeEnvironment.getApplication()),
+    )
+
     @Test
     fun `home lists pages under output, sound, playback and advanced`() {
         showScreen(AudiophileAudioPage.HOME)
 
         val titles = listOf(
-            "OUTPUT",
+            "Output",
             "Audio Outputs",
             "Bit Perfect",
             "Volume Control (DVC)",
             "Resampler & Dither",
-            "SOUND",
+            "Sound",
             "Equalizer",
             "Sound Character",
-            "PLAYBACK",
+            "Playback",
             "Calls & Interruptions",
-            "INFO & ADVANCED",
+            "Info & advanced",
             "Audio Info",
             "Advanced Tweaks",
         )

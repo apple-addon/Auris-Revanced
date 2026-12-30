@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.reference
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.inOrder
@@ -239,6 +241,8 @@ fun PawsEqScreen(
             val tools = remember { PawsBandTools() }
             remember(model.effectiveBands()) { tools.adopt(model.effectiveBands().size) }
             val opening = rememberPawsParts(Unit, whole = !slideOn)
+            val keeper = remember { PawsPageKeeper(page, whole = !slideOn) }
+            val shownPage by remember(page) { androidx.compose.runtime.derivedStateOf { keeper.shown(page) } }
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
             com.music.bitchord.ui.motion.LetWindowThrough(leaving)
@@ -260,7 +264,7 @@ fun PawsEqScreen(
                 // Level with the buttons at the top of every other page.
                 Spacer(Modifier.height(maxOf(0.dp, com.music.bitchord.ui.components.topButtonsDrop() - 2.dp)))
                 Box(Modifier.fillMaxWidth().height(56.dp)) { PawsPart(opening, 1) { PawsHeader(
-                    title = page.label,
+                    title = shownPage.label,
                     status = if (comparing) audioText(audioText("Effects off · release to return")) else pawsStatusLine(model, processing, locked) { audioText(context, it) },
                     canUndo = history.canUndo && !locked,
                     canCompare = processing == PowerampProcessingState.LIVE,
@@ -270,22 +274,27 @@ fun PawsEqScreen(
                     onClose = leave,
                 ) } }
                 Spacer(Modifier.height(6.dp))
-                when (page) {
-                    PowerampEqPage.EQUALIZER -> PawsEqualizerPage(
-                        parts = rememberPawsParts(page, whole = !slideOn),
-                        state = model,
-                        presetName = presetName,
-                        processing = processing,
-                        locked = locked,
-                        onStateChange = onStateChange,
-                        onOpenPresets = { presetsOpen = true },
-                        onLockChange = { locked = it; PawsEqStore.setLocked(context, it) },
-                        onMenu = onMenu,
-                        tools = tools,
-                    )
-                    PowerampEqPage.MSEB -> PawsMsebPage(rememberPawsParts(page, whole = !slideOn), mseb, locked, onMsebChange, onMsebAction)
-                    PowerampEqPage.PLAYBACK -> PawsPlaybackPage(model, locked, onStateChange)
-                    PowerampEqPage.REVERB -> PawsReverbPage(model, locked, onStateChange)
+                PawsKeptPages(keeper, page, shownPage, resting = { pageSlide.value == 0f && !pageSlide.isRunning }) { one, parts ->
+                    val away = one != shownPage
+                    val now = heldWhile(away, model)
+                    val lockedNow = heldWhile(away, locked)
+                    when (one) {
+                        PowerampEqPage.EQUALIZER -> PawsEqualizerPage(
+                            parts = parts,
+                            state = now,
+                            presetName = heldWhile(away, presetName),
+                            processing = heldWhile(away, processing),
+                            locked = lockedNow,
+                            onStateChange = onStateChange,
+                            onOpenPresets = { presetsOpen = true },
+                            onLockChange = { locked = it; PawsEqStore.setLocked(context, it) },
+                            onMenu = onMenu,
+                            tools = tools,
+                        )
+                        PowerampEqPage.MSEB -> PawsMsebPage(parts, heldWhile(away, mseb), lockedNow, onMsebChange, onMsebAction)
+                        PowerampEqPage.PLAYBACK -> PawsPlaybackPage(now, lockedNow, onStateChange)
+                        PowerampEqPage.REVERB -> PawsReverbPage(now, lockedNow, onStateChange)
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 // Tabs at the bottom, in thumb reach (2026-12-15 redesign).
@@ -603,22 +612,109 @@ internal class PawsParts(whole: Boolean) {
         return built < ALL
     }
 
+    /** Every part that a page has is there. */
+    val whole: Boolean get() = built >= NEEDED
+
     companion object {
         /** More parts than any page has. */
         const val ALL = 24
+
+        /** The last part of the longest page, and a frame in which it is drawn. */
+        const val NEEDED = 13
     }
 }
+
+/**
+ * The editor's pages: each built once, and kept while the editor is open.
+ *
+ * A page was built anew at every change of tab, a part a frame, before the listener's eyes: the faders came one after the
+ * other, and going to and fro between the tabs flickered (2026-12-30, user's film). Now the page one is on stays until the
+ * other is whole, and the others are made ready while the first stands still.
+ */
+internal class PawsPageKeeper(first: PowerampEqPage, whole: Boolean) {
+    private val parts = PowerampEqPage.entries.associateWith { PawsParts(whole) }
+    val begun = androidx.compose.runtime.mutableStateListOf(first)
+    private var last = first
+
+    fun partsOf(page: PowerampEqPage): PawsParts = parts.getValue(page)
+
+    /** The page to be seen when [wanted] is asked for: itself, once it is whole. */
+    fun shown(wanted: PowerampEqPage): PowerampEqPage {
+        if (wanted == last || (wanted in begun && partsOf(wanted).whole)) last = wanted
+        return last
+    }
+}
+
+/** [now], or what it was when its page was last seen: a page out of sight is not worked on. */
+@Composable
+private fun <T> heldWhile(away: Boolean, now: T): T {
+    val held = remember { mutableListOf(now) }
+    if (!away) held[0] = now
+    return held[0]
+}
+
+@Composable
+private fun ColumnScope.PawsKeptPages(
+    keeper: PawsPageKeeper,
+    wanted: PowerampEqPage,
+    shown: PowerampEqPage,
+    /** The editor stands still, its opening done. */
+    resting: () -> Boolean,
+    page: @Composable ColumnScope.(PowerampEqPage, PawsParts) -> Unit,
+) {
+    val touched = remember { mutableStateOf(false) }
+    LaunchedEffect(wanted) { if (wanted !in keeper.begun) keeper.begun += wanted }
+    LaunchedEffect(keeper) {
+        androidx.compose.runtime.snapshotFlow { resting() }.first { it }
+        for (next in PowerampEqPage.entries) {
+            if (next !in keeper.begun) {
+                // Never under a finger that turns something.
+                kotlinx.coroutines.delay(PAWS_PAGE_PAUSE_MS)
+                androidx.compose.runtime.snapshotFlow { touched.value }.first { !it }
+                if (next !in keeper.begun) keeper.begun += next
+            }
+            androidx.compose.runtime.snapshotFlow { keeper.partsOf(next).whole }.first { it }
+        }
+    }
+    Box(
+        Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) touched.value = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.any { it.pressed }
+            }
+        },
+    ) {
+        for (one in PowerampEqPage.entries) if (one in keeper.begun) androidx.compose.runtime.key(one) {
+            val parts = keeper.partsOf(one)
+            BuildPawsParts(parts)
+            Column(
+                Modifier.fillMaxSize().layout { measurable, constraints ->
+                    val whole = measurable.measure(constraints)
+                    // Out of sight it is measured and ready, and neither drawn nor touched.
+                    layout(whole.width, whole.height) { if (one == shown) whole.place(0, 0) }
+                },
+            ) { page(one, parts) }
+        }
+    }
+}
+
+/** Between one page made ready and the next. */
+private const val PAWS_PAGE_PAUSE_MS = 120L
 
 @Composable
 private fun rememberPawsParts(page: Any, whole: Boolean): PawsParts {
     val parts = remember(page) { PawsParts(whole) }
+    BuildPawsParts(parts)
+    return parts
+}
+
+@Composable
+private fun BuildPawsParts(parts: PawsParts) {
     LaunchedEffect(parts) {
         while (parts.built < PawsParts.ALL) {
             androidx.compose.runtime.withFrameNanos { }
             parts.advance()
         }
     }
-    return parts
 }
 
 /** The part band [index] comes in: two at a time, and those beyond the screen with the last. */

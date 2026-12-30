@@ -169,13 +169,20 @@ class PlayerSheetMotion(
      * several times that on a slow one, and all of it used to lie between the tap and the first movement.
      */
     override fun touch() {
-        if (shown() || holding) return
-        settle?.cancel()
-        closing = false
-        prepared = true
-        dock.beginPanelTravel()
-        held = travel()
-        setShown(true)
+        if (landed && holding) {
+            // It is just giving its place back to the bar: it stays until it is known what the finger wants.
+            takeSpeed()
+            reopening()
+            prepared = true
+        } else {
+            if (shown() || holding) return
+            settle?.cancel()
+            closing = false
+            prepared = true
+            dock.beginPanelTravel()
+            held = travel()
+            setShown(true)
+        }
         // Whatever becomes of the finger (a call, another app, the bar itself going), an unopened
         // player never stays: it would lie unseen over the page and take its touches.
         forget?.cancel()
@@ -189,7 +196,10 @@ class PlayerSheetMotion(
     override fun untouch() {
         if (!prepared) return
         prepared = false
-        dismissQuietly()
+        if (!dock.panelStands) return dismissQuietly()
+        // Seen already: it goes as it was going.
+        closing = true
+        settle = scope.launch { handOver() }
     }
 
     /** A tap on the mini player. */
@@ -237,6 +247,7 @@ class PlayerSheetMotion(
         GlassMotion.sheet.moved()
         // Raised already open: [held] is what slides it up.
         setShown(true)
+        dock.panelStays()
         settle = scope.launch {
             // The panel takes a frame or two to be laid out. Started before
             // then, the first stretch of the slide would happen to nothing.
@@ -268,6 +279,7 @@ class PlayerSheetMotion(
     private fun reopening() {
         closing = false
         landed = false
+        dock.panelStays()
     }
 
     /** Stops the running slide and says how fast it was going, so the next one can carry on from there. */
@@ -353,8 +365,16 @@ class PlayerSheetMotion(
             pullStartAt = held
             pullStartNanos = System.nanoTime()
             setShown(true)
+        } else if (settle?.isActive == true) {
+            // Caught on its way: the pull begins here. Counted from the one that sent it down, it was a throw at the bar still.
+            pullStartAt = held
+            pullStartNanos = System.nanoTime()
         }
         takeSpeed()
+        if (landed) {
+            landed = false
+            dock.panelStays()
+        }
         held = (held + delta).coerceIn(0f, travel())
         // Every finger movement is motion, stamped as it happens — the
         // glass holds its capture from the first pixel of the pull until

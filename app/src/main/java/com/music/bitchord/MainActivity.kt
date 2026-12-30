@@ -4704,7 +4704,7 @@ private fun BitChordApp(
         // page's draw it invalidated the page root on each of them. The flag
         // only flips twice per open or close.
         val pageHiddenByPlayer by remember(pageCoveredByPlayer, playerDock) {
-            derivedStateOf { pageCoveredByPlayer && playerDock.attached && playerDock.openFraction() >= 1f }
+            derivedStateOf { pageCoveredByPlayer && playerDock.hidesPage }
         }
         // The menu's rows answer as the bar's tabs do; said where that is worked out, further down.
         val menuDoes = remember { com.music.bitchord.ui.bigscreen.MenuDoings() }
@@ -6534,9 +6534,10 @@ private fun RootPage(
                     // categories: bottom bar, mini player and the app's own
                     // header stay (2026-12-22, user). It was a full-screen
                     // window of its own with its own bar, search and close.
+                    com.music.bitchord.ui.motion.InnerTitlePage(place = { hubPlace.value }, goes = hubSub == null, tier = hubTier) { titleBox ->
                     Box(Modifier.fillMaxSize()) {
                         Surface(
-                            modifier = Modifier
+                            modifier = titleBox
                                 .fillMaxSize()
                                 .pageZoom(
                                     hubTier,
@@ -6567,6 +6568,7 @@ private fun RootPage(
                                 },
                             ) }
                         }
+                    }
                     }
                 }
                 if (sub?.startsWith("reference:") == true) {
@@ -6609,7 +6611,6 @@ private fun RootPage(
                     nav.showAccounts = true
                 }
             },
-            onOpenMessages = { nav.turnTo(sheets) { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP } },
             onShowUpdate = { sheets.showUpdateDialog = true },
             category = nav.settingsCategory,
             onOpenCategory = { nav.turnTo(sheets) { nav.settingsCategory = it } },

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.audio.components
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -145,11 +147,10 @@ fun AudioSettingsGroupCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (header != null) {
             Text(
-                text = audioText(header).uppercase(java.util.Locale.getDefault()),
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = audioText(header),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 9.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         } else {
             Spacer(modifier = Modifier.height(16.dp))
@@ -158,8 +159,8 @@ fun AudioSettingsGroupCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .clip(com.music.bitchord.ui.screens.GroupShape)
+                .background(com.music.bitchord.ui.screens.cardGround()),
         ) {
             content()
         }
@@ -223,7 +224,7 @@ fun AudioSettingNavRow(
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                     tint = if (enabled) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        com.music.bitchord.ui.screens.LocalSectionTint.current ?: MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     },
@@ -233,6 +234,7 @@ fun AudioSettingNavRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
+                val words = rememberTitleWords()
                 Text(
                     text = audioText(title),
                     fontSize = AudioSettingsTokens.titleSize,
@@ -242,6 +244,8 @@ fun AudioSettingNavRow(
                     } else {
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     },
+                    modifier = Modifier.titleFrom(words),
+                    onTextLayout = words.read,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -277,7 +281,7 @@ fun AudioSettingNavRow(
                 )
             }
         }
-        if (showDivider) AudioSettingsDivider()
+        if (showDivider) AudioSettingsDivider(if (leadingIcon != null) 38.dp else 0.dp)
     }
 }
 
@@ -716,12 +720,12 @@ fun AudioRestoreDefaultsRow(
 }
 
 @Composable
-internal fun AudioSettingsDivider() {
+internal fun AudioSettingsDivider(past: androidx.compose.ui.unit.Dp = 0.dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = AudioSettingsTokens.screenPadding)
+            .padding(start = AudioSettingsTokens.screenPadding + past)
             .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)),
     )
 }

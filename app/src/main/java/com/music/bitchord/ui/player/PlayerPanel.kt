@@ -168,7 +168,7 @@ internal fun PlayerPanel(
     val full = remember { mutableStateOf(IntSize.Zero) }
     // Whatever takes the panel away, the pill comes back with it.
     DisposableEffect(dock) {
-        onDispose { dock?.releasePanel() }
+        onDispose { dock?.panelGone() }
     }
     val shape = remember(dock) {
         RoundedCornerShape(if (dock != null) PanelCorner(dock) else CornerSize(0.dp))

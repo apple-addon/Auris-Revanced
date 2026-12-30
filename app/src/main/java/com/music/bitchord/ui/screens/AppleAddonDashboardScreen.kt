@@ -459,6 +459,7 @@ fun AppleAddonDashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        .sectionLight(planLook(current.tier).plate.takeIf { current.active })
                         .padding(contentPadding)
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 28.dp),

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.ui.screens.sectionLight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,15 +64,17 @@ internal fun AudiophilePageList(
     val chrome = LocalAudiophilePageChrome.current
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     com.music.bitchord.ui.screens.TellPane { if (list.firstVisibleItemIndex > 0) FAR else list.firstVisibleItemScrollOffset }
-    LazyColumn(
+    val tint = com.music.bitchord.ui.screens.SettingsHue.SOUND.tint
+    androidx.compose.runtime.CompositionLocalProvider(com.music.bitchord.ui.screens.LocalSectionTint provides tint) { LazyColumn(
         state = list,
-        modifier = modifier,
+        // In a window of its own a bar stands over the list, and the light would begin under it with an edge.
+        modifier = if (chrome != null || com.music.bitchord.ui.components.LocalSidePane.current != null) modifier.sectionLight(tint, list) else modifier,
         contentPadding = chrome?.padding ?: PaddingValues(vertical = 8.dp),
     ) {
         if (chrome != null) item(key = "audiophile-page-header") { chrome.header() }
         // The same list keeps the same field: typing never rebuilds it.
         chrome?.results?.invoke(this) ?: content()
-    }
+    } }
 }
 
 @Composable

@@ -297,7 +297,7 @@ class ScreenLab {
         "bigset_bit" to beside("bit", "audiophiles") { AudiophileAudioScreen(contentPadding = it, inPage = true, initialPage = AudiophileAudioPage.BIT_PERFECT, onExit = {}) },
         "bigset_sources" to beside("sources", null, "Sources") { SourcesScreen(it, {}, {}, {}) },
         "bigset_support" to beside("support", "support") { SupportScreen(it, {}, {}) },
-        "bigset_messages" to beside("messages", "messages") { com.music.bitchord.ui.screens.SupportMessageScreen(it) },
+        "bigset_messages" to beside("messages", "support", "Your inbox") { com.music.bitchord.ui.screens.SupportMessageScreen(it) },
         "bigset_plans" to beside("plans", "plan", "Plans") { com.music.bitchord.ui.screens.AddonPlansScreen(it) },
         "bigbar" to { BigFoot(playing = true, menu = false) },
         "bigbar_alone" to { BigFoot(playing = false, menu = false) },

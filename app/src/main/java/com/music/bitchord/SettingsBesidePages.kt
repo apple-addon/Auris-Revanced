@@ -46,7 +46,6 @@ internal fun settingsBesideName(nav: RootNav, sheets: RootSheets): String? =
 internal fun settingsBesideNested(name: String, nav: RootNav): Boolean = when (name) {
     "accounts", AUDIO_HUB -> false
     "support" -> nav.settingsSubScreen == SupportPages.CONTACT + SupportPages.FROM_DASHBOARD
-    "support_message" -> nav.settingsSubScreen != SupportPages.MESSAGE + SupportPages.FROM_TOP
     "addon_dashboard" -> !nav.planFromSettings
     else -> true
 }
@@ -59,7 +58,6 @@ internal fun settingsBesideMark(name: String, nav: RootNav): String? {
         "addon_dashboard", "addon_plans" -> account
         AUDIO_HUB -> SettingsBeside.AUDIOPHILES
         "support", "support_message", "support_help" -> when (nav.settingsSubScreen?.substringAfter(':')) {
-            SupportPages.FROM_TOP -> SettingsBeside.MESSAGES
             SupportPages.FROM_DASHBOARD -> account
             SupportPages.FROM_ACCOUNTS -> SettingsBeside.ACCOUNTS
             else -> SettingsBeside.SUPPORT

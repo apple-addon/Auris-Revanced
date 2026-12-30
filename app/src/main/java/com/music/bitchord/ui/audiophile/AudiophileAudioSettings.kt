@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.MultilineChart
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
@@ -236,7 +244,8 @@ fun AudiophileAudioSettingsScreen(
             // Beside the list of Settings the list has both.
             if (pane == null) Column {
                 com.music.bitchord.ui.components.PageTitle(audioText(title))
-                com.music.bitchord.ui.components.SearchField(
+                // On its first page alone, as in Settings; what is looked for stays there while it is typed.
+                if (uiState.page == AudiophileAudioPage.HOME || searchQuery.isNotEmpty()) com.music.bitchord.ui.components.SearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onSubmit = {},
@@ -352,8 +361,13 @@ fun AudiophileAudioSettingsScreen(
                     .getOrDefault(uiState.page)
                 val slideTransition = transition
                 val place = slideTransition.pagePlace(motionMode, pageTier) { !pageForward[0] }
+                com.music.bitchord.ui.motion.InnerTitlePage(
+                    place = { place.value },
+                    goes = slideTransition.targetState == androidx.compose.animation.EnterExitState.PostExit && !pageForward[0],
+                    tier = pageTier,
+                ) { titleBox ->
                 Box(
-                    Modifier
+                    titleBox
                         .fillMaxSize()
                         .pageZoom(pageTier, leaving = { slideTransition.targetState != androidx.compose.animation.EnterExitState.Visible }) { place.value }
                         .ignoresEarlyTaps { place.value }
@@ -449,6 +463,7 @@ fun AudiophileAudioSettingsScreen(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
+                }
                 }
                 }
                 }
@@ -571,24 +586,28 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Output") {
                 AudioSettingNavRow(
                     title = "Audio Outputs",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Headphones,
                     subtitle = "USB DAC, wired, Bluetooth, speaker and Chromecast, each with its own profile; DSD output",
                     onClick = navigation.onOpenOutputs,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Bit Perfect",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Verified,
                     subtitle = "Bit Perfect mode, 64-bit pipeline, sample rate, DSD",
                     onClick = navigation.onOpenBitPerfect,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Volume Control (DVC)",
+                    leadingIcon = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.VolumeUp,
                     subtitle = "DAC hardware volume, Bluetooth absolute volume, headroom",
                     onClick = navigation.onOpenDirectVolumeControl,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Resampler & Dither",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.MultilineChart,
                     subtitle = "Output sample rate, SoX filter, dither",
                     onClick = navigation.onOpenResampler,
                     showChevron = false,
@@ -599,12 +618,14 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Sound") {
                 AudioSettingNavRow(
                     title = "Equalizer",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Equalizer,
                     subtitle = "EQ presets and bands, bass & treble, compressor, reverb, AutoEQ",
                     onClick = onOpenPowerampEq,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Sound Character",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Tune,
                     subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
                     onClick = onOpenHibyMseb,
                     showChevron = false,
@@ -615,6 +636,7 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Playback") {
                 AudioSettingNavRow(
                     title = "Calls & Interruptions",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.PhoneInTalk,
                     subtitle = "Pause or lower the music for calls, notifications and navigation",
                     onClick = navigation.onOpenAudioFocus,
                     showChevron = false,
@@ -625,6 +647,7 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Info & advanced") {
                 AudioSettingNavRow(
                     title = "Audio Info",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Info,
                     subtitle = "What is playing and how: source, processing and output, live. " +
                         "Also a long-press on the player's quality badge",
                     onClick = navigation.onOpenAudioInfo,
@@ -632,6 +655,7 @@ internal fun AudiophileHomePage(
                 )
                 AudioSettingNavRow(
                     title = "Advanced Tweaks",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Build,
                     subtitle = "Volume steps, MusicFX, thread priority, preset resets",
                     onClick = navigation.onOpenAdvancedTweaks,
                     showChevron = false,

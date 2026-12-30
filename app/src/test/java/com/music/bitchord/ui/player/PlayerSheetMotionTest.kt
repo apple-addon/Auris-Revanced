@@ -22,8 +22,9 @@ class PlayerSheetMotionTest {
         repeat(8) { yield() }
     }
 
+    private val dock = PlayerDock().apply { sheetTravel = 2000f }
+
     private fun motion(scope: CoroutineScope): PlayerSheetMotion {
-        val dock = PlayerDock().apply { sheetTravel = 2000f }
         return PlayerSheetMotion(scope, dock, { shown }, { shown = it }).apply {
             laidOut = true
             flingVelocity = 1000f
@@ -118,4 +119,66 @@ class PlayerSheetMotionTest {
         frames(200)
         assertFalse(shown)
     }
+
+    /** Closed as far as the bar, and fading off it: the moment in which it was tapped in the user's film. */
+    private suspend fun landed(player: PlayerSheetMotion) {
+        dock.sheetOffset = player::position
+        dock.attached()
+        dock.panelUp()
+        player.pullBy(900f)
+        player.releasePull(3000f)
+        var left = 300
+        while (dock.panelFade == 1f && left-- > 0) frames(1)
+        assertTrue("fading off the bar: ${dock.panelFade}", shown && dock.panelFade in 0.2f..0.99f)
+        assertFalse(dock.panelStands)
+    }
+
+    @Test
+    fun aTapWhileItFadesOffTheBarBringsItBackToSee() = runBlocking(clock) {
+        val player = motion(CoroutineScope(coroutineContext))
+        landed(player)
+        player.open()
+        frames(200)
+        assertTrue(shown)
+        assertEquals(0f, player.position(), 0f)
+        assertTrue("it is drawn", dock.panelStands)
+        assertEquals(1f, dock.panelFade, 0f)
+        assertTrue(dock.hidesPage)
+    }
+
+    @Test
+    fun aFingerThatRestsWhileItFadesHoldsIt() = runBlocking(clock) {
+        val player = motion(CoroutineScope(coroutineContext))
+        landed(player)
+        player.touch()
+        frames(60)
+        assertTrue("it waits for the finger", shown && dock.panelStands)
+        player.untouch()
+        frames(60)
+        assertFalse("and goes when nothing comes of it", shown)
+    }
+
+    @Test
+    fun aFingerPullsItUpWhileItFades() = runBlocking(clock) {
+        val player = motion(CoroutineScope(coroutineContext))
+        landed(player)
+        player.drag(-300f)
+        assertTrue(dock.panelStands)
+        player.release(-3000f)
+        frames(200)
+        assertTrue(shown && dock.panelStands)
+        assertEquals(0f, player.position(), 0f)
+    }
+
+    @Test
+    fun aPlayerNobodySeesHidesNoPage() {
+        dock.sheetOffset = { 0f }
+        dock.attached()
+        dock.panelUp()
+        assertTrue(dock.hidesPage)
+        dock.releasePanel()
+        assertFalse("the page is drawn whenever the player is not", dock.hidesPage)
+    }
+
+    private fun PlayerDock.attached() = PlayerDock::class.java.methods.first { it.name.startsWith("setAttached") }.invoke(this, true)
 }

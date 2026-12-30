@@ -46,7 +46,7 @@ import com.music.bitchord.playback.AppleCrossfade
 import com.music.bitchord.playback.AudioOutputStatus
 import kotlin.math.roundToInt
 
-/** The Playback category: crossfade, the home provider, and how the queue behaves. */
+/** The Playback page: how songs join, what comes next, and what the buttons do. Nine rows, one screen (2026-12-30; it was eight groups). */
 @Composable
 internal fun PlaybackSettings(
     search: SettingsSearch,
@@ -55,7 +55,6 @@ internal fun PlaybackSettings(
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val crossfadeMode by AppSettings.crossfadeMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
-    val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
@@ -116,64 +115,6 @@ internal fun PlaybackSettings(
                 onClick = { AppSettings.setSkipSilence(!skipSilence) },
             )
         }
-        val upgradeBadgeTitle = stringResource(R.string.custom_upgrade_badge)
-        row(upgradeBadgeTitle, "upgrade", "badge", "indicator") {
-            SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = upgradeBadgeTitle,
-                subtitle = stringResource(R.string.custom_upgrade_badge_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = showUpgradeBadge,
-                        onCheckedChange = AppSettings::setShowUpgradeBadge,
-                    )
-                },
-                onClick = { AppSettings.setShowUpgradeBadge(!showUpgradeBadge) },
-            )
-        }
-    }
-    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Buttons & gestures") {
-        val skipStepTitle = com.music.bitchord.ui.audio.audioText("Skip buttons")
-        row(skipStepTitle, "skip", "seconds", "podcast", "episode", "interview", "video", "forward", "back") {
-            val seekStep by AppSettings.seekStepSeconds.collectAsStateWithLifecycle()
-            var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-            SettingsRow(
-                icon = Icons.Rounded.Forward10,
-                title = skipStepTitle,
-                subtitle = "Back and forward by $seekStep seconds in episodes, interviews and videos",
-                value = stringResource(R.string.seconds_short, seekStep),
-                onClick = { picking = true },
-            )
-            if (picking) {
-                SeekStepDialog(
-                    current = seekStep,
-                    onPick = {
-                        AppSettings.setSeekStepSeconds(it)
-                        picking = false
-                    },
-                    onDismiss = { picking = false },
-                )
-            }
-        }
-        val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
-        row(playNextOnSwipeTitle, "swipe", "queue") {
-            SettingsRow(
-                icon = Icons.Rounded.PlaylistPlay,
-                title = playNextOnSwipeTitle,
-                subtitle = if (swipeToPlayNext) {
-                    stringResource(R.string.swipe_plays_next)
-                } else {
-                    stringResource(R.string.swipe_adds_to_queue)
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = swipeToPlayNext,
-                        onCheckedChange = AppSettings::setSwipeToPlayNext,
-                    )
-                },
-                onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
-            )
-        }
     }
     SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "What plays next") {
         val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
@@ -221,8 +162,50 @@ internal fun PlaybackSettings(
                 onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
             )
         }
+            blockedArtistsRow(sheets)
     }
-    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Closing the app") {
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Buttons & gestures") {
+        val skipStepTitle = com.music.bitchord.ui.audio.audioText("Skip buttons")
+        row(skipStepTitle, "skip", "seconds", "podcast", "episode", "interview", "video", "forward", "back") {
+            val seekStep by AppSettings.seekStepSeconds.collectAsStateWithLifecycle()
+            var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsRow(
+                icon = Icons.Rounded.Forward10,
+                title = skipStepTitle,
+                subtitle = "Back and forward by $seekStep seconds in episodes, interviews and videos",
+                value = stringResource(R.string.seconds_short, seekStep),
+                onClick = { picking = true },
+            )
+            if (picking) {
+                SeekStepDialog(
+                    current = seekStep,
+                    onPick = {
+                        AppSettings.setSeekStepSeconds(it)
+                        picking = false
+                    },
+                    onDismiss = { picking = false },
+                )
+            }
+        }
+        val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
+        row(playNextOnSwipeTitle, "swipe", "queue") {
+            SettingsRow(
+                icon = Icons.Rounded.PlaylistPlay,
+                title = playNextOnSwipeTitle,
+                subtitle = if (swipeToPlayNext) {
+                    stringResource(R.string.swipe_plays_next)
+                } else {
+                    stringResource(R.string.swipe_adds_to_queue)
+                },
+                trailing = {
+                    SettingsSwitch(
+                        checked = swipeToPlayNext,
+                        onCheckedChange = AppSettings::setSwipeToPlayNext,
+                    )
+                },
+                onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
+            )
+        }
         val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
         row(stopMusicOnCloseTitle, "notification", "background") {
             SettingsRow(
@@ -242,7 +225,7 @@ internal fun PlaybackSettings(
 }
 
 @Composable
-private fun CrossfadeMode.localizedLabel(): String = stringResource(
+internal fun CrossfadeMode.localizedLabel(): String = stringResource(
     when (this) {
         CrossfadeMode.AUTOMATIC -> R.string.crossfade_automatic
         CrossfadeMode.MANUAL -> R.string.crossfade_manual
@@ -394,22 +377,20 @@ private fun SeekStepDialog(
 
 /** The artists the listener has blocked, to have them back: this row is the only way to them. */
 @Composable
-internal fun BlockedArtistsSetting(search: SettingsSearch, sheets: SettingsSheets) {
+private fun SettingsGroupScope.blockedArtistsRow(sheets: SettingsSheets) {
     val blocked by AppSettings.blockedArtists.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Hide music") {
-        val title = stringResource(R.string.blocked_artists)
-        row(title, "block", "hide", "artist") {
-            SettingsRow(
-                icon = Icons.Rounded.VisibilityOff,
-                title = title,
-                subtitle = if (blocked.isEmpty()) {
-                    stringResource(R.string.blocked_artists_subtitle)
-                } else {
-                    stringResource(R.string.blocked_artists_count, blocked.size)
-                },
-                value = blocked.size.takeIf { it > 0 }?.toString(),
-                onClick = { sheets.showBlockedArtists = true },
-            )
-        }
+    val title = stringResource(R.string.blocked_artists)
+    row(title, "block", "hide", "artist") {
+        SettingsRow(
+            icon = Icons.Rounded.VisibilityOff,
+            title = title,
+            subtitle = if (blocked.isEmpty()) {
+                stringResource(R.string.blocked_artists_subtitle)
+            } else {
+                stringResource(R.string.blocked_artists_count, blocked.size)
+            },
+            value = blocked.size.takeIf { it > 0 }?.toString(),
+            onClick = { sheets.showBlockedArtists = true },
+        )
     }
 }

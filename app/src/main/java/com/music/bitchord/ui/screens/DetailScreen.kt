@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.titleHead
+import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.layout.wrapContentHeight
 import com.music.bitchord.ui.motion.flightRest
 import com.music.bitchord.ui.motion.flightCover
@@ -2251,6 +2254,7 @@ internal fun AppleLibraryCategoryTitle(
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge.copy(
@@ -2260,7 +2264,8 @@ internal fun AppleLibraryCategoryTitle(
             ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = if (low) 1 else Int.MAX_VALUE,
-            modifier = if (low && field != null) Modifier else Modifier.weight(1f),
+            modifier = (if (low && field != null) Modifier else Modifier.weight(1f)).titleHead(words),
+            onTextLayout = words.read,
         )
         if (low && field != null) field(Modifier.padding(horizontal = 18.dp).weight(1f).height(40.dp))
         val providerName = PLAYLIST_PROVIDERS.firstOrNull { it.first == playlistProvider }?.second
@@ -5222,11 +5227,13 @@ private fun SectionHeading(
         horizontalArrangement = if (chevron) Arrangement.Start else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false).titleFrom(words),
+            onTextLayout = words.read,
         )
         if (onShowAll != null && chevron) {
             Icon(
@@ -5820,6 +5827,7 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             .height(com.music.bitchord.ui.components.TopBarContentHeight),
         contentAlignment = Alignment.Center,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             color = color,
@@ -5827,7 +5835,8 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 104.dp),
+            modifier = Modifier.padding(horizontal = 104.dp).titleHead(words),
+            onTextLayout = words.read,
         )
     }
 }

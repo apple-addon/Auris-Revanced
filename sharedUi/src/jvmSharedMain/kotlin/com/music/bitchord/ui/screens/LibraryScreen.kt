@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.rememberTitleWords
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import com.music.bitchord.sharedui.resources.*
@@ -535,13 +537,15 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                     )
                 }
                 Spacer(Modifier.width(LINK_ICON_GAP))
+                val words = rememberTitleWords()
                 Text(
                     text = link.item.title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).titleFrom(words),
+                    onTextLayout = words.read,
                 )
                 Icon(
                     imageVector = BitChordIcons.ChevronRight,

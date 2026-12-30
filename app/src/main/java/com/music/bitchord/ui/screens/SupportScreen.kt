@@ -95,8 +95,6 @@ internal object SupportPages {
     const val FROM_SETTINGS = "settings"
     const val FROM_ACCOUNTS = "accounts"
     const val FROM_DASHBOARD = "addon_dashboard"
-    /** Settings' own "Messages": back goes to Settings, not to a page nobody opened. */
-    const val FROM_TOP = "top"
 
     fun isSupport(sub: String?): Boolean =
         sub != null && (sub.startsWith(CONTACT) || sub.startsWith(MESSAGE) || sub.startsWith(HELP))
@@ -109,7 +107,6 @@ internal object SupportPages {
 
     /** What Back shows after [sub]; null is the Settings or Accounts page itself. */
     fun back(sub: String?): String? = when {
-        sub == MESSAGE + FROM_TOP -> null
         sub?.startsWith(MESSAGE) == true || sub?.startsWith(HELP) == true -> CONTACT + sub.substringAfter(':')
         sub == CONTACT + FROM_DASHBOARD -> FROM_DASHBOARD
         else -> null
@@ -284,13 +281,14 @@ internal fun SupportMessageScreen(contentPadding: PaddingValues) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .sectionLight(SettingsHue.SUPPORT.tint)
             .padding(
                 top = contentPadding.calculateTopPadding(), bottom = bottom,
                 start = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
                 end = contentPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
             ),
     ) {
-        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.messages))
+        com.music.bitchord.ui.components.PageTitle(stringResource(R.string.contact_directly))
         val shown = messages
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (shown.isNullOrEmpty()) {
@@ -523,12 +521,13 @@ private fun HelpRow(topic: HelpTopic) {
 }
 
 @Composable
-private fun SupportPage(title: String, contentPadding: PaddingValues, content: @Composable () -> Unit) {
+private fun SupportPage(title: String, contentPadding: PaddingValues, content: @Composable () -> Unit) = SectionPage(SettingsHue.SUPPORT) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
+            .sectionLight(SettingsHue.SUPPORT.tint)
             .padding(contentPadding),
     ) {
         com.music.bitchord.ui.components.PageTitle(title)

@@ -17,12 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.auth.AppAuth
@@ -97,3 +99,21 @@ fun AppleAccountAvatar(
 
 /** The account picture that was drawn last, by its address. */
 private var lastFace: Pair<String, androidx.compose.ui.graphics.painter.Painter>? by androidx.compose.runtime.mutableStateOf(null)
+
+/**
+ * The colours of the listener's own picture as a light, for what stands behind it: the picture a few points large, drawn over
+ * all of [modifier]. Nothing where there is no picture.
+ */
+@Composable
+internal fun AccountPictureLight(modifier: Modifier, strength: Float) {
+    val appleFace by AppleFace.face.collectAsStateWithLifecycle()
+    val session by AppAuth.session.collectAsStateWithLifecycle()
+    val photo = session?.picture?.takeIf { it.isNotBlank() } ?: appleFace?.photoUrl?.takeIf { it.isNotBlank() } ?: return
+    val context = LocalContext.current
+    val few = remember(photo) { coil3.request.ImageRequest.Builder(context).data(photo).size(14).precision(coil3.size.Precision.EXACT).memoryCacheKey("light:$photo").build() }
+    AsyncImage(
+        model = few, contentDescription = null, contentScale = ContentScale.Crop, alpha = strength,
+        // The light bends the edges of the few points; where the phone cannot blur, their own softness has to do.
+        modifier = modifier.blur(28.dp),
+    )
+}

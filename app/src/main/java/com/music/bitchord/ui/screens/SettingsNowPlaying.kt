@@ -63,8 +63,51 @@ internal fun NowPlayingSettings(
     val showNowPlayingLyrics by AppSettings.showNowPlayingLyrics.collectAsStateWithLifecycle()
     val transportSmoothness by AppSettings.transportSmoothness.collectAsStateWithLifecycle()
     val saveScope = rememberCoroutineScope()
-    // Grouped and ordered by use: lyrics and cover art are what people come
-    // here for; badges and performance tools are set once.
+    // What one sees first, then the words, the cover, and what costs battery.
+    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Player look") {
+        playerColourRows()
+        val nowPlayingColorsTitle = stringResource(R.string.custom_now_playing)
+        row(nowPlayingColorsTitle, "colour", "color", "buttons", "seekbar", "text", "lyrics", "artwork") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = nowPlayingColorsTitle,
+                subtitle = stringResource(R.string.custom_now_playing_help),
+                onClick = { sheets.showPlayerColors = true },
+            )
+        }
+        val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
+        row(hideVolumeBarTitle, "volume", "player") {
+            SettingsRow(
+                icon = Icons.Rounded.VolumeOff,
+                title = hideVolumeBarTitle,
+                subtitle = stringResource(R.string.hide_volume_bar_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = hideVolumeBar,
+                        onCheckedChange = AppSettings::setHideVolumeBar,
+                    )
+                },
+                onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
+            )
+        }
+        val hideSongStatusTitle = stringResource(R.string.hide_song_status)
+        row(hideSongStatusTitle, "player", "playing from", "played by") {
+            SettingsRow(
+                icon = Icons.Rounded.VisibilityOff,
+                title = hideSongStatusTitle,
+                subtitle = stringResource(R.string.hide_song_status_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = hideSongStatus,
+                        onCheckedChange = AppSettings::setHideSongStatus,
+                    )
+                },
+                onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
+            )
+        }
+        hideStatusBarRow()
+        upgradeBadgeRow()
+    }
     SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Lyrics") {
         val syncedLyricsTitle = stringResource(R.string.synced_lyrics)
         // Same reasoning as Animated cover art above: the lyrics source and
@@ -201,6 +244,7 @@ internal fun NowPlayingSettings(
                     onClick = { AppSettings.setCanvasOverCellular(!canvasOverCellular) },
                 )
             }
+            motionPrefetchRow()
             val spotifyCanvasTitle = stringResource(R.string.spotify_canvas_enabled)
             row(spotifyCanvasTitle, "spotify", "canvas") {
                 SettingsRow(
@@ -223,46 +267,7 @@ internal fun NowPlayingSettings(
             }
         }
     }
-    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Player look") {
-        val nowPlayingColorsTitle = stringResource(R.string.custom_now_playing)
-        row(nowPlayingColorsTitle, "colour", "color", "buttons", "seekbar", "text", "lyrics", "artwork") {
-            SettingsRow(
-                icon = Icons.Rounded.Palette,
-                title = nowPlayingColorsTitle,
-                subtitle = stringResource(R.string.custom_now_playing_help),
-                onClick = { sheets.showPlayerColors = true },
-            )
-        }
-        val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
-        row(hideVolumeBarTitle, "volume", "player") {
-            SettingsRow(
-                icon = Icons.Rounded.VolumeOff,
-                title = hideVolumeBarTitle,
-                subtitle = stringResource(R.string.hide_volume_bar_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = hideVolumeBar,
-                        onCheckedChange = AppSettings::setHideVolumeBar,
-                    )
-                },
-                onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
-            )
-        }
-        val hideSongStatusTitle = stringResource(R.string.hide_song_status)
-        row(hideSongStatusTitle, "player", "playing from", "played by") {
-            SettingsRow(
-                icon = Icons.Rounded.VisibilityOff,
-                title = hideSongStatusTitle,
-                subtitle = stringResource(R.string.hide_song_status_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = hideSongStatus,
-                        onCheckedChange = AppSettings::setHideSongStatus,
-                    )
-                },
-                onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
-            )
-        }
+    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Motion & display") {
         val textGlowTitle = stringResource(R.string.custom_text_glow)
         row(textGlowTitle, "glow", "shadow", "text") {
             SettingsRow(
@@ -276,19 +281,6 @@ internal fun NowPlayingSettings(
                     )
                 },
                 onClick = { AppSettings.setTextGlow(!textGlow) },
-            )
-        }
-        val transportSmoothnessTitle = stringResource(R.string.custom_transport_smoothness)
-        row(transportSmoothnessTitle, "smoothness", "animation", "controls") {
-            SliderRow(
-                icon = Icons.Rounded.Tune,
-                title = transportSmoothnessTitle,
-                subtitle = stringResource(R.string.custom_transport_smoothness_help),
-                value = "${(transportSmoothness * 100).roundToInt()}%",
-                sliderValue = transportSmoothness,
-                onSliderValue = { AppSettings.setTransportSmoothness(it) },
-                valueRange = 0f..1f,
-                steps = 0,
             )
         }
         val liveBlurTitle = stringResource(R.string.custom_live_blur)
@@ -306,5 +298,38 @@ internal fun NowPlayingSettings(
                 onClick = { AppSettings.setLiveBlur(!liveBlur) },
             )
         }
+        val transportSmoothnessTitle = stringResource(R.string.custom_transport_smoothness)
+        row(transportSmoothnessTitle, "smoothness", "animation", "controls") {
+            SliderRow(
+                icon = Icons.Rounded.Tune,
+                title = transportSmoothnessTitle,
+                subtitle = stringResource(R.string.custom_transport_smoothness_help),
+                value = "${(transportSmoothness * 100).roundToInt()}%",
+                sliderValue = transportSmoothness,
+                onSliderValue = { AppSettings.setTransportSmoothness(it) },
+                valueRange = 0f..1f,
+                steps = 0,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroupScope.upgradeBadgeRow() {
+    val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
+    val upgradeBadgeTitle = stringResource(R.string.custom_upgrade_badge)
+    row(upgradeBadgeTitle, "upgrade", "badge", "indicator") {
+        SettingsRow(
+            icon = Icons.Rounded.AutoAwesome,
+            title = upgradeBadgeTitle,
+            subtitle = stringResource(R.string.custom_upgrade_badge_help),
+            trailing = {
+                SettingsSwitch(
+                    checked = showUpgradeBadge,
+                    onCheckedChange = AppSettings::setShowUpgradeBadge,
+                )
+            },
+            onClick = { AppSettings.setShowUpgradeBadge(!showUpgradeBadge) },
+        )
     }
 }

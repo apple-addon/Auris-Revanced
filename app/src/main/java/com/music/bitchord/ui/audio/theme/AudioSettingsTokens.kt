@@ -17,13 +17,14 @@ import androidx.compose.ui.unit.sp
 object AudioSettingsTokens {
     val screenPadding = 20.dp
     val topBarHeight = 60.dp
-    val rowVerticalPadding = 16.dp
+    val rowVerticalPadding = 13.dp
     val chipHeight = 38.dp
     val calloutBarWidth = 2.5.dp
     val calloutGap = 12.dp
     val knobSize = 58.dp
 
-    val titleSize = 18.sp
+    // As the rows of Settings beside them.
+    val titleSize = 16.sp
     val subtitleSize = 13.5.sp
     val subtitleLineHeight = 18.sp
     val footnoteSize = 12.5.sp

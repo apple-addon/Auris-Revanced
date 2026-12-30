@@ -58,30 +58,6 @@ internal fun PlaybackBasicsSettings(
                 onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
             )
         }
-        row(stringResource(R.string.source), stringResource(R.string.sources_subtitle), "addon") {
-            com.music.bitchord.ui.screens.SettingsRow(
-                icon = Icons.Rounded.Hub,
-                title = stringResource(R.string.source),
-                subtitle = stringResource(R.string.sources_subtitle),
-                onClick = onSources,
-            )
-        }
-        row(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle)) {
-            com.music.bitchord.ui.screens.SettingsRow(
-                icon = Icons.Rounded.CloudOff,
-                title = stringResource(R.string.offline_mode),
-                subtitle = stringResource(R.string.offline_mode_subtitle),
-                badge = when {
-                    offlineOn -> stringResource(R.string.in_use)
-                    detectedOffline -> stringResource(R.string.offline_mode_detected)
-                    else -> null
-                },
-                onClick = { AppSettings.setOfflineMode(!offlineOn) },
-                trailing = {
-                    Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
-                },
-            )
-        }
         row(stringResource(R.string.seamless_quality_upgrades), stringResource(R.string.seamless_quality_upgrades_subtitle)) {
             com.music.bitchord.ui.screens.SettingsRow(
                 icon = Icons.Rounded.Upgrade,
@@ -117,6 +93,32 @@ internal fun PlaybackBasicsSettings(
                         enabled = !detectedOffline,
                         onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
                     )
+                },
+            )
+        }
+    }
+    com.music.bitchord.ui.screens.SearchableSettingsGroup(search = search) {
+        row(stringResource(R.string.source), stringResource(R.string.sources_subtitle), "addon") {
+            com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.Hub,
+                title = stringResource(R.string.source),
+                subtitle = stringResource(R.string.sources_subtitle),
+                onClick = onSources,
+            )
+        }
+        row(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle)) {
+            com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.CloudOff,
+                title = stringResource(R.string.offline_mode),
+                subtitle = stringResource(R.string.offline_mode_subtitle),
+                badge = when {
+                    offlineOn -> stringResource(R.string.in_use)
+                    detectedOffline -> stringResource(R.string.offline_mode_detected)
+                    else -> null
+                },
+                onClick = { AppSettings.setOfflineMode(!offlineOn) },
+                trailing = {
+                    Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
                 },
             )
         }

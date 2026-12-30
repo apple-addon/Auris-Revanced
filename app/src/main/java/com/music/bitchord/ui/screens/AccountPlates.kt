@@ -164,47 +164,6 @@ private fun WayIn(mark: Int, name: String, value: String, onAdd: (() -> Unit)?) 
     )
 }
 
-/** Who listens and on which plan, at the head of the accounts; a tap on the plan opens it. */
-@Composable
-internal fun AccountHero(name: String, about: String, state: AddonDashboardState?, onOpenPlan: () -> Unit) = Column(Modifier.padding(horizontal = GROUP_INSET)) {
-    PlanCardPlain(shape = GroupShape) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppleAccountAvatar(size = 60.dp)
-            Spacer(Modifier.width(15.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    name, color = MaterialTheme.colorScheme.onBackground, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.3).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                if (about.isNotBlank()) Text(about.inOrder(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-    if (state?.active == true) {
-        val look = planLook(state.tier)
-        val days = state.daysNow(System.currentTimeMillis() / 1_000)
-        PlanPlate(look, padding = 18.dp, shape = GroupShape, onClick = onOpenPlan) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PlanHeading(state.plan.ifBlank { stringResource(R.string.my_plan) }.inOrder(), look.ink, Modifier.weight(1f))
-                Text("$days ${daysLeftWord(days)}", color = look.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
-            }
-            PlanWave(state.partLeft(days), look.ink, Modifier.padding(top = 10.dp))
-            runsUntil(state)?.let { PlanSaying(it, look.soft, Modifier.padding(top = 10.dp)) }
-        }
-    } else {
-        PlanCardPlain(shape = GroupShape, onClick = onOpenPlan) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    PlanHeading(stringResource(R.string.my_plan))
-                    if (state != null) PlanSaying(stringResource(if (state.expiry > 0) R.string.plan_ended else R.string.plan_none))
-                }
-                Chevron()
-            }
-        }
-    }
-}
-
 /** How the listener's Apple Music stands, in a word; null while nothing is known or no plan runs. */
 @Composable
 internal fun appleWord(state: AddonDashboardState?): String? = when {
