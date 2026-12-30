@@ -47,15 +47,14 @@ import kotlin.math.roundToInt
 internal fun AppearanceSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
+    onAppLanguage: () -> Unit,
 ) {
     val liquidGlassHaptics by AppSettings.liquidGlassHaptics.collectAsStateWithLifecycle()
     val bottomBarLook by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
     val bottomBarTone by AppSettings.bottomBarTone.collectAsStateWithLifecycle()
-    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val motionPrefetchOverCellular by AppSettings.motionPrefetchOverCellular.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassIntensity by AppSettings.liquidGlassIntensity.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
@@ -108,6 +107,9 @@ internal fun AppearanceSettings(
                 onClick = { sheets.showFontSheet = true },
             )
         }
+        appLanguageRow(onAppLanguage)
+        pagePaletteRow()
+        catalogueCountryRow()
     }
     SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Liquid glass") {
         val liquidGlassTitle = stringResource(R.string.liquid_glass)
@@ -261,130 +263,151 @@ internal fun AppearanceSettings(
                 onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
             )
         }
-        val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
-        row(hideStatusBarTitle, "status", "bar", "clock", "immersive", "fullscreen", "player") {
-            SettingsRow(
-                icon = Icons.Rounded.Fullscreen,
-                title = hideStatusBarTitle,
-                subtitle = stringResource(R.string.hide_status_bar_in_player_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = hideStatusBarInPlayer,
-                        onCheckedChange = AppSettings::setHideStatusBarInPlayer,
-                    )
-                },
-                onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
-            )
-        }
-        val motionPrefetchTitle = stringResource(R.string.motion_prefetch_cellular)
-        row(motionPrefetchTitle, "motion", "animated", "artwork", "canvas", "mobile data", "cellular", "prefetch") {
-            SettingsRow(
-                icon = Icons.Rounded.MotionPhotosOff,
-                title = motionPrefetchTitle,
-                subtitle = stringResource(R.string.motion_prefetch_cellular_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = motionPrefetchOverCellular,
-                        onCheckedChange = AppSettings::setMotionPrefetchOverCellular,
-                    )
-                },
-                onClick = { AppSettings.setMotionPrefetchOverCellular(!motionPrefetchOverCellular) },
-            )
-        }
     }
-    PlayerLookSettings(search)
 }
 
-/** How the player and Apple's pages are coloured; under Motion & display (2026-12-27, they had a page of their own). */
+/** Whether the listener has the Appix addon: without it there is no Apple catalogue to colour. */
 @Composable
-private fun PlayerLookSettings(search: SettingsSearch) {
+private fun appleLooksReady(): Boolean {
+    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
+    return member != com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE
+}
+
+@Composable
+private fun SettingsGroupScope.pagePaletteRow() {
+    val looksReady = appleLooksReady()
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val pagePaletteTitle = stringResource(R.string.provider_apple_page_palette)
+    row(pagePaletteTitle, "page", "palette", "colours", "mesh", "apple", "auris") {
+        SettingsRow(
+            icon = Icons.Rounded.Palette,
+            title = pagePaletteTitle,
+            subtitle = stringResource(R.string.provider_apple_page_palette_subtitle),
+            enabled = looksReady,
+            trailing = {
+                SettingsSwitch(
+                    checked = applePagePalette && looksReady,
+                    enabled = looksReady,
+                    onCheckedChange = { wanted ->
+                        AppSettings.setApplePagePalette(wanted)
+                    },
+                )
+            },
+            onClick = {
+                if (looksReady) AppSettings.setApplePagePalette(!applePagePalette)
+            },
+        )
+    }
+}
+
+/** Which country's Apple Music the New, Radio and Search pages show. */
+@Composable
+private fun SettingsGroupScope.catalogueCountryRow() {
+    val looksReady = appleLooksReady()
+    val catalogueStorefront by AppSettings.appleCatalogueStorefront.collectAsStateWithLifecycle()
+    val storefrontTitle = stringResource(R.string.apple_catalogue_storefront)
+    row(storefrontTitle, "storefront", "country", "catalogue", "region", "apple music") {
+        SettingsRow(
+            icon = Icons.Rounded.Language,
+            title = storefrontTitle,
+            subtitle = stringResource(R.string.apple_catalogue_storefront_subtitle),
+            enabled = looksReady,
+            value = if (catalogueStorefront.isBlank()) stringResource(R.string.crossfade_automatic)
+            else com.music.bitchord.ui.components.countryName(catalogueStorefront),
+            onClick = { if (looksReady) com.music.bitchord.ui.components.CatalogueCountryPicker.open = true },
+        )
+    }
+}
+
+/** How the player is coloured. On the page of the player since 2026-12-30: they stood under Appearance, far from its other rows. */
+@Composable
+internal fun SettingsGroupScope.playerColourRows() {
+    val looksReady = appleLooksReady()
     val applePlayerTheme by AppSettings.applePlayerTheme.collectAsStateWithLifecycle()
     val squareCoverClipColours by AppSettings.squareCoverClipColours.collectAsStateWithLifecycle()
-    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
-    // Usable while the listener has the Appix addon; without it there is no Apple catalogue to tint.
-    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
-    val looksReady = member != com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE
-    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = stringResource(R.string.appearance_player)) {
-        val playerThemeTitle = stringResource(R.string.provider_apple_player_theme)
-        row(playerThemeTitle, "player", "theme", "apple", "auris", "colours", "background") {
-            SettingsRow(
-                icon = Icons.Rounded.Palette,
-                title = playerThemeTitle,
-                subtitle = stringResource(R.string.provider_apple_player_theme_subtitle),
-                enabled = looksReady,
-                trailing = {
-                    SettingsSwitch(
-                        checked = applePlayerTheme && looksReady,
-                        enabled = looksReady,
-                        onCheckedChange = { wanted ->
-                            AppSettings.setApplePlayerTheme(wanted)
-                        },
-                    )
-                },
-                onClick = {
-                    if (looksReady) AppSettings.setApplePlayerTheme(!applePlayerTheme)
-                },
-            )
-        }
+    val playerThemeTitle = stringResource(R.string.provider_apple_player_theme)
+    row(playerThemeTitle, "player", "theme", "apple", "auris", "colours", "background") {
+        SettingsRow(
+            icon = Icons.Rounded.Palette,
+            title = playerThemeTitle,
+            subtitle = stringResource(R.string.provider_apple_player_theme_subtitle),
+            enabled = looksReady,
+            trailing = {
+                SettingsSwitch(
+                    checked = applePlayerTheme && looksReady,
+                    enabled = looksReady,
+                    onCheckedChange = { wanted ->
+                        AppSettings.setApplePlayerTheme(wanted)
+                    },
+                )
+            },
+            onClick = {
+                if (looksReady) AppSettings.setApplePlayerTheme(!applePlayerTheme)
+            },
+        )
+    }
+    // Nothing to choose while the player wears Appix's own mesh.
+    val squareColoursReady = looksReady && applePlayerTheme
+    val squareColoursTitle = stringResource(R.string.provider_square_cover_colours)
+    row(squareColoursTitle, "player", "square", "cover", "full screen", "colours", "background", "gradient") {
+        SettingsRow(
+            icon = Icons.Rounded.Palette,
+            title = squareColoursTitle,
+            subtitle = stringResource(R.string.provider_square_cover_colours_subtitle),
+            enabled = squareColoursReady,
+            trailing = {
+                SettingsSwitch(
+                    checked = squareCoverClipColours && squareColoursReady,
+                    enabled = squareColoursReady,
+                    onCheckedChange = { wanted ->
+                        AppSettings.setSquareCoverClipColours(wanted)
+                    },
+                )
+            },
+            onClick = {
+                if (squareColoursReady) AppSettings.setSquareCoverClipColours(!squareCoverClipColours)
+            },
+        )
+    }
+}
 
-        // Nothing to choose while the player wears Appix's own mesh.
-        val squareColoursReady = looksReady && applePlayerTheme
-        val squareColoursTitle = stringResource(R.string.provider_square_cover_colours)
-        row(squareColoursTitle, "player", "square", "cover", "full screen", "colours", "background", "gradient") {
-            SettingsRow(
-                icon = Icons.Rounded.Palette,
-                title = squareColoursTitle,
-                subtitle = stringResource(R.string.provider_square_cover_colours_subtitle),
-                enabled = squareColoursReady,
-                trailing = {
-                    SettingsSwitch(
-                        checked = squareCoverClipColours && squareColoursReady,
-                        enabled = squareColoursReady,
-                        onCheckedChange = { wanted ->
-                            AppSettings.setSquareCoverClipColours(wanted)
-                        },
-                    )
-                },
-                onClick = {
-                    if (squareColoursReady) AppSettings.setSquareCoverClipColours(!squareCoverClipColours)
-                },
-            )
-        }
+@Composable
+internal fun SettingsGroupScope.hideStatusBarRow() {
+    val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
+    val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
+    row(hideStatusBarTitle, "status", "bar", "clock", "immersive", "fullscreen", "player") {
+        SettingsRow(
+            icon = Icons.Rounded.Fullscreen,
+            title = hideStatusBarTitle,
+            subtitle = stringResource(R.string.hide_status_bar_in_player_subtitle),
+            trailing = {
+                SettingsSwitch(
+                    checked = hideStatusBarInPlayer,
+                    onCheckedChange = AppSettings::setHideStatusBarInPlayer,
+                )
+            },
+            onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
+        )
+    }
+}
 
-        val pagePaletteTitle = stringResource(R.string.provider_apple_page_palette)
-        row(pagePaletteTitle, "page", "palette", "colours", "mesh", "apple", "auris") {
-            SettingsRow(
-                icon = Icons.Rounded.Palette,
-                title = pagePaletteTitle,
-                subtitle = stringResource(R.string.provider_apple_page_palette_subtitle),
-                enabled = looksReady,
-                trailing = {
-                    SettingsSwitch(
-                        checked = applePagePalette && looksReady,
-                        enabled = looksReady,
-                        onCheckedChange = { wanted ->
-                            AppSettings.setApplePagePalette(wanted)
-                        },
-                    )
-                },
-                onClick = {
-                    if (looksReady) AppSettings.setApplePagePalette(!applePagePalette)
-                },
-            )
-        }
-        val catalogueStorefront by AppSettings.appleCatalogueStorefront.collectAsStateWithLifecycle()
-        val storefrontTitle = stringResource(R.string.apple_catalogue_storefront)
-        row(storefrontTitle, "storefront", "country", "catalogue", "region", "apple music") {
-            SettingsRow(
-                icon = Icons.Rounded.Language,
-                title = storefrontTitle,
-                subtitle = stringResource(R.string.apple_catalogue_storefront_subtitle),
-                enabled = looksReady,
-                value = if (catalogueStorefront.isBlank()) stringResource(R.string.crossfade_automatic)
-                else com.music.bitchord.ui.components.countryName(catalogueStorefront),
-                onClick = { if (looksReady) com.music.bitchord.ui.components.CatalogueCountryPicker.open = true },
-            )
-        }
+@Composable
+internal fun SettingsGroupScope.motionPrefetchRow() {
+    val motionPrefetchOverCellular by AppSettings.motionPrefetchOverCellular.collectAsStateWithLifecycle()
+    val motionPrefetchTitle = stringResource(R.string.motion_prefetch_cellular)
+    row(motionPrefetchTitle, "motion", "animated", "artwork", "canvas", "mobile data", "cellular", "prefetch") {
+        SettingsRow(
+            icon = Icons.Rounded.MotionPhotosOff,
+            title = motionPrefetchTitle,
+            subtitle = stringResource(R.string.motion_prefetch_cellular_subtitle),
+            trailing = {
+                SettingsSwitch(
+                    checked = motionPrefetchOverCellular,
+                    onCheckedChange = AppSettings::setMotionPrefetchOverCellular,
+                )
+            },
+            onClick = { AppSettings.setMotionPrefetchOverCellular(!motionPrefetchOverCellular) },
+        )
     }
 }
 
@@ -399,7 +422,7 @@ internal fun AppIconSettings(search: SettingsSearch) {
 }
 
 @Composable
-private fun ThemeMode.localizedLabel(): String = stringResource(
+internal fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
         ThemeMode.SYSTEM -> R.string.system
         ThemeMode.LIGHT -> R.string.light

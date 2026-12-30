@@ -89,6 +89,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Stable
 class CoverFlights internal constructor(internal val graphics: GraphicsContext) {
+    /** The words that go along, on the same pages: see [TitleFlights]. */
+    internal val titles = TitleFlights(graphics)
     internal val pages = HashMap<String, FlightPage>()
     internal val under = mutableStateListOf<Flight>()
     internal var touched: Touched? = null
@@ -129,6 +131,7 @@ val LocalFlightPage = staticCompositionLocalOf<FlightPage?> { null }
 /** One page as the covers see it: a tab, or a page over the tabs. */
 @Stable
 class FlightPage internal constructor(internal val key: String, internal val flights: CoverFlights) {
+    internal val titles = TitlePage(flights.titles, parent = null, rest = null)
     internal val covers = LinkedHashSet<FlightNode>()
     internal val names = LinkedHashSet<FlightNode>()
 
@@ -589,7 +592,11 @@ fun Modifier.flightPage(page: FlightPage?): Modifier {
     return onPlaced { at[0] = it }.pointerInput(page, rtl) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            at[0]?.takeIf { it.isAttached }?.let { page.touch(it.localToWindow(down.position).asDrawn(), 76.dp.toPx(), rtl) }
+            at[0]?.takeIf { it.isAttached }?.let {
+                val finger = it.localToWindow(down.position).asDrawn()
+                page.flights.titles.heard(finger)
+                page.touch(finger, 76.dp.toPx(), rtl)
+            }
         }
     }
 }
@@ -600,6 +607,7 @@ fun Modifier.flightPage(page: FlightPage?): Modifier {
 @Composable
 fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
     if (page == null) return
+    TitleFlightOf(page.titles, place, goes)
     page.place = place
     val began = remember(page) { booleanArrayOf(false) }
     SideEffect {
@@ -616,7 +624,12 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
             // The page behind may be built only now, and its cards placed a moment later.
             var tries = 0
             while (!flight.findCard() && tries++ < 6) withFrameNanos { }
-            if (flight.cover == null) page.flights.end(flight)
+            if (flight.cover == null) return@LaunchedEffect page.flights.end(flight)
+            // Tapped again on its way back, the page comes up once more, and its cover is its own again as it stands: it
+            // stayed in the air over the page and did not scroll with it (2026-12-30).
+            snapshotFlow { place() > 0f }.first { it }
+            snapshotFlow { place() == 0f }.first { it }
+            page.flights.end(flight)
             return@LaunchedEffect
         }
         flight.takeHead()
@@ -647,7 +660,11 @@ fun FlightOf(page: FlightPage?, place: () -> Float, goes: Boolean) {
 /** Where the covers fly: over the pages and under the bars. */
 @Composable
 fun CoverFlightLayer(flights: CoverFlights) = Box(
-    Modifier.fillMaxSize().onPlaced { flights.layerAt = it }.drawBehind {
+    Modifier.fillMaxSize().onPlaced {
+        flights.layerAt = it
+        flights.titles.layerAt = it
+    }.drawBehind {
         for (flight in flights.under) with(flight) { draw() }
+        for (flight in flights.titles.under) with(flight) { draw() }
     },
 )

@@ -90,6 +90,35 @@ object VideoSession {
         return player
     }
 
+    /** How much the film that plays loads ahead. */
+    internal var load: FilmLoad? = null
+
+    /** The keys and lists of the film that plays. */
+    @Volatile
+    internal var fairPlay: com.music.bitchord.data.apple.FairPlaySession? = null
+
+    /** [next] goes on where the film is now, in the place of the player there was; see [changeFilm]. */
+    internal fun take(key: String, next: ExoPlayer, behind: FilmBehind) {
+        val was = _active.value ?: return next.release()
+        val old = was.player
+        old.removeListener(turns)
+        behind.load?.let {
+            it.aheadUs = Long.MAX_VALUE
+            load = it
+        }
+        behind.meter?.let { meter = it }
+        behind.fairPlay?.let { fairPlay = it }
+        if (old.playWhenReady) next.play()
+        old.pause()
+        // One decoder at a time may draw on the film's surface.
+        old.clearVideoSurface()
+        buttons?.release()
+        buttons = VideoButtons(next)
+        next.addListener(turns)
+        _active.value = Active(key, next, was.title, was.artist, was.artworkUrl, was.durationMs)
+        Handler(Looper.getMainLooper()).postDelayed(old::release, 200)
+    }
+
     /** The account plays on one device at a time, videos too: see [Turn]. */
     private val turns = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -130,6 +159,7 @@ object VideoSession {
      */
     fun replacing() {
         loaded = null
+        fairPlay = null
         letGo()
         _active.value = null
         _stage.value = Stage.FULL
@@ -161,6 +191,7 @@ object VideoSession {
         val dismiss = onClosed
         onClosed = null
         loaded = null
+        fairPlay = null
         letGo()
         _active.value = null
         _stage.value = Stage.FULL

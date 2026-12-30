@@ -305,6 +305,9 @@ internal object AppleSources {
         AppleCatalogue.tvPlusBrowse(handle.baseUrl).takeIf { it.isSuccess }
             ?: AppleCatalogue.tvPlusHome(handle.baseUrl)
 
+    /** One row of a library list as a card. */
+    fun AppleItem.asCard(handle: Handle): com.music.bitchord.data.model.ShelfItem? = shelfItem(handle.configId)
+
     /** Every film, series and documentary: Apple TV+ and Apple Music's films. */
     suspend fun tvCatalogueSearch(handle: Handle, query: String): Result<AppleTvPlusPage> =
         AppleCatalogue.tvCatalogueSearch(handle.baseUrl, query)

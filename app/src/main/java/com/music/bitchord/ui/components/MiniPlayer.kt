@@ -290,6 +290,9 @@ interface MiniPlayerPull {
 
     /** That finger did something else. */
     fun untouch() {}
+
+    /** A finger came down on the bar, or left it again. */
+    fun finger(down: Boolean) {}
 }
 
 /** How long a finger has to rest on the bar before the player is made ready: a swipe has moved off by then. */
@@ -349,6 +352,9 @@ internal fun Modifier.miniPlayerGestures(
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            val held = currentPull
+            held?.finger(true)
+            try {
             val pointer = down.id
             // Up to the slop: which way this is heading, or nothing at all.
             var start: PointerInputChange? = null
@@ -456,6 +462,9 @@ internal fun Modifier.miniPlayerGestures(
                         stiffness = Spring.StiffnessMediumLow,
                     ),
                 ) { value, _ -> lift.floatValue = value }
+            }
+            } finally {
+                held?.finger(false)
             }
         }
     }.graphicsLayer { translationY = -lift.floatValue }

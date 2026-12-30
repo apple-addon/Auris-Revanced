@@ -213,10 +213,12 @@ fun DiscordScreen(
         }
     }
 
+    SectionPage(SettingsHue.DISCORD) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .sectionLight(SettingsHue.DISCORD.tint)
             .padding(contentPadding),
     ) {
         com.music.bitchord.ui.components.PageTitle(stringResource(R.string.discord))
@@ -405,6 +407,7 @@ fun DiscordScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+    }
     }
 }
 

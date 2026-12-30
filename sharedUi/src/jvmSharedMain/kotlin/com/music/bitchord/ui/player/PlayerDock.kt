@@ -211,6 +211,12 @@ class PlayerDock {
         windowOrigin = origin
         originW = coordinates.size.width
         originH = coordinates.size.height
+        panelUp()
+    }
+
+    /** The panel is laid out over the page. */
+    fun panelUp() {
+        hosted = true
         if (!panelShown) movedSinceShown = false
         panelShown = true
     }
@@ -232,6 +238,30 @@ class PlayerDock {
 
     /** The panel's own opacity: 1, until a landed close fades it off the bar. */
     var panelFade by mutableFloatStateOf(1f)
+
+    /** Whether there is a panel over the page at all, whoever stands for the bar at the moment. */
+    private var hosted = false
+
+    /**
+     * Wanted again after [releasePanel], and before it had left. Being placed is what says that a panel stands, and one that
+     * never went is not placed again: tapped while it faded off the bar it came up unseen, and the page under it went out,
+     * for it was "covered". A black screen until the listener found the player by chance (2026-12-30, user's film).
+     */
+    fun panelStays() {
+        if (!hosted) return
+        panelShown = true
+        movedSinceShown = true
+        panelFade = 1f
+    }
+
+    /** The panel has left the page. */
+    fun panelGone() {
+        hosted = false
+        releasePanel()
+    }
+
+    /** Nothing of the page is to be seen: the player is all the way up, and it is really drawn. */
+    val hidesPage: Boolean get() = attached && panelStands && panelFade >= 1f && openFraction() >= 1f
 
     /** The pill comes back. Called as the panel goes, not after it has. */
     fun releasePanel() {
@@ -371,7 +401,7 @@ class PlayerDock {
     // the bottom but not yet gone — it was a second cover beside the one
     // flying in.
     private val coversMiniArtState = derivedStateOf {
-        attached && (openFraction() > 0f || (panelShown && movedSinceShown))
+        attached && panelStands
     }
 }
 

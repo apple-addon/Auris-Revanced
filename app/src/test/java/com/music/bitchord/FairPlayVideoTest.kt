@@ -273,6 +273,83 @@ class FairPlayVideoTest {
     }
 
     /** Addresses served from memory, each open and close written down with the thread that made it. */
+    @Test
+    fun `a film's list is read once, also by the player that takes over`() {
+        val url = "https://cdn.example/words/audio.m3u8"
+        var opened = 0
+        val body = "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n#EXTINF:6.0,\nseg1.m4s\n".toByteArray()
+        fun line() = object : DataSource {
+            private var at = 0
+            override fun open(dataSpec: DataSpec): Long {
+                opened++
+                at = 0
+                return body.size.toLong()
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (at >= body.size) return -1
+                val count = minOf(length, body.size - at)
+                System.arraycopy(body, at, buffer, offset, count)
+                at += count
+                return count
+            }
+            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) = Unit
+            override fun getUri(): Uri? = null
+            override fun close() = Unit
+        }
+        val first = FairPlaySession(keys = emptyList())
+        val one = readAll(FairPlayDataSource.Factory({ line() }, first).createDataSource(), url)
+        val second = FairPlaySession(keys = emptyList()).apply { share(first) }
+        val other = readAll(FairPlayDataSource.Factory({ line() }, second).createDataSource(), url)
+        assertEquals(1, opened)
+        assertArrayEquals(one, other)
+        assertEquals("its pieces are known to both", keyUri, second.ref("https://cdn.example/words/seg1.m4s")?.keyUri)
+    }
+
+    @Test
+    fun `an init is fetched once and kept for every jump`() {
+        val init = buildInit(crypt = 1, skip = 9, codec = "avc1", kind = "video")
+        var opened = 0
+        fun line() = object : DataSource {
+            private var at = 0
+            override fun open(dataSpec: DataSpec): Long {
+                // The first piece is asked for ahead with every init: only the init itself is counted.
+                if (dataSpec.uri.toString().endsWith("film.mp4")) opened++
+                at = 0
+                return init.size.toLong()
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (at >= init.size) return -1
+                val count = minOf(length, init.size - at)
+                System.arraycopy(init, at, buffer, offset, count)
+                at += count
+                return count
+            }
+            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) = Unit
+            override fun getUri(): Uri? = null
+            override fun close() = Unit
+        }
+        val list = ("#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"$keyUri\",KEYFORMAT=\"com.apple.streamingkeydelivery\"\n" +
+            "#EXT-X-MAP:URI=\"film.mp4\"\n#EXTINF:6.0,\nseg1.m4s\n").toByteArray()
+        fun session() = FairPlaySession(keys = emptyList()).apply { transformPlaylist("https://cdn.example/film/list.m3u8", list) }
+        val first = session()
+        val url = "https://cdn.example/film/film.mp4"
+        val one = readAll(FairPlayDataSource.Factory({ line() }, first).createDataSource(), url)
+        assertArrayEquals(one, readAll(FairPlayDataSource.Factory({ line() }, first).createDataSource(), url))
+        val second = session().apply { share(first) }
+        assertArrayEquals(one, readAll(FairPlayDataSource.Factory({ line() }, second).createDataSource(), url))
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `the inits of a list are found, but never the whole file of a list of byte ranges`() {
+        val session = FairPlaySession(keys = emptyList())
+        val url = "https://cdn.example/film/list.m3u8"
+        val plain = "#EXTM3U\n#EXT-X-MAP:URI=\"a.mp4\"\n#EXTINF:6,\n1.m4s\n#EXT-X-MAP:URI=\"b.mp4\"\n#EXTINF:6,\n2.m4s\n#EXT-X-MAP:URI=\"a.mp4\"\n#EXTINF:6,\n3.m4s\n"
+        assertEquals(listOf("https://cdn.example/film/a.mp4", "https://cdn.example/film/b.mp4"), session.initsOf(url, plain.toByteArray()))
+        val ranged = "#EXTM3U\n#EXT-X-MAP:URI=\"all.mp4\",BYTERANGE=\"900@0\"\n#EXTINF:6,\n#EXT-X-BYTERANGE:5000@900\nall.mp4\n"
+        assertEquals(emptyList<String>(), session.initsOf(url, ranged.toByteArray()))
+    }
+
     /** As Media3's own source is: it refuses to be opened while it is open, also when its opening failed. */
     @Test
     fun `a connection whose opening was called off is closed before the next one`() {

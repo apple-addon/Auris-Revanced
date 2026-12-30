@@ -455,7 +455,7 @@ internal fun PlanList(
             PlanHeading(stringResource(R.string.plans_how_you_pay))
             Spacer(Modifier.height(8.dp))
             val points = if (catalogue.pay == PlanPay.PAYPAL) listOf(R.string.plans_by_paypal, R.string.plans_nothing_renews)
-            else listOf(R.string.plans_by_upi, R.string.plans_upi_india, R.string.plans_nothing_renews)
+            else listOf(R.string.plans_by_upi, R.string.plans_nothing_renews)
             points.forEach { PlanPoint(Icons.Rounded.Check, stringResource(it), MaterialTheme.colorScheme.onBackground, planGreen()) }
         }
     }

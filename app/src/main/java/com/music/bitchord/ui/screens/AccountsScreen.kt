@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.Dp
@@ -168,11 +170,15 @@ internal fun AccountsPage(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .sectionLight(plan?.takeIf { it.active }?.let { planLook(it.tier).plate })
             .padding(contentPadding),
     ) {
         com.music.bitchord.ui.components.PageTitle(stringResource(R.string.accounts))
-        Spacer(Modifier.height(6.dp))
-        AccountHero(name = name, about = about, state = plan, onOpenPlan = onOpenPlan)
+        // The card one came by, without the way to where one is.
+        ListenerCard(
+            name = name, plan = plan, onAccounts = null, onPlan = onOpenPlan, about = about,
+            modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET, top = 6.dp),
+        )
 
         SettingsGroup(topSpacing = 12.dp) {
             AccountLine(
@@ -225,9 +231,9 @@ internal fun AccountsPage(
     }
 }
 
-/** Who is signed in and what they have, at the head of Settings' first page: their pass. */
+/** Who is signed in and what they have, at the head of Settings' first page. */
 @Composable
-internal fun AccountPass(onAccounts: () -> Unit, onPlan: () -> Unit, modifier: Modifier = Modifier, wide: Boolean = false, chosen: PassPart? = null) {
+internal fun AccountCard(onAccounts: () -> Unit, onPlan: () -> Unit, modifier: Modifier = Modifier, wide: Boolean = false, chosen: ListenerPart? = null) {
     val context = LocalContext.current
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
@@ -243,7 +249,7 @@ internal fun AccountPass(onAccounts: () -> Unit, onPlan: () -> Unit, modifier: M
         // before the manifest was ready used to leave the card on its fallback.
         if (hasAppleAddon) AppleFace.refresh(context)
     }
-    MemberPass(
+    ListenerCard(
         name = appleFace?.name?.takeIf { it.isNotBlank() }
             ?: session?.name?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.accounts),
@@ -330,12 +336,15 @@ private fun AccountLine(
     ) {
         leading()
         Spacer(Modifier.width(MARK_GAP))
+        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.titleFrom(words),
+            onTextLayout = words.read,
         )
         Text(
             text = value,

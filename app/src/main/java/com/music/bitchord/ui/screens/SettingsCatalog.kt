@@ -50,11 +50,13 @@ enum class SettingsPage(
     val categories: List<SettingsCategory>,
 ) {
     GENERAL(R.string.settings_category_general, listOf(SettingsCategory.AUDIO, SettingsCategory.DOWNLOADS)),
+    PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK)),
+    /** The player, its words and its cover. They were the lower half of a Playback eight groups long, and of Appearance (2026-12-30). */
+    NOW_PLAYING(R.string.settings_category_now_playing, listOf(SettingsCategory.NOW_PLAYING)),
     APPEARANCE(
         R.string.settings_category_appearance,
         listOf(SettingsCategory.APPEARANCE, SettingsCategory.PERFORMANCE, SettingsCategory.LANGUAGE),
     ),
-    PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK, SettingsCategory.NOW_PLAYING)),
     ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
     ;
 

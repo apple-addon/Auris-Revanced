@@ -50,7 +50,8 @@ fun Modifier.pillPlace(places: PillPlaces, index: Int): Modifier = onPlaced { ch
 fun Modifier.slidingPill(places: PillPlaces, selected: Int, pill: Color, words: Color, corner: Dp): Modifier {
     val at = glides(selected)
     return onPlaced { places.row = it }.drawWithContent {
-        val rect = pillAt(at.value, places.at)
+        // Nothing is chosen: a mix of one's own stood there as "Light" (2026-12-30).
+        val rect = if (selected < 0) null else pillAt(at.value, places.at)
         if (rect == null) {
             drawContent()
             return@drawWithContent

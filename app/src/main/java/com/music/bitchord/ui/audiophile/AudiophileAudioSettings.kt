@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.PhoneInTalk
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.MultilineChart
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
@@ -187,6 +195,8 @@ fun AudiophileAudioSettingsScreen(
     if (uiState.page != AudiophileAudioPage.AUDIO_INFO) underInfo[0] = uiState.page
     @Suppress("NAME_SHADOWING")
     val uiState = if (uiState.page == AudiophileAudioPage.AUDIO_INFO) uiState.copy(page = underInfo[0]) else uiState
+    val names = remember { HashMap<AudiophileAudioPage, String>() }
+    if (uiState.page != AudiophileAudioPage.AUDIO_INFO) names[uiState.page] = title
     val pane = com.music.bitchord.ui.components.LocalSidePane.current
     if (pane != null) {
         val name = audioText(title).takeIf { uiState.page != AudiophileAudioPage.HOME }
@@ -234,9 +244,12 @@ fun AudiophileAudioSettingsScreen(
             },
         ) {
             // Beside the list of Settings the list has both.
+            // The page that goes keeps its own name and its field until it is gone: with the next one's it jumped as it left.
+            val here = LocalShownAudiophilePage.current ?: uiState.page
             if (pane == null) Column {
-                com.music.bitchord.ui.components.PageTitle(audioText(title))
-                com.music.bitchord.ui.components.SearchField(
+                com.music.bitchord.ui.components.PageTitle(audioText(names[here] ?: title))
+                // On its first page alone, as in Settings; what is looked for stays there while it is typed.
+                if (here == AudiophileAudioPage.HOME || searchQuery.isNotEmpty()) com.music.bitchord.ui.components.SearchField(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     onSubmit = {},
@@ -352,8 +365,13 @@ fun AudiophileAudioSettingsScreen(
                     .getOrDefault(uiState.page)
                 val slideTransition = transition
                 val place = slideTransition.pagePlace(motionMode, pageTier) { !pageForward[0] }
+                com.music.bitchord.ui.motion.InnerTitlePage(
+                    place = { place.value },
+                    goes = slideTransition.targetState == androidx.compose.animation.EnterExitState.PostExit && !pageForward[0],
+                    tier = pageTier,
+                ) { titleBox ->
                 Box(
-                    Modifier
+                    titleBox
                         .fillMaxSize()
                         .pageZoom(pageTier, leaving = { slideTransition.targetState != androidx.compose.animation.EnterExitState.Visible }) { place.value }
                         .ignoresEarlyTaps { place.value }
@@ -367,6 +385,7 @@ fun AudiophileAudioSettingsScreen(
                             }
                         },
                 ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalShownAudiophilePage provides shownPage) {
                 pageStates.SaveableStateProvider(shownKey) {
                 when (shownPage) {
                     AudiophileAudioPage.HOME -> AudiophileHomePage(
@@ -449,6 +468,8 @@ fun AudiophileAudioSettingsScreen(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
+                }
+                }
                 }
                 }
                 }
@@ -558,55 +579,63 @@ private fun AudioInfoDialog(
     }
 }
 
+/** The page that is drawn; two are while one opens over the other. */
+private val LocalShownAudiophilePage = androidx.compose.runtime.staticCompositionLocalOf<AudiophileAudioPage?> { null }
+
 @Composable
 internal fun AudiophileHomePage(
     navigation: AudiophileNavigationCallbacks,
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
 ) {
-    // Where the sound goes first, then what changes it, then how songs
-    // join, then the pages nobody opens twice.
+    // The equalizer first: under the outputs it lay behind the small player on a phone (2026-12-30).
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
-        item {
-            AudioSettingsGroupCard(header = "Output") {
-                AudioSettingNavRow(
-                    title = "Audio Outputs",
-                    subtitle = "USB DAC, wired, Bluetooth, speaker and Chromecast, each with its own profile; DSD output",
-                    onClick = navigation.onOpenOutputs,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Bit Perfect",
-                    subtitle = "Bit Perfect mode, 64-bit pipeline, sample rate, DSD",
-                    onClick = navigation.onOpenBitPerfect,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Volume Control (DVC)",
-                    subtitle = "DAC hardware volume, Bluetooth absolute volume, headroom",
-                    onClick = navigation.onOpenDirectVolumeControl,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Resampler & Dither",
-                    subtitle = "Output sample rate, SoX filter, dither",
-                    onClick = navigation.onOpenResampler,
-                    showChevron = false,
-                )
-            }
-        }
         item {
             AudioSettingsGroupCard(header = "Sound") {
                 AudioSettingNavRow(
                     title = "Equalizer",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Equalizer,
                     subtitle = "EQ presets and bands, bass & treble, compressor, reverb, AutoEQ",
                     onClick = onOpenPowerampEq,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Sound Character",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Tune,
                     subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
                     onClick = onOpenHibyMseb,
+                    showChevron = false,
+                )
+            }
+        }
+        item {
+            AudioSettingsGroupCard(header = "Output") {
+                AudioSettingNavRow(
+                    title = "Audio Outputs",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Headphones,
+                    subtitle = "USB DAC, wired, Bluetooth, speaker and Chromecast, each with its own profile; DSD output",
+                    onClick = navigation.onOpenOutputs,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Bit Perfect",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Verified,
+                    subtitle = "Bit Perfect mode, 64-bit pipeline, sample rate, DSD",
+                    onClick = navigation.onOpenBitPerfect,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Volume Control (DVC)",
+                    leadingIcon = androidx.compose.material.icons.Icons.AutoMirrored.Rounded.VolumeUp,
+                    subtitle = "DAC hardware volume, Bluetooth absolute volume, headroom",
+                    onClick = navigation.onOpenDirectVolumeControl,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Resampler & Dither",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.MultilineChart,
+                    subtitle = "Output sample rate, SoX filter, dither",
+                    onClick = navigation.onOpenResampler,
                     showChevron = false,
                 )
             }
@@ -615,6 +644,7 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Playback") {
                 AudioSettingNavRow(
                     title = "Calls & Interruptions",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.PhoneInTalk,
                     subtitle = "Pause or lower the music for calls, notifications and navigation",
                     onClick = navigation.onOpenAudioFocus,
                     showChevron = false,
@@ -625,6 +655,7 @@ internal fun AudiophileHomePage(
             AudioSettingsGroupCard(header = "Info & advanced") {
                 AudioSettingNavRow(
                     title = "Audio Info",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Info,
                     subtitle = "What is playing and how: source, processing and output, live. " +
                         "Also a long-press on the player's quality badge",
                     onClick = navigation.onOpenAudioInfo,
@@ -632,6 +663,7 @@ internal fun AudiophileHomePage(
                 )
                 AudioSettingNavRow(
                     title = "Advanced Tweaks",
+                    leadingIcon = androidx.compose.material.icons.Icons.Rounded.Build,
                     subtitle = "Volume steps, MusicFX, thread priority, preset resets",
                     onClick = navigation.onOpenAdvancedTweaks,
                     showChevron = false,

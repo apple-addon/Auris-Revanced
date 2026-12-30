@@ -3749,13 +3749,17 @@ private fun BitChordApp(
         val navBarScroll = rememberFloatingTabBarScrollConnection()
         // The buttons above get out of the way of what is read, on every page alike.
         val topBarScroll = com.music.bitchord.ui.components.rememberTopBarScroll()
+        // Apple TV+'s own pages open over a list scrolled down: not told of them, the new one had no way back to see.
+        val tvPlusPage = com.music.bitchord.ui.screens.openTvPlusPage()
         // Another page: the bar is whole again, unless the page is one left scrolled
         // down. Folded in Settings, it stayed folded over a Home that stood at its top.
         LaunchedEffect(
             nav.selectedTab, nav.showSettings, nav.settingsCategory, nav.settingsSubScreen, nav.showAccounts, nav.showReplay, nav.showListenTogether, detail?.browseId,
+            tvPlusPage,
         ) {
             val deep = when {
                 nav.showSettings || nav.showAccounts || nav.showReplay || nav.showListenTogether -> false
+                detail?.browseId == "apple:tvplus" && tvPlusPage != null -> false
                 detail != null -> detailScrolled
                 else -> scrolled
             }
@@ -4706,7 +4710,7 @@ private fun BitChordApp(
         // page's draw it invalidated the page root on each of them. The flag
         // only flips twice per open or close.
         val pageHiddenByPlayer by remember(pageCoveredByPlayer, playerDock) {
-            derivedStateOf { pageCoveredByPlayer && playerDock.attached && playerDock.openFraction() >= 1f }
+            derivedStateOf { pageCoveredByPlayer && playerDock.hidesPage }
         }
         // The menu's rows answer as the bar's tabs do; said where that is worked out, further down.
         val menuDoes = remember { com.music.bitchord.ui.bigscreen.MenuDoings() }
@@ -5031,13 +5035,18 @@ private fun BitChordApp(
                 val settingsHead = com.music.bitchord.ui.screens.SettingsHeadScroll.state
                     .takeIf { settingsRootKey == "settings" && nav.settingsCategory == null }
                 // The lists of Library pass under nothing: their name and field stand still over them.
-                val stillHead = detail?.browseId?.startsWith("apple:library:") == true && !overlayOverTabs(nav, sheets)
+                // Radio, Saved Videos, Extras and Apple TV+ do scroll: nothing lies over their name while it stands at the top.
+                val placeList = detail?.browseId?.takeIf {
+                    !overlayOverTabs(nav, sheets) && com.music.bitchord.ui.screens.scrollsItsName(it)
+                }?.let { detailListStates.forPage(it) }
+                val stillHead = placeList == null && detail?.browseId?.startsWith("apple:library:") == true &&
+                    !overlayOverTabs(nav, sheets)
                 val nameOnTop = when (settingsRootKey) {
                     "replay" -> replayListState
                     "history" -> historyListState
                     else -> null
                 }
-                val topFade by remember(
+                val topFadeState = remember(
                     nameOnTop,
                     artistListState,
                     bigPageList,
@@ -5048,9 +5057,19 @@ private fun BitChordApp(
                     searchPageAtTop,
                     roomArtworkPage,
                     stillHead,
+                    placeList,
                     currentListState,
                 ) {
                     derivedStateOf {
+                        if (placeList != null) {
+                            if (placeList.firstVisibleItemIndex > 0) return@derivedStateOf 1f
+                            val first = placeList.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size?.toFloat() ?: 0f
+                            val gone = placeList.firstVisibleItemScrollOffset
+                            // Under a picture as high as the window it comes when the picture is nearly gone.
+                            return@derivedStateOf if (first > 4 * tabFadeRampPx) {
+                                ((gone - first * TOP_FADE_START) / (first * TOP_FADE_RAMP)).coerceIn(0f, 1f)
+                            } else (gone / tabFadeRampPx).coerceIn(0f, 1f)
+                        }
                         if (searchPageAtTop || roomArtworkPage || twoLists || lowSettings || stillHead) return@derivedStateOf 0f
                         if (settingsHead != null) return@derivedStateOf (settingsHead.value / tabFadeRampPx).coerceIn(0f, 1f)
                         if (nameOnTop != null) {
@@ -5080,11 +5099,14 @@ private fun BitChordApp(
                 }
                 // Another page's shade comes and goes with the page: taken away at once, it laid bare what the page before
                 // had scrolled under the clock, for as long as that page was still seen. Under a finger it follows the list.
-                val topFadeOf = listOf(settingsRootKey, nav.selectedTab, settingsHead != null)
-                val topFadeAlpha = remember { androidx.compose.animation.core.Animatable(topFade) }
+                // The rule itself changes with the page as well: the one of the page before stayed on, and shaded the name of
+                // Apple TV+ (2026-12-30).
+                val topFadeNow by androidx.compose.runtime.rememberUpdatedState(topFadeState)
+                val topFadeOf = listOf(settingsRootKey, nav.selectedTab, settingsHead != null, detail?.stackKey())
+                val topFadeAlpha = remember { androidx.compose.animation.core.Animatable(topFadeState.value) }
                 LaunchedEffect(topFadeOf) {
-                    topFadeAlpha.animateTo(topFade, androidx.compose.animation.core.tween(if (reducePlayerMotion) 0 else 150))
-                    androidx.compose.runtime.snapshotFlow { topFade }.collect { topFadeAlpha.snapTo(it) }
+                    topFadeAlpha.animateTo(topFadeNow.value, androidx.compose.animation.core.tween(if (reducePlayerMotion) 0 else 150))
+                    androidx.compose.runtime.snapshotFlow { topFadeNow.value }.collect { topFadeAlpha.snapTo(it) }
                 }
                 BottomFadeScrim(
                     pageColor = chromePageColor,
@@ -5207,7 +5229,10 @@ private fun BitChordApp(
                             nav.showSettings -> ({ nav.showSettings = false })
                             nav.showReplay -> ({ nav.showReplay = false })
                             sheets.detailActiveShelf != null -> ({ sheets.detailActiveShelf = null })
-                            detail != null -> ({ viewModel.closeDetail(); Unit })
+                            // Inside Apple TV+ first back to the page this one was opened from.
+                            detail != null -> ({
+                                if (detail.browseId != "apple:tvplus" || !com.music.bitchord.ui.screens.backInTvPlus()) viewModel.closeDetail()
+                            })
                             selectedMoodGenreState.value != null -> ({ viewModel.closeMoodGenre(); Unit })
                             else -> null
                         },
@@ -6538,9 +6563,10 @@ private fun RootPage(
                     // categories: bottom bar, mini player and the app's own
                     // header stay (2026-12-22, user). It was a full-screen
                     // window of its own with its own bar, search and close.
+                    com.music.bitchord.ui.motion.InnerTitlePage(place = { hubPlace.value }, goes = hubSub == null, tier = hubTier) { titleBox ->
                     Box(Modifier.fillMaxSize()) {
                         Surface(
-                            modifier = Modifier
+                            modifier = titleBox
                                 .fillMaxSize()
                                 .pageZoom(
                                     hubTier,
@@ -6571,6 +6597,7 @@ private fun RootPage(
                                 },
                             ) }
                         }
+                    }
                     }
                 }
                 if (sub?.startsWith("reference:") == true) {
@@ -6613,7 +6640,6 @@ private fun RootPage(
                     nav.showAccounts = true
                 }
             },
-            onOpenMessages = { nav.turnTo(sheets) { nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.MESSAGE + com.music.bitchord.ui.screens.SupportPages.FROM_TOP } },
             onShowUpdate = { sheets.showUpdateDialog = true },
             category = nav.settingsCategory,
             onOpenCategory = { nav.turnTo(sheets) { nav.settingsCategory = it } },
@@ -6805,6 +6831,8 @@ private fun RootPage(
                 },
                 listState = pageDetailListState,
                 contentPadding = listPadding,
+                stage = rememberTvStageDoings(viewModel),
+                watching = rememberTvWatching(viewModel),
                 onItemLongPress = { item ->
                     val prefix = if (item.kind == "show") {
                         com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX
@@ -6834,20 +6862,13 @@ private fun RootPage(
                 contentPadding = listPadding,
             )
         } else if (page.browseId == com.music.bitchord.ui.SAVED_VIDEOS_HOME_ID) {
-            // Library > Movies and videos: one row per kind, with how many
-            // of each are saved; each opens its own page.
-            val saved by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
-            val counts = saved.groupingBy { com.music.bitchord.ui.savedVideoKind(it) }.eachCount()
-            com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
+            com.music.bitchord.ui.screens.SavedVideosPage(
                 title = com.music.bitchord.ui.uiText("Saved Videos"),
-                rows = com.music.bitchord.ui.SavedVideoKind.entries.map { kind ->
-                    com.music.bitchord.ui.screens.AppleLibrarySubcategory(
-                        id = "saved_videos:${kind.key}",
-                        label = com.music.bitchord.ui.uiText(kind.label),
-                        trailing = counts[kind]?.toString(),
-                    )
-                },
-                onCategoryClick = viewModel::openAppleLibrary,
+                saved = AppSettings.appleSavedVideos.collectAsStateWithLifecycle().value,
+                onKind = { viewModel.openAppleLibrary("saved_videos:${it.key}") },
+                onItem = { openFromTvList(it, sheets, viewModel) },
+                onHold = pageActions.onBrowseLongPress,
+                onExplore = { viewModel.openAppleLibrary("extras") },
                 listState = pageDetailListState,
                 contentPadding = listPadding,
             )
@@ -6926,6 +6947,7 @@ private fun RootPage(
             onShuffle = { songs ->
                 pageActions.playBrowsePageShuffled(page, songs)
             },
+            liveStations = rememberLiveStationCards(viewModel, page.browseId),
             onSectionItemClick = { item ->
                 val externalUrl = item.externalUrl
                 val browseId = item.browseId
@@ -8044,6 +8066,7 @@ private fun RootOverlays(
             com.music.bitchord.data.apple.AppleCatalogue.tvMovie(handle.baseUrl, id).onSuccess { value = it }
         }
         AppleMovieSheet(
+            begun = rememberTvWatching(viewModel).titles.any { it.positionMs > 0L && movie.browseId?.endsWith(it.id) == true },
             detail = movieDetail,
             onPlayExtra = { viewModel.loadAppleTvPlayback(kind = "movie", contentId = it) },
             onOpenList = { sheets.tvList = it },
@@ -8079,7 +8102,7 @@ private fun RootOverlays(
                 // The film's page stays under its video: folding the video
                 // down comes back here, with the video in the bar.
                 if (contentId.isNotBlank()) {
-                    viewModel.loadAppleTvPlayback(kind = "movie", contentId = contentId)
+                    viewModel.playAppleTv(kind = "movie", contentId = contentId)
                 }
             },
         )
@@ -8184,7 +8207,7 @@ private fun RootOverlays(
             state = showState,
             onDismiss = viewModel::dismissAppleTvShow,
             onPlayEpisode = { episode ->
-                viewModel.loadAppleTvPlayback(kind = "episode", contentId = episode.id)
+                viewModel.playAppleTv(kind = "episode", contentId = episode.id)
             },
         )
     }
@@ -8199,8 +8222,8 @@ private fun RootOverlays(
             onDismiss = viewModel::dismissAppleTvPlayback,
             onLicenceRefused = viewModel::retryAppleTvPlaybackInSd,
             onTooHeavy = viewModel::lighterAppleTvPlayback,
-            onChangeFormat = viewModel::switchAppleTvFormat,
-            onOtherSize = viewModel::resizeAppleTvPlayback,
+            onOther = viewModel::otherAppleTvPlayback,
+            onChanged = viewModel::changedAppleTvPlayback,
             onAgain = viewModel::reloadAppleTvPlayback,
         )
     }
@@ -10621,6 +10644,86 @@ internal fun radioShelfItem(song: Song): ShelfItem? {
 }
 
 
+/** The first films of one of Apple Music's own lists, as they were last read; asked for only when they never were. */
+@Composable
+private fun rememberFirstFilms(collection: String): List<ShelfItem>? =
+    androidx.compose.runtime.produceState<List<ShelfItem>?>(null, collection) {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle()
+        if (handle == null) {
+            value = emptyList()
+            return@produceState
+        }
+        fun first(items: List<com.music.bitchord.data.apple.AppleItem>) = items.take(20)
+            .mapNotNull { with(com.music.bitchord.data.apple.AppleSources) { it.asCard(handle) } }.distinctBy { it.browseId }.take(14)
+        val kept = com.music.bitchord.data.apple.AppleCatalogue.keptLibrary(handle.baseUrl, collection, 100)?.tracks.orEmpty()
+        value = if (kept.isNotEmpty()) first(kept) else {
+            com.music.bitchord.data.apple.AppleSources.library(handle, collection, limit = 100).getOrNull().orEmpty().let(::first)
+        }
+    }.value
+
+/** Play and Add on the picture over Apple TV+. */
+@Composable
+private fun rememberTvStageDoings(viewModel: MainViewModel): com.music.bitchord.ui.screens.TvStageDoings {
+    val saved by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
+    val ids = remember(saved) { saved.mapNotNullTo(HashSet()) { it.browseId } }
+    fun place(item: com.music.bitchord.data.apple.AppleTvPlusItem) = item.id.let {
+        if (item.kind == "show") com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + it
+        else com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX + it
+    }
+    return remember(ids) {
+        com.music.bitchord.ui.screens.TvStageDoings(
+            isSaved = { place(it) in ids },
+            onSave = { item ->
+                AppSettings.toggleAppleSavedVideo(
+                    ShelfItem(
+                        title = item.title,
+                        subtitle = item.subtitle.ifBlank { item.genre },
+                        thumbnailUrl = item.wideArtworkURL ?: item.heroWideURL ?: item.artworkURL,
+                        videoId = null,
+                        browseId = place(item),
+                        description = item.description,
+                    ),
+                )
+            },
+            onPlay = viewModel::playAppleTvTitle,
+        )
+    }
+}
+
+/** What was begun on this phone and not seen to its end. */
+@Composable
+private fun rememberTvWatching(viewModel: MainViewModel): com.music.bitchord.ui.screens.TvWatching {
+    val context = LocalContext.current
+    val titles by remember(context) { com.music.bitchord.data.apple.Watching.titles(context) }.collectAsStateWithLifecycle()
+    return remember(titles) {
+        com.music.bitchord.ui.screens.TvWatching(
+            titles = titles,
+            onGoOn = viewModel::goOnWatching,
+            onForget = { com.music.bitchord.data.apple.Watching.forget(context, it.id) },
+        )
+    }
+}
+
+/** Apple's live stations as cards, for a Radio place with nothing starred yet. */
+@Composable
+private fun rememberLiveStationCards(viewModel: MainViewModel, browseId: String): List<ShelfItem> {
+    if (browseId != "apple:library:radio") return emptyList()
+    val stations by viewModel.appleLiveStations.collectAsStateWithLifecycle()
+    return remember(stations) {
+        stations.filter { it.isLive }.take(12).map { station ->
+            ShelfItem(
+                title = station.name,
+                subtitle = station.provider ?: station.subtitle.orEmpty(),
+                thumbnailUrl = station.artworkUrl,
+                videoId = null,
+                browseId = null,
+                stationId = station.id,
+                isLive = true,
+            )
+        }
+    }
+}
+
 /**
  * Library > Apple TV+: its four ways into the catalogue, and a search that
  * finds any film, series or documentary (Apple TV+ and Apple Music's own
@@ -10656,15 +10759,20 @@ private fun AppleTvLibraryPage(
             )
         }
     }
-    com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
+    LaunchedEffect(Unit) { viewModel.loadAppleTvPlusHome() }
+    val tvPlus by viewModel.appleTvPlusHome.collectAsStateWithLifecycle()
+    com.music.bitchord.ui.screens.ExtrasPage(
         title = com.music.bitchord.ui.uiText("Extras"),
+        tvPlus = (tvPlus as? UiState.Success)?.data,
         rows = listOf(
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tvplus", "Apple TV+"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", com.music.bitchord.ui.uiText("Movies")),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", com.music.bitchord.ui.uiText("Documentaries")),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", com.music.bitchord.ui.uiText("TV Shows")),
+            com.music.bitchord.ui.screens.ExtrasRow("movies", com.music.bitchord.ui.uiText("Movies"), rememberFirstFilms("movies")),
+            com.music.bitchord.ui.screens.ExtrasRow(
+                "documentaries", com.music.bitchord.ui.uiText("Documentaries"), rememberFirstFilms("documentaries"),
+            ),
         ),
-        onCategoryClick = viewModel::openAppleLibrary,
+        onOpen = viewModel::openAppleLibrary,
+        onTitle = openTvTitle,
+        onFilm = onOpenMovie,
         listState = listState,
         contentPadding = contentPadding,
         searchBar = {

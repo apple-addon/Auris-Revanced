@@ -188,7 +188,7 @@ private fun Review(order: PlanOrder, busy: Boolean, refused: String?, actions: P
         PlanHeading(stringResource(R.string.plans_how_you_pay))
         Spacer(Modifier.height(8.dp))
         val points = if (paypal) listOf(R.string.pay_step_paypal, R.string.plans_nothing_renews)
-        else listOf(R.string.pay_step_qr, R.string.pay_step_paise, R.string.plans_upi_india, R.string.plans_nothing_renews)
+        else listOf(R.string.pay_step_qr, R.string.pay_step_paise, R.string.plans_nothing_renews)
         points.forEach { PlanPoint(Icons.Rounded.Check, stringResource(it), MaterialTheme.colorScheme.onBackground, planGreen()) }
     }
     refused?.takeIf { it.isNotBlank() }?.let {

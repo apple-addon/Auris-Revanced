@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.screens.havePosters
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.text.style.TextDirection
 import com.music.bitchord.ui.inLine
@@ -85,6 +87,8 @@ fun AppleMovieSheet(
     /** Whether the title is in Library's Movies and videos. */
     isSaved: Boolean = false,
     onToggleSaved: (() -> Unit)? = null,
+    /** It was begun on this phone, and Play goes on there. */
+    begun: Boolean = false,
     /** An Apple TV film's own page (cast, related…); null until it loads, or for a music film. */
     detail: com.music.bitchord.data.apple.AppleTvMovieDetail? = null,
     /** A related show or film was tapped. */
@@ -110,15 +114,21 @@ fun AppleMovieSheet(
                     .verticalScroll(androidx.compose.runtime.key(item.browseId) { rememberScrollState() })
                     .padding(bottom = 32.dp),
             ) {
-                TitleHero(artworkUrl = item.thumbnailUrl, title = item.title, onDismiss = onDismiss)
-                TitleHeading(
+                val length = detail?.let { runtimeText(it.durationMs) }.orEmpty()
+                TitleTop(
+                    id = item.browseId.orEmpty().removePrefix(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX),
                     title = item.title,
-                    info = detail?.let { titleInfoLine(it, extra = runtimeText(it.durationMs)) }
-                        ?.takeIf { it.isNotBlank() } ?: item.subtitle,
+                    artworkUrl = item.thumbnailUrl,
+                    detail = detail,
+                    info = detail?.let { titleInfoLine(it, extra = length) }?.takeIf { it.isNotBlank() } ?: item.subtitle,
+                    length = length,
+                    onDismiss = onDismiss,
+                    onPlay = onPlay,
+                    playText = uiText(if (begun) "Resume" else "Play"),
+                    isSaved = isSaved,
+                    onToggleSaved = onToggleSaved,
+                    about = detail?.description?.takeIf { it.isNotBlank() } ?: item.description,
                 )
-                TitleBadges(detail)
-                TitleActions(onPlay = onPlay, isSaved = isSaved, onToggleSaved = onToggleSaved)
-                TitleAbout(detail?.description?.takeIf { it.isNotBlank() } ?: item.description)
                 TitleExtraRows(detail, onPlayExtra)
                 TitleCastRow(detail?.people.orEmpty(), onOpenList)
                 TitleRelatedRow(detail?.related.orEmpty(), onOpenRelated)
@@ -355,7 +365,12 @@ internal fun TitleHeading(title: String, info: String) {
 
 /** Play, and Add to Library / In Library. */
 @Composable
-internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved: (() -> Unit)?) {
+internal fun TitleActions(
+    onPlay: (() -> Unit)?,
+    isSaved: Boolean,
+    onToggleSaved: (() -> Unit)?,
+    playText: String = uiText("Play"),
+) {
     if (onPlay == null && onToggleSaved == null) return
     // Large text needs the second one a line of its own.
     FlowRow(
@@ -366,7 +381,7 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
         onPlay?.let { play ->
             Box(
                 modifier = Modifier
-                    .width(160.dp)
+                    .widthIn(min = 160.dp)
                     .height(48.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White)
@@ -384,7 +399,7 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = uiText("Play"),
+                        text = playText,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
@@ -458,12 +473,12 @@ internal fun TitleCastRow(
         TitleSectionTitle(uiText("Cast & Crew"))
         LazyRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(people, key = { it.id.ifBlank { it.name } + it.role }) { person ->
                 Column(
                     Modifier
-                        .width(92.dp)
+                        .width(97.dp)
                         .clickable(enabled = person.id.startsWith("umc.cpc.")) {
                             onOpenList(TvListTarget.Person(person.id, person.name, person.imageURL))
                         },
@@ -471,7 +486,7 @@ internal fun TitleCastRow(
                 ) {
                     Box(
                         Modifier
-                            .size(84.dp)
+                            .size(97.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
@@ -530,7 +545,12 @@ internal fun TitleRelatedRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(related, key = { it.kind + it.id }) { title ->
+            if (related.havePosters()) items(related, key = { it.kind + it.id }) { title ->
+                com.music.bitchord.ui.screens.TvPoster(
+                    title, onClick = { onOpen?.invoke(title) }, onLongClick = null,
+                    modifier = Modifier.width(com.music.bitchord.ui.screens.TvLook.poster(windowWidth())),
+                )
+            } else items(related, key = { it.kind + it.id }) { title ->
                 Column(
                     Modifier
                         .width(240.dp)
@@ -617,37 +637,39 @@ internal fun TitleExtraRows(
 ) {
     detail?.extras.orEmpty().forEach { row ->
         Column {
-            TitleSectionTitle(row.title)
+            TitleSectionTitle(uiText(row.title))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(row.items, key = { it.id }) { clip ->
-                    Column(Modifier.width(240.dp).clickable { onPlay(clip.id) }) {
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier.width(234.dp).height(166.dp).clip(shape).background(Color.White.copy(alpha = 0.10f))
+                            .thumbnailBorder(shape).clickable { onPlay(clip.id) },
+                    ) {
                         AsyncImage(
-                            model = clip.artworkURL,
-                            contentDescription = clip.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.10f)),
+                            model = clip.artworkURL, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            clip.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(0.42f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
+                            ),
                         )
-                        Text(
-                            clipLength(clip.durationMs),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.6f),
-                        )
+                        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(
+                                clip.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White.copy(alpha = 0.86f), modifier = Modifier.size(16.dp))
+                                Text(
+                                    clipLength(clip.durationMs), color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp,
+                                    modifier = Modifier.padding(start = 4.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }

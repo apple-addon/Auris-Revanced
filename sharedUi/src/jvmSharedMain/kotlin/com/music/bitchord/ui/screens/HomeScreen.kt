@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.rememberTitleWords
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import com.music.bitchord.ui.components.contextClick
@@ -1167,12 +1169,15 @@ internal fun SectionHeader(
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
+            val words = rememberTitleWords()
             Text(
                 text = displayTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.titleFrom(words),
+                onTextLayout = words.read,
             )
             if (displaySubtitle.isNotBlank()) {
                 Text(

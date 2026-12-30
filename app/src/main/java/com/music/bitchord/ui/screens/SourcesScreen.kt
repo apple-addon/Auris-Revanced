@@ -202,10 +202,12 @@ fun SourcesScreen(
     // invisible to it.
     val anyLosslessSource = configs.any { it.enabled && it.isComplete && it.kind.canServeLossless }
 
+    SectionPage(SettingsHue.GENERAL) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .sectionLight(SettingsHue.GENERAL.tint)
             .padding(contentPadding),
     ) {
         com.music.bitchord.ui.components.PageTitle(stringResource(R.string.source))
@@ -375,6 +377,7 @@ fun SourcesScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
     }
 
 }

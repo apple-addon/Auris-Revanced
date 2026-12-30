@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.Movie
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.titleHead
+import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.layout.wrapContentHeight
 import com.music.bitchord.ui.motion.flightRest
 import com.music.bitchord.ui.motion.flightCover
@@ -471,6 +475,8 @@ fun DetailScreen(
     onPlaylistProvider: ((String) -> Unit)? = null,
     /** A library category's Play / Shuffle: (collection, shuffle). */
     onPlayLibraryCollection: ((String, Boolean) -> Unit)? = null,
+    /** Library › Radio with nothing starred yet shows these. */
+    liveStations: List<ShelfItem> = emptyList(),
 ) {
     val destination = page.editorialDestination
     if (activeShelf == null && isAppleRoomGrid(page)) {
@@ -501,6 +507,10 @@ fun DetailScreen(
     }
     val appleLibraryCollection = page.browseId.removePrefix("apple:library:")
         .takeIf { it != page.browseId }
+    if (appleLibraryCollection == "radio") {
+        RadioPlacePage(page, liveStations, onSectionItemClick, onSectionItemLongPress, listState, contentPadding, modifier)
+        return
+    }
     if (appleLibraryCollection != null && appleLibraryCollection != "songs") {
         AppleLibraryShelfCategory(
             page = page,
@@ -2076,6 +2086,8 @@ internal object AppleLibrarySortState {
 
 /** The orders a library category offers; empty where Apple offers none. */
 internal fun appleLibrarySortOptions(collection: String): List<AppleLibraryShelfSort> = when (collection) {
+    // Saved Videos itself has a row for each kind; the kinds are sorted on their own pages.
+    "tv_and_movies" -> emptyList()
     "playlists", "local" -> listOfNotNull(
         AppleLibraryShelfSort.MINE.takeIf {
             collection == "playlists" && AppSettings.applePlaylistOrder.value.isNotEmpty()
@@ -2088,7 +2100,7 @@ internal fun appleLibrarySortOptions(collection: String): List<AppleLibraryShelf
     // director, a show's studio/network. That is the field the ARTIST sort and
     // the search box use, so both belong on these pages.
     "albums", "tv-shows", "movies", "documentaries", "concerts",
-    "tv-and-movies", "tv_and_movies", "music_videos", "music-videos" -> listOf(
+    "tv-and-movies", "music_videos", "music-videos" -> listOf(
         AppleLibraryShelfSort.DEFAULT,
         AppleLibraryShelfSort.TITLE,
         AppleLibraryShelfSort.RECENTLY_ADDED,
@@ -2251,6 +2263,7 @@ internal fun AppleLibraryCategoryTitle(
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge.copy(
@@ -2260,7 +2273,8 @@ internal fun AppleLibraryCategoryTitle(
             ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = if (low) 1 else Int.MAX_VALUE,
-            modifier = if (low && field != null) Modifier else Modifier.weight(1f),
+            modifier = (if (low && field != null) Modifier else Modifier.weight(1f)).titleHead(words),
+            onTextLayout = words.read,
         )
         if (low && field != null) field(Modifier.padding(horizontal = 18.dp).weight(1f).height(40.dp))
         val providerName = PLAYLIST_PROVIDERS.firstOrNull { it.first == playlistProvider }?.second
@@ -2312,7 +2326,7 @@ internal fun AppleLibraryCategoryTitle(
 }
 
 /** A start padding read as it is laid out: the button of the side menu comes and goes with the menu, step by step. */
-private fun Modifier.startsAfter(room: () -> Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.startsAfter(room: () -> Dp): Modifier = layout { measurable, constraints ->
     val start = room().roundToPx().coerceIn(0, constraints.maxWidth)
     val row = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - start))
     layout(constraints.maxWidth, row.height) { row.placeRelative(start, 0) }
@@ -2417,13 +2431,14 @@ private fun AppleLibraryPill(
 private fun AppleLibraryAlbumRow(
     row: List<ShelfItem>,
     columns: Int,
+    margin: androidx.compose.ui.unit.Dp = 16.dp,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            .padding(start = margin, end = margin, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         row.forEach { item ->
@@ -2561,6 +2576,9 @@ private fun AppleLibraryPosterCard(
     }
 }
 
+/** So many folders or saved films, and there is a field to search them. */
+private const val SEARCHED_FROM = 9
+
 @Composable
 private fun AppleLibraryShelfCategory(
     page: DetailPage,
@@ -2627,19 +2645,22 @@ private fun AppleLibraryShelfCategory(
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     val low = com.music.bitchord.ui.components.headInOneRow()
     // They stay; only the list under them scrolls, as in Apple's library.
+    // A handful of folders or saved films is seen at a glance: a field to search them only pushed them down.
+    val few = (collection == "local" || collection.startsWith("saved_videos")) && rawItems.size < SEARCHED_FROM
     AppleLibraryCategoryTitle(
         title = page.title,
         onAdd = onAdd,
         playlistProvider = collection,
         onPlaylistProvider = onPlaylistProvider,
-    ) { place ->
-        AppleLibrarySearchField(
-            query = query,
-            onQueryChange = { query = it },
-            hint = stringResource(R.string.apple_library_search_in, page.title),
-            modifier = place,
-        )
-    }
+        field = if (few) null else { place ->
+            AppleLibrarySearchField(
+                query = query,
+                onQueryChange = { query = it },
+                hint = stringResource(R.string.apple_library_search_in, page.title),
+                modifier = place,
+            )
+        },
+    )
     LazyColumn(
         state = listState,
         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -2656,7 +2677,9 @@ private fun AppleLibraryShelfCategory(
         when (val state = page.songs) {
             is UiState.Loading -> detailSkeleton(false)
             is UiState.Error -> item(key = "apple-library-category:error") {
-                MessageState(state.message)
+                if (collection.startsWith("saved_videos")) PlaceEmpty(
+                    Icons.Rounded.Movie, VideoTint, uiText("Films, shows and videos you add to your library appear here."),
+                ) else MessageState(state.message)
             }
             is UiState.Success -> {
                 if (rawItems.isNotEmpty() && items.isEmpty()) {
@@ -2664,7 +2687,16 @@ private fun AppleLibraryShelfCategory(
                         MessageState(stringResource(R.string.nothing_matches, query))
                     }
                 }
-                if (collection == "albums") {
+                if (collection == "local" && arranging == null) {
+                    // Folders and playlists of the phone by their covers, as Albums has them.
+                    item(key = "apple-library-category:places-top") { Spacer(Modifier.height(16.dp)) }
+                    itemsIndexed(
+                        items = items.chunked(covers),
+                        key = { index, row -> "apple-library-category:places:$index:${row.first().browseId}" },
+                    ) { _, row ->
+                        AppleLibraryAlbumRow(row, covers, margin = PAGE_GUTTER, onItemClick = onItemClick, onItemLongPress = onItemLongPress)
+                    }
+                } else if (collection == "albums") {
                     item(key = "apple-library-category:grid-top") { Spacer(Modifier.height(if (low) 18.dp else 32.dp)) }
                     itemsIndexed(
                         items = items.chunked(covers),
@@ -5222,11 +5254,13 @@ private fun SectionHeading(
         horizontalArrangement = if (chevron) Arrangement.Start else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = false).titleFrom(words),
+            onTextLayout = words.read,
         )
         if (onShowAll != null && chevron) {
             Icon(
@@ -5820,6 +5854,7 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             .height(com.music.bitchord.ui.components.TopBarContentHeight),
         contentAlignment = Alignment.Center,
     ) {
+        val words = rememberTitleWords()
         Text(
             text = com.music.bitchord.ui.components.appleTitle(title),
             color = color,
@@ -5827,7 +5862,8 @@ private fun OpenedShelfTitle(title: String, color: Color) {
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 104.dp),
+            modifier = Modifier.padding(horizontal = 104.dp).titleHead(words),
+            onTextLayout = words.read,
         )
     }
 }

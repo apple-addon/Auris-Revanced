@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.motion.titleFrom
+import com.music.bitchord.ui.motion.rememberTitleWords
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import com.music.bitchord.ui.components.slidingPill
@@ -138,7 +140,6 @@ fun SettingsScreen(
     /** The profile card at the top of the index. */
     onOpenAccounts: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
-    onOpenMessages: () -> Unit = {},
     /** The card of the newer version, once one was found by hand. */
     onShowUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -174,7 +175,6 @@ fun SettingsScreen(
             contentPadding = contentPadding,
             onOpenAccounts = onOpenAccounts,
             onOpenPlan = onOpenPlan,
-            onOpenMessages = onOpenMessages,
             onShowUpdate = onShowUpdate,
             modifier = modifier,
             category = category,
@@ -208,7 +208,6 @@ fun SettingsScreen(
                 onSupport = onSupport,
                 onOpenAccounts = onOpenAccounts,
                 onOpenPlan = onOpenPlan,
-                onOpenMessages = onOpenMessages,
                 onShowUpdate = onShowUpdate,
                 onOpenCategory = onOpenCategory,
                 categoryBack = categoryBack,
@@ -238,7 +237,6 @@ fun SettingsScreen(
                     onSupport = onSupport,
                     onOpenAccounts = onOpenAccounts,
                     onOpenPlan = onOpenPlan,
-                    onOpenMessages = onOpenMessages,
                     onShowUpdate = onShowUpdate,
                     onOpenCategory = onOpenCategory,
                     categoryBack = null,
@@ -276,7 +274,6 @@ class SettingsBeside(
         const val SUPPORT = "support"
         const val ACCOUNTS = "accounts"
         const val PLAN = "plan"
-        const val MESSAGES = "messages"
     }
 }
 
@@ -391,7 +388,6 @@ private fun SettingsPane(
     /** The profile card at the top of the index. */
     onOpenAccounts: () -> Unit = {},
     onOpenPlan: () -> Unit = {},
-    onOpenMessages: () -> Unit = {},
     /** The card of the newer version, once one was found by hand. */
     onShowUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -588,10 +584,15 @@ private fun SettingsPane(
         whole = searchActive || scrollState.value > 0 ||
             motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
     )
+    com.music.bitchord.ui.motion.InnerTitlePage(
+        place = { place.value },
+        goes = pageCategory != null && category == null && pageTransition.targetState == androidx.compose.animation.EnterExitState.PostExit,
+        tier = pageTier,
+    ) { titleBox ->
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     val side = contentPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
     Column(
-        modifier = Modifier
+        modifier = titleBox
             .fillMaxSize()
             .pageZoom(
                 pageTier,
@@ -608,6 +609,7 @@ private fun SettingsPane(
                 }
             }
             .verticalScroll(scrollState)
+            .sectionLight(openPage?.hue?.tint)
             .padding(
                 top = (
                     contentPadding.calculateTopPadding() -
@@ -628,10 +630,11 @@ private fun SettingsPane(
             enter = androidx.compose.animation.expandVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically(com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f)) + androidx.compose.animation.fadeOut(),
         ) { SettingsHead(onOpenAccounts, onOpenPlan, chosen, side) }
-        if (!beside) {
+        // Only here: it reaches into every page, and on a page of its own three groups long it was one more box (2026-12-30).
+        if (indexShown && !beside) {
             val aside by androidx.compose.animation.core.animateDpAsState(
                 // In a wide window the button is far from it.
-                if (indexShown && searchActive && side <= 58.dp && chosen == null) 78.dp else GROUP_INSET,
+                if (searchActive && side <= 58.dp && chosen == null) 78.dp else GROUP_INSET,
                 com.music.bitchord.ui.motion.MotionSpec.spring(motionMode, com.music.bitchord.ui.motion.MotionSpec.PageStiffness, 1f), label = "fieldAside",
             )
             SearchField(
@@ -640,11 +643,7 @@ private fun SettingsPane(
                 onSubmit = {},
                 placeholder = stringResource(R.string.settings_search_hint),
                 startsAsPicture = true,
-                modifier = if (indexShown) {
-                    Modifier.padding(start = aside, end = GROUP_INSET, top = if (searchActive) 2.dp else if (chosen != null) 12.dp else 10.dp)
-                } else {
-                    Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
-                },
+                modifier = Modifier.padding(start = aside, end = GROUP_INSET, top = if (searchActive) 2.dp else if (chosen != null) 12.dp else 10.dp),
             )
         }
 
@@ -653,8 +652,8 @@ private fun SettingsPane(
             // the search field above reaches into all of them at once.
             SettingsCategoryIndex(
                 chosen = chosen,
+                side = side,
                 onOpen = onOpenCategory,
-                onOpenMessages = onOpenMessages,
                 onOpenAudiophiles = {
                     onAudioEditor(
                         com.music.bitchord.ui.audio.AudioEditorTarget.Page(
@@ -669,6 +668,7 @@ private fun SettingsPane(
         // is for the pages one level down (2026-12-14, user: too much text).
         androidx.compose.runtime.CompositionLocalProvider(
             LocalShowRowSubtitles provides false,
+            LocalSectionTint provides openPage?.hue?.tint,
             LocalSettingsHighlight provides searchQuery.trim(),
         ) {
         if (shows(SettingsCategory.AUDIO)) SettingsPlace(SettingsCategory.AUDIO) {
@@ -692,6 +692,7 @@ private fun SettingsPane(
             AppearanceSettings(
                 search = search,
                 sheets = sheets,
+                onAppLanguage = onAppLanguage,
             )
         }
         if (shows(SettingsCategory.PERFORMANCE)) SettingsPlace(SettingsCategory.PERFORMANCE) {
@@ -700,12 +701,6 @@ private fun SettingsPane(
                 sheets = sheets,
                 selectedPerformanceRefreshRate = selectedPerformanceRefreshRate,
                 supportedRefreshRates = supportedRefreshRates,
-            )
-        }
-        if (shows(SettingsCategory.LANGUAGE)) SettingsPlace(SettingsCategory.LANGUAGE) {
-            LanguageSettings(
-                search = search,
-                onAppLanguage = onAppLanguage,
             )
         }
         // The app icon closes the Appearance page.
@@ -717,7 +712,6 @@ private fun SettingsPane(
                 search = search,
                 sheets = sheets,
             )
-            BlockedArtistsSetting(search, sheets)
         }
         if (shows(SettingsCategory.NOW_PLAYING)) SettingsPlace(SettingsCategory.NOW_PLAYING) {
             NowPlayingSettings(
@@ -758,6 +752,7 @@ private fun SettingsPane(
         if (searchQuery.isBlank() && openPage == null) {
             InTurn { SettingsColophon(onShowUpdate) }
         }
+    }
     }
     }
     }
@@ -905,7 +900,7 @@ private const val SCROLL_SAVE_DEBOUNCE_MS = 400L
 
 // ---- Building blocks --------------------------------------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GroupShape = RoundedCornerShape(18.dp)
 internal val GROUP_INSET = 16.dp
 internal val ROW_INSET = 16.dp
 internal val ICON_SIZE = 22.dp
@@ -1152,14 +1147,15 @@ internal fun SettingsGroup(    header: String? = null,
 ) {
     if (header != null) {
         Text(
-            text = if (header.contains('\u203A')) header else header.uppercase(Locale.getDefault()),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = header,
+            // As the app names its shelves, a size smaller: small capitals in grey were read last (2026-12-30).
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(
                 start = GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
-                top = 26.dp,
-                bottom = 8.dp,
+                top = 24.dp,
+                bottom = 9.dp,
             ),
         )
     } else {
@@ -1170,7 +1166,7 @@ internal fun SettingsGroup(    header: String? = null,
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(cardGround()),
     ) {
         content()
     }
@@ -1193,7 +1189,7 @@ internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = TEXT_INSET),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f),
     )
 }
 
@@ -1241,7 +1237,8 @@ internal fun SettingsRow(
             // the full-height row read as gaps (2026-12-14, user).
             .padding(
                 horizontal = ROW_INSET,
-                vertical = if (LocalShowRowSubtitles.current) 12.dp else 4.dp,
+                // Two lines of large letters reached the edges of the card.
+                vertical = if (LocalShowRowSubtitles.current) 12.dp else if (textScale >= LARGE_TEXT || valueBelow) 9.dp else 4.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1249,26 +1246,29 @@ internal fun SettingsRow(
             Icon(
                 painter = iconPainter,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = LocalSectionTint.current ?: MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = LocalSectionTint.current ?: MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
         }
         Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
             WithBadge(badge) {
+                val words = rememberTitleWords()
                 Text(
                     text = marked(title, LocalSettingsHighlight.current, MaterialTheme.colorScheme.primary),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.titleFrom(words),
+                    onTextLayout = words.read,
                 )
             }
             if (value != null && valueBelow) {
@@ -1303,9 +1303,10 @@ internal fun SettingsRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(4.dp))
+                if (onClick != null) Spacer(Modifier.width(4.dp))
             }
-            Chevron()
+            // Only where a tap leads somewhere.
+            if (onClick != null) Chevron()
         }
     }
 }
@@ -1451,7 +1452,7 @@ internal fun SliderRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = LocalSectionTint.current ?: MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
             Spacer(Modifier.width(ICON_GAP))
@@ -1522,13 +1523,13 @@ internal fun SegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.outline)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.10f))
             // Enough of a margin for the track to read as a track. At 2dp the
             // selected pill sat all but flush against the container's own edge,
             // so the two rounded rectangles merged into one shape and the
             // control stopped looking like something with a position in it.
-            .slidingPill(places, selectedIndex, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, corner = 8.dp)
+            .slidingPill(places, selectedIndex, MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.background, corner = 40.dp)
             .padding(4.dp)
             // All as tall as the one whose words take two lines: the pill was half the row's height beside it (2026-12-29).
             .height(IntrinsicSize.Min),
@@ -1541,7 +1542,7 @@ internal fun SegmentedControl(
                     .weight(1f)
                     .fillMaxHeight()
                     .pillPlace(places, index)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CircleShape)
                     .clickable(enabled = enabled) {
                         if (!chosen) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

@@ -1111,6 +1111,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastTvRequest: Triple<String, String, Int>? = null
     private var lastTvStart: Pair<String?, Long> = null to 0L
     private var lastTvLight = 0
+    /** How long a film's other list is taken as good. */
+    private val OTHER_TV_STANDS_MS = 15 * 60_000L
 
     /**
      * Opened at the best version this phone can play and be licensed for:
@@ -1126,13 +1128,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startPositionMs: Long = 0L,
         /** For a slow line, see [AppleTvPlayback.light]. */
         light: Int = 0,
-        /** The viewer has just chosen the size: no smaller one for a slow line. */
-        chosen: Boolean = false,
     ) {
         if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         // The line is known to be too slow for the best picture: not that one first.
         val known = com.music.bitchord.data.apple.VideoLine.lightFor()
-        if (!chosen && light == 0 && step == 0 && format == null && known > 0 && !contentId.all(Char::isDigit)) {
+        if (light == 0 && step == 0 && format == null && known > 0 && !contentId.all(Char::isDigit)) {
             return loadAppleTvPlayback(kind, contentId, startPositionMs = startPositionMs, light = known)
         }
         lastTvLight = light
@@ -1140,7 +1140,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastTvRequest = Triple(kind, contentId, step)
         lastTvStart = format to startPositionMs
         com.music.bitchord.perf.Marks.say("video: asked for")
-        val sizesBefore = lastTvSizes.takeIf { it.first == contentId }?.second.orEmpty()
         val caps = com.music.bitchord.data.apple.VideoCapabilities
         // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
         val protected = !contentId.all(Char::isDigit)
@@ -1170,7 +1169,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Raw keys first, at full quality from the first start; Widevine
                 // only if the addon cannot give them (then within wvHeight).
                 .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 }, drm = "auto", wvHeight = wvHeight)
-                .map { it.copy(startPositionMs = startPositionMs, light = light, most = most, sizes = sizesBefore) }
+                .map { it.copy(startPositionMs = startPositionMs, light = light, most = most) }
                 .also { com.music.bitchord.perf.Marks.say("video: answer") }
                 .fold(
                     onSuccess = { playback ->
@@ -1199,6 +1198,98 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleTvPlayback.value = null
     }
 
+    /** The series the open episode is of: what comes after it stands in Continue Watching once it is seen. */
+    private var watchedShow: AppleTvShow? = null
+
+    init {
+        viewModelScope.launch {
+            com.music.bitchord.ui.components.VideoSession.active.collectLatest { active ->
+                if (active == null) return@collectLatest
+                while (true) {
+                    delay(5_000L)
+                    noteWatched(active.player)
+                }
+            }
+        }
+    }
+
+    private fun noteWatched(player: androidx.media3.common.Player) {
+        val playback = (_appleTvPlayback.value as? UiState.Success)?.data ?: return
+        val (kind, id, _) = lastTvRequest ?: return
+        if (kind != "movie" && kind != "episode" || !player.isPlaying) return
+        if (!com.music.bitchord.ui.components.VideoSession.plays(playback.manifestURL)) return
+        val show = watchedShow?.takeIf { kind == "episode" && it.episodes.any { episode -> episode.id == id } }
+        val at = show?.episodes?.indexOfFirst { it.id == id } ?: -1
+        val before = com.music.bitchord.data.apple.Watching.titles(getApplication()).value.firstOrNull { it.id == id }
+        com.music.bitchord.data.apple.Watching.note(
+            getApplication(),
+            now = com.music.bitchord.data.apple.WatchedTitle(
+                kind = kind,
+                id = id,
+                title = playback.title.ifBlank { before?.title.orEmpty() },
+                showId = show?.id ?: before?.showId.orEmpty(),
+                showTitle = playback.showTitle.ifBlank { show?.title ?: before?.showTitle.orEmpty() },
+                season = playback.seasonNumber ?: show?.episodes?.getOrNull(at)?.seasonNumber ?: before?.season,
+                episode = playback.episodeNumber ?: show?.episodes?.getOrNull(at)?.episodeNumber ?: before?.episode,
+                artworkURL = playback.artworkURL ?: before?.artworkURL ?: show?.episodes?.getOrNull(at)?.artworkURL,
+                positionMs = player.currentPosition,
+                durationMs = player.duration.takeIf { it > 0L } ?: playback.durationMs,
+            ),
+            next = show?.episodes?.getOrNull(at + 1)?.let { episode ->
+                com.music.bitchord.data.apple.WatchedTitle(
+                    kind = "episode", id = episode.id, title = episode.title, showId = show.id, showTitle = show.title,
+                    season = episode.seasonNumber, episode = episode.episodeNumber,
+                    artworkURL = episode.artworkURL, durationMs = episode.durationMs,
+                )
+            },
+        )
+    }
+
+    /** A film or an episode from its page: from where it was left. */
+    fun playAppleTv(kind: String, contentId: String) {
+        (_appleTvShow.value as? UiState.Success)?.data?.let { watchedShow = it }
+        loadAppleTvPlayback(
+            kind, contentId, startPositionMs = com.music.bitchord.data.apple.Watching.positionOf(getApplication(), contentId),
+        )
+    }
+
+    /** A card of Continue Watching. */
+    fun goOnWatching(title: com.music.bitchord.data.apple.WatchedTitle) {
+        if (title.kind == "episode" && title.showId.isNotBlank() && watchedShow?.id != title.showId) viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            val catalogue = com.music.bitchord.data.apple.AppleCatalogue
+            (catalogue.keptTvShow(handle.baseUrl, title.showId) ?: catalogue.tvShow(handle.baseUrl, title.showId).getOrNull())
+                ?.let { watchedShow = it }
+        }
+        loadAppleTvPlayback(title.kind, title.id, startPositionMs = title.positionMs)
+    }
+
+    /** Play on the picture over Apple TV+: a film itself, a series at the episode it goes on with. */
+    fun playAppleTvTitle(item: com.music.bitchord.data.apple.AppleTvPlusItem) {
+        if (item.kind != "show") return playAppleTv("movie", item.id)
+        val begun = com.music.bitchord.data.apple.Watching.titles(getApplication()).value.firstOrNull { it.showId == item.id }
+        if (begun != null) return goOnWatching(begun)
+        if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
+        _appleTvPlayback.value = UiState.Loading
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+            val catalogue = com.music.bitchord.data.apple.AppleCatalogue
+            val show = handle?.let {
+                catalogue.keptTvShow(it.baseUrl, item.id)?.takeIf { kept -> kept.episodes.isNotEmpty() }
+                    ?: catalogue.tvShow(it.baseUrl, item.id).getOrNull()
+            }
+            // Closed while the series was read.
+            if (_appleTvPlayback.value !is UiState.Loading) return@launch
+            val first = show?.episodes?.firstOrNull()
+            if (first == null) {
+                _appleTvPlayback.value = UiState.Error(appText("This video could not be opened."))
+            } else {
+                watchedShow = show
+                loadAppleTvPlayback("episode", first.id)
+            }
+        }
+    }
+
     /**
      * The HD licence was refused (Apple's policy for this phone or output is
      * stricter than its Widevine level suggests): the same title again at
@@ -1213,19 +1304,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return com.music.bitchord.data.apple.PictureSizes.most(com.music.bitchord.data.apple.KeptChoices(prefs).size)
     }
 
-    private var lastTvSizes: Pair<String, List<String>> = "" to emptyList()
-
-    /** The viewer chose a size this film's list does not have: the list that has it, from the same moment. */
-    fun resizeAppleTvPlayback(positionMs: Long, sizes: List<String>) {
-        val (kind, id, _) = lastTvRequest ?: return
-        lastTvSizes = id to sizes
-        loadAppleTvPlayback(kind, id, step = 0, format = lastTvStart.first, startPositionMs = positionMs, chosen = true)
+    /** The lists of the film that is open, by picture format and highest size: asked for once, there when the viewer goes back. */
+    private class OtherTvs(val id: String) {
+        val answers = HashMap<Pair<String?, Int>, Pair<Long, kotlinx.coroutines.Deferred<AppleTvPlayback?>>>()
+        val formats = HashMap<String, String?>()
     }
 
-    /** The viewer picked another picture format in the player: same title, same moment. */
-    fun switchAppleTvFormat(format: String, positionMs: Long) {
-        val (kind, id, _) = lastTvRequest ?: return
-        loadAppleTvPlayback(kind, id, step = 0, format = format, startPositionMs = positionMs)
+    private var otherTvs = OtherTvs("")
+
+    /**
+     * The same film in another size ("": Auto) or picture format (null: the one that plays), while it plays; null when it
+     * cannot be had. The player's menu asks as it opens, so that a tap finds the answer there.
+     */
+    suspend fun otherAppleTvPlayback(format: String?, size: String): AppleTvPlayback? {
+        val (kind, id, _) = lastTvRequest ?: return null
+        val film = otherTvs.takeIf { it.id == id } ?: OtherTvs(id).also { otherTvs = it }
+        val picture = format ?: lastTvStart.first
+        val most = if (id.all(Char::isDigit)) 0 else com.music.bitchord.data.apple.PictureSizes.most(size)
+        val asked = picture to most
+        val now = android.os.SystemClock.elapsedRealtime()
+        film.answers[asked]?.takeIf { (at, answer) -> now - at > OTHER_TV_STANDS_MS || answer.isCancelled }?.let { film.answers.remove(asked) }
+        val answer = film.answers.getOrPut(asked) {
+            now to viewModelScope.async {
+                val caps = com.music.bitchord.data.apple.VideoCapabilities
+                val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@async null
+                val largest = caps.maxHeight(false)
+                val height = if (most > 0) minOf(largest, most) else largest
+                com.music.bitchord.data.apple.AppleSources
+                    .tvPlayback(handle, kind, id, height, caps.caps, picture, drm = "auto", wvHeight = minOf(height, caps.maxHeight(true)))
+                    .getOrNull()?.takeIf { it.isPlayable }?.copy(most = most)
+            }
+        }.second.await()
+        if (answer == null) film.answers.remove(asked) else film.formats[answer.manifestURL] = picture
+        return answer
+    }
+
+    /** What [otherAppleTvPlayback] brought plays now; what played before is kept for the way back. */
+    fun changedAppleTvPlayback(playback: AppleTvPlayback) {
+        val before = (_appleTvPlayback.value as? UiState.Success)?.data ?: return
+        if (lastTvLight == 0) {
+            otherTvs.answers.getOrPut(lastTvStart.first to before.most) {
+                android.os.SystemClock.elapsedRealtime() to kotlinx.coroutines.CompletableDeferred(before)
+            }
+        }
+        lastTvStart = otherTvs.formats[playback.manifestURL] to 0L
+        lastTvLight = 0
+        com.music.bitchord.data.apple.VideoLine.lighter.value = false
+        _appleTvPlayback.value = UiState.Success(playback)
     }
 
     /** The line did not carry the film's lightest picture: a smaller one, from the same moment. */

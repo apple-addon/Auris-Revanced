@@ -27,4 +27,27 @@ class PawsPartsTest {
         assert(lastBand <= PawsParts.ALL) { "band turn $lastBand" }
         assert(lastRow <= PawsParts.ALL) { "row turn $lastRow" }
     }
+
+    @Test
+    fun `the page one is on stays until the other is whole`() {
+        val pages = PawsPageKeeper(PowerampEqPage.REVERB, whole = false)
+        assertEquals("the first is seen as it comes", PowerampEqPage.REVERB, pages.shown(PowerampEqPage.REVERB))
+        pages.begun += PowerampEqPage.EQUALIZER
+        val parts = pages.partsOf(PowerampEqPage.EQUALIZER)
+        while (!parts.whole) {
+            assertEquals("part ${parts.built}", PowerampEqPage.REVERB, pages.shown(PowerampEqPage.EQUALIZER))
+            parts.advance()
+        }
+        assertEquals(PowerampEqPage.EQUALIZER, pages.shown(PowerampEqPage.EQUALIZER))
+        val first = pages.partsOf(PowerampEqPage.REVERB)
+        while (!first.whole) first.advance()
+        assertEquals("and back at once", PowerampEqPage.REVERB, pages.shown(PowerampEqPage.REVERB))
+    }
+
+    @Test
+    fun `whole means that every band and row is there`() {
+        val lastBand = (0 until PowerampEqDefaults.MAX_BAND_COUNT).maxOf(::pawsBandPart)
+        assert(PawsParts.NEEDED > lastBand && PawsParts.NEEDED <= PawsParts.ALL)
+        assert(PawsParts.NEEDED > 3 + MsebControl.entries.size / 2)
+    }
 }
