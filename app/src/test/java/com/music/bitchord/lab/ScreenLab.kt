@@ -498,6 +498,15 @@ class ScreenLab {
         },
         "film" to { AppleMovieSheet(ShelfItem("Severance", "Thriller", null, null, "apple:tvshow:1", description = "Mark leads a team of office workers whose memories have been divided."), {}, {}, onToggleSaved = {}) },
         "update" to { UpdateAvailableDialog("1.1", "## New\n- **Faster** start, and songs that go on without a gap when the line is weak\n- 17 languages, see [alac.in](https://alac.in)\n  - Hebrew too\n\n1. First\n2. Second\n\nThank you.", HazeState(), {}, {}, {}, {}, {}) },
+        "ask_autopay" to { com.music.bitchord.ui.screens.StopAutopayQuestion({}) {} },
+        "ask_cancel" to { com.music.bitchord.ui.screens.CancelQuestion(false, {}, {}) },
+        "ask_cache" to { Ask(R.string.clear_song_cache_title, R.string.clear_song_cache_warning, R.string.clear, R.string.cancel) },
+        "ask_import" to { Ask(R.string.import_backup_title, R.string.import_backup_warning, R.string.choose_file, R.string.cancel) },
+        "ask_battery" to { Ask(R.string.high_performance_before_enabling, R.string.high_performance_battery_warning, R.string.open_battery_settings, R.string.cancel) },
+        "ask_performance" to { Ask(R.string.enable_high_performance_title, R.string.enable_high_performance_confirmation, R.string.enable, R.string.not_yet) },
+        "ask_seamless" to { Ask(R.string.enable_seamless_upgrades_title, R.string.enable_seamless_upgrades_confirmation, R.string.enable, R.string.not_yet) },
+        "ask_link" to { Ask(R.string.addon_new_link_title, R.string.addon_new_link_text, R.string.addon_yes, R.string.addon_no) },
+        "ask_flow" to { com.music.bitchord.ui.screens.FlowSaveDialog("Flow", {}, {}) },
         "language" to { AppLanguageDialog(HazeState(), {}) },
         "lyrics_sources" to { LyricsSourcesDialog(HazeState(), {}) },
         "translation" to { TranslationLanguageDialog(HazeState(), {}) },
@@ -888,6 +897,16 @@ class ScreenLab {
         onOpenPlan = {}, onSignOut = {}, onConnectSpotify = {}, onOpenDiscord = {},
     )
 
+    /** The app's own question windows are all this one; only their words differ. */
+    @Composable
+    private fun Ask(title: Int, text: Int, yes: Int, no: Int) = androidx.compose.material3.AlertDialog(
+        onDismissRequest = {},
+        title = { androidx.compose.material3.Text(stringResource(title)) },
+        text = { androidx.compose.material3.Text(stringResource(text)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {}) { androidx.compose.material3.Text(stringResource(yes)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = {}) { androidx.compose.material3.Text(stringResource(no)) } },
+    )
+
     /** The account page as somebody signed in finds it. */
     @Composable
     private fun Dashboard(answer: String) {
@@ -1082,6 +1101,7 @@ class ScreenLab {
                             over.layout(0, 0, picture.width, picture.height)
                         }
                         over.draw(Canvas(picture))
+                        cutOff(over).forEach { cut += "$name | ${look.name} | $it" }
                         if (look.name in OWN_LETTERS) texts(over).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
                     }
                 }

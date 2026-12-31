@@ -443,7 +443,7 @@ private fun hasUpiApp(context: Context): Boolean = runCatching {
 }.getOrDefault(true)
 
 @Composable
-private fun CancelQuestion(busy: Boolean, onKeep: () -> Unit, onCancel: () -> Unit) = AlertDialog(
+internal fun CancelQuestion(busy: Boolean, onKeep: () -> Unit, onCancel: () -> Unit) = AlertDialog(
     onDismissRequest = { if (!busy) onKeep() },
     title = { Text(stringResource(R.string.plans_cancel_title)) },
     text = { Text(stringResource(R.string.plans_cancel_text)) },
