@@ -326,6 +326,16 @@
                     android:path="/callback" />
             </intent-filter>
 
+            <!-- "Go back to Appix" on the last page of a payment: appix://paid, which carries nothing. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="appix"
+                    android:host="paid" />
+            </intent-filter>
+
             <!--
               Share → Appix, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app

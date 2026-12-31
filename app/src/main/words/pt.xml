@@ -2126,4 +2126,16 @@
     <string name="apple_catalogue_storefront_failed">Não foi possível carregar a lista de países.</string>
     <string name="apple_catalogue_storefront_none">Nenhum país encontrado</string>
     <string name="apple_song_not_in_country">Esta música não está disponível no país da sua conta Apple Music</string>
+    <string name="auto_once">Pagar uma vez</string>
+    <string name="auto_if_chosen">Nada se renova sozinho, a menos que você escolha.</string>
+    <string name="auto_on">Renova-se sozinho</string>
+    <string name="auto_next">Próximo pagamento: %1$s em %2$s.</string>
+    <string name="auto_stop">Parar o pagamento automático</string>
+    <string name="auto_stop_title">Parar o pagamento automático?</string>
+    <string name="auto_stop_text">Os dias pagos continuam. Seu preço atual só vale enquanto o pagamento automático estiver ativo.</string>
+    <string name="auto_stop_first">Para mudar de plano, pare primeiro o pagamento automático.</string>
+    <string name="pay_by_card">Pagar %1$s com cartão</string>
+    <string name="pay_sum">Pagar %1$s</string>
+    <string name="pay_step_page">A página de pagamento abre no navegador. Volte aqui depois de pagar.</string>
+    <string name="pay_open_page_again">Abrir de novo a página de pagamento</string>
 </resources>

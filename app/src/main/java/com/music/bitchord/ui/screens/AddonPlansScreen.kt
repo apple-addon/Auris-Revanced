@@ -169,6 +169,8 @@ private class SitePayServer(private val context: Context) : PayServer {
     override suspend fun cancelUpi() = AppleAddonDashboard.cancelUpi(token())
     override suspend fun startPaypal(tier: String, months: Int) = AppleAddonDashboard.startPaypal(token(), tier, months)
     override suspend fun paypalStatus(id: String) = AppleAddonDashboard.paypalStatus(token(), id)
+    override suspend fun startAutopay(tier: String, months: Int, way: String) = AppleAddonDashboard.startAutopay(token(), tier, months, way)
+    override suspend fun autopayStatus(id: String) = AppleAddonDashboard.autopayStatus(token(), id)
 
     override suspend fun account(): AddonDashboardState? {
         AppAuth.refresh(context, quiet = true)
@@ -182,7 +184,7 @@ private class SitePayServer(private val context: Context) : PayServer {
 }
 
 private fun orderOf(plan: AddonPlan, months: Int, pay: PlanPay, have: PlanAccess) =
-    PlanOrder(plan.tier, plan.name, months, plan.prices[months], pay, planMove(have, plan, System.currentTimeMillis() / 1_000))
+    PlanOrder(plan.tier, plan.name, months, plan.prices[months], pay, planMove(have, plan, System.currentTimeMillis() / 1_000), plan.autopay)
 
 /**
  * The plans as the server lists them for this person: rupees in India, dollars abroad, what can be bought now and how
@@ -223,8 +225,9 @@ fun AddonPlansScreen(
                 val plan = catalogue.plans.firstOrNull { it.tier == held.tier }
                 desk.restore(
                     PlanOrder(
-                        held.tier, held.name, held.months, plan?.prices?.get(held.months), if (held.paypal != null) PlanPay.PAYPAL else PlanPay.UPI,
+                        held.tier, held.name, held.months, plan?.prices?.get(held.months), if (held.paypal?.auto == "") PlanPay.PAYPAL else if (held.paypal != null) catalogue.pay else PlanPay.UPI,
                         plan?.let { planMove(access, it, System.currentTimeMillis() / 1_000) } ?: PlanMove.NEW,
+                        plan?.autopay,
                     ),
                     held, endsAt = SystemClock.elapsedRealtime() + (held.endsAt - System.currentTimeMillis()),
                 )
@@ -308,6 +311,9 @@ fun AddonPlansScreen(
         }
     }
 
+    var stopAsked by remember { mutableStateOf(false) }
+    if (stopAsked) StopAutopayQuestion(::say, onClose = { stopAsked = false })
+
     fun startFree() = scope.launch {
         AddonOffline.reason(context)?.let { return@launch say(it) }
         working = true
@@ -352,7 +358,7 @@ fun AddonPlansScreen(
                 order = paying, step = desk.step, contentPadding = contentPadding, busy = desk.busy, refused = desk.refused,
                 left = left, upiApp = remember { hasUpiApp(context) },
                 actions = PayActions(
-                    pay = { scope.launch { desk.pay(::openPage) } },
+                    pay = { way -> scope.launch { desk.pay(way, ::openPage) } },
                     openUpi = {
                         upi?.let { now ->
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(now.held.upiLink))) }
@@ -378,6 +384,7 @@ fun AddonPlansScreen(
                 waits = desk.waiting, onWaiting = desk::show,
                 onChoose = { plan, months -> if (months == 0) startFree() else desk.choose(orderOf(plan, months, catalogue.pay, access)) },
                 onTell = { plan, months, wished -> tell(plan, months, wished) },
+                onStopAutopay = { stopAsked = true },
             )
         }
     }
@@ -428,6 +435,7 @@ internal fun PlanList(
     onWaiting: () -> Unit,
     onChoose: (AddonPlan, Int) -> Unit,
     onTell: (AddonPlan, Int, Boolean) -> Unit,
+    onStopAutopay: () -> Unit = {},
 ) = PlanFamily(FULL_TIER) { BoxWithConstraints(Modifier.fillMaxSize()) {
     val plans = remember(catalogue, access.trialAvailable) { inShownOrder(catalogue.plans).filter { it.tier != FREE_TIER || catalogue.onSale(it, 0) && access.trialAvailable } }
     val paid = plans.filter { it.tier != FREE_TIER }
@@ -458,6 +466,7 @@ internal fun PlanList(
                 Chevron()
             }
         }
+        access.autopay?.let { AutopayCard(it, onStopAutopay, width) }
         if (catalogue.note.isNotBlank()) PlanCardPlain(width) { PlanSaying(catalogue.note, MaterialTheme.colorScheme.onBackground, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         if (sideBySide) {
             Row(width.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) { paid.forEach { card(it, Modifier.weight(1f).fillMaxHeight()) } }
@@ -473,8 +482,10 @@ internal fun PlanList(
         if (catalogue.pay != PlanPay.NONE) PlanCardPlain(width) {
             PlanHeading(stringResource(R.string.plans_how_you_pay))
             Spacer(Modifier.height(8.dp))
-            val points = if (catalogue.pay == PlanPay.PAYPAL) listOf(R.string.plans_by_paypal, R.string.plans_nothing_renews)
-            else listOf(R.string.plans_by_upi, R.string.plans_nothing_renews)
+            val points = listOf(
+                if (catalogue.pay == PlanPay.PAYPAL) R.string.plans_by_paypal else R.string.plans_by_upi,
+                if (paid.any { it.autopay != null }) R.string.auto_if_chosen else R.string.plans_nothing_renews,
+            )
             points.forEach { PlanPoint(Icons.Rounded.Check, stringResource(it), MaterialTheme.colorScheme.onBackground, planGreen()) }
         }
     }
@@ -545,6 +556,8 @@ private fun PlanCard(
             closed || months == 0 -> null
             move == PlanMove.OTHER_WAITS -> stringResource(R.string.plans_next_paid, access.nextName.inOrder(), longDay(access.nextStart))
             move == PlanMove.TOO_EARLY -> access.renewNote
+            move == PlanMove.BY_ITSELF -> stringResource(R.string.auto_on)
+            move == PlanMove.AUTOPAY_FIRST -> stringResource(R.string.auto_stop_first)
             else -> moveWords(move)
         }
         if (!note.isNullOrBlank()) PlanSaying(note, look.ink, Modifier.fillMaxWidth().padding(top = 10.dp), centred = true)

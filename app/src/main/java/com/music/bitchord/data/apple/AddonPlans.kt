@@ -32,6 +32,15 @@ internal data class ShownPrice(
     fun afterOffer(): ShownPrice = if (usual.isBlank()) this else ShownPrice(usual, usualTotal.ifBlank { usual }, usualPercentLess)
 }
 
+/** Paying by itself every time the days are over, in the server's words, and the [ways] it can be paid by here. */
+internal data class PlanAutopay(
+    val title: String,
+    val text: String,
+    val ways: List<String>,
+    /** The words speak of the offer's price: they are over when the offer is. */
+    val ofOffer: Boolean = false,
+)
+
 /** One plan, with its price by the number of months it is sold for. */
 internal data class AddonPlan(
     val tier: String,
@@ -42,6 +51,8 @@ internal data class AddonPlan(
     val prices: Map<Int, ShownPrice>,
     val best: Boolean = false,
     val tag: String = "",
+    /** Null where it cannot be chosen. */
+    val autopay: PlanAutopay? = null,
 ) {
     val periods: List<Int> get() = prices.keys.sorted()
 }
@@ -64,7 +75,11 @@ internal data class PlanCatalogue(
 ) {
     /** The list as it is at [seconds]: past its end the offer is gone, also on a phone without internet. */
     fun at(seconds: Long): PlanCatalogue = if (offerEnds == null || seconds < offerEnds) this
-    else copy(offerEnds = null, plans = plans.map { plan -> plan.copy(prices = plan.prices.mapValues { it.value.afterOffer() }) })
+    else copy(offerEnds = null, plans = plans.map { plan -> plan.copy(
+            prices = plan.prices.mapValues { it.value.afterOffer() },
+            autopay = plan.autopay?.let { if (it.ofOffer) it.copy(text = "", ofOffer = false) else it },
+        )
+    })
 
     /** The free days, which are sold for 0 months, need no way to pay. */
     fun onSale(plan: AddonPlan, months: Int): Boolean =
@@ -120,6 +135,9 @@ internal object AddonPlans {
     fun parse(body: String): PlanCatalogue {
         val json = JSONObject(body)
         val rows = json.getJSONArray("plans")
+        val byItself = json.optJSONArray("ways").let { ways ->
+            if (ways == null) emptyList() else List(ways.length()) { ways.optJSONObject(it) }.filter { it?.optBoolean("autopay") == true }.map { it!!.optString("way") }
+        }.filter { it.isNotBlank() }
         val plans = List(rows.length()) { index ->
             val row = rows.getJSONObject(index)
             AddonPlan(
@@ -131,6 +149,7 @@ internal object AddonPlans {
                 prices = shownPrices(row),
                 best = row.optBoolean("best"),
                 tag = row.optString("tag"),
+                autopay = autopay(row.optJSONObject("autopay"), byItself),
             )
         }.filter { it.prices.isNotEmpty() }
         require(plans.isNotEmpty()) { "no plans" }
@@ -146,6 +165,14 @@ internal object AddonPlans {
             trialDays = json.optInt("trial_days", 3),
             offerEnds = json.optLong("offer_ends").takeIf { it > 0 },
         )
+    }
+
+    /** Only where the plan allows it and one of the [ways] can do it. */
+    private fun autopay(row: JSONObject?, ways: List<String>): PlanAutopay? {
+        val words = row?.optJSONObject("words") ?: return null
+        val title = words.optString("title")
+        if (!row.optBoolean("allowed") || ways.isEmpty() || title.isBlank()) return null
+        return PlanAutopay(title, words.optString("text"), ways, ofOffer = row.optString("locks") == "offer")
     }
 
     private fun shownPrices(row: JSONObject): Map<Int, ShownPrice> {

@@ -2095,4 +2095,16 @@
     <string name="apple_catalogue_storefront_failed">ไม่สามารถโหลดรายการประเทศได้</string>
     <string name="apple_catalogue_storefront_none">ไม่พบประเทศ</string>
     <string name="apple_song_not_in_country">เพลงนี้ไม่มีให้บริการในประเทศของบัญชี Apple Music ของคุณ</string>
+    <string name="auto_once">จ่ายครั้งเดียว</string>
+    <string name="auto_if_chosen">ไม่มีอะไรต่ออายุเอง เว้นแต่คุณเลือก</string>
+    <string name="auto_on">ต่ออายุเอง</string>
+    <string name="auto_next">การชำระเงินครั้งถัดไป: %1$s วันที่ %2$s</string>
+    <string name="auto_stop">หยุดจ่ายอัตโนมัติ</string>
+    <string name="auto_stop_title">หยุดจ่ายอัตโนมัติไหม</string>
+    <string name="auto_stop_text">วันที่จ่ายแล้วยังอยู่ ราคาปัจจุบันของคุณคงไว้เฉพาะตอนที่จ่ายอัตโนมัติเปิดอยู่</string>
+    <string name="auto_stop_first">หากต้องการเปลี่ยนแผน ให้หยุดจ่ายอัตโนมัติก่อน</string>
+    <string name="pay_by_card">จ่าย %1$s ด้วยบัตร</string>
+    <string name="pay_sum">จ่าย %1$s</string>
+    <string name="pay_step_page">หน้าชำระเงินจะเปิดในเบราว์เซอร์ จ่ายแล้วกลับมาที่นี่</string>
+    <string name="pay_open_page_again">เปิดหน้าชำระเงินอีกครั้ง</string>
 </resources>

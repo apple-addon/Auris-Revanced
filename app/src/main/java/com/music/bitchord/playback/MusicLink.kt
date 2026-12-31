@@ -138,6 +138,8 @@ object MusicLink {
                 null -> null
             }
         }
+        // The last page of a payment leads back here. It proves nothing: the plans page asks the server itself.
+        if (uri.scheme == "appix") return LinkRequest.Plans.takeIf { host == "paid" }
         val segments = uri.pathSegments.orEmpty()
         if (host == "youtu.be") {
             return segments.firstOrNull()?.let(::track)

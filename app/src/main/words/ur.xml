@@ -2126,4 +2126,16 @@
     <string name="apple_catalogue_storefront_failed">ملکوں کی فہرست لوڈ نہیں ہو سکی۔</string>
     <string name="apple_catalogue_storefront_none">کوئی ملک نہیں ملا</string>
     <string name="apple_song_not_in_country">یہ گانا آپ کے Apple Music اکاؤنٹ کے ملک میں دستیاب نہیں ہے</string>
+    <string name="auto_once">ایک بار ادائیگی کریں</string>
+    <string name="auto_if_chosen">آپ کے چنے بغیر کچھ بھی خود بخود تجدید نہیں ہوتا۔</string>
+    <string name="auto_on">یہ خود بخود تجدید ہوتا ہے</string>
+    <string name="auto_next">اگلی ادائیگی: %2$s کو %1$s۔</string>
+    <string name="auto_stop">آٹو پے بند کریں</string>
+    <string name="auto_stop_title">آٹو پے بند کریں؟</string>
+    <string name="auto_stop_text">جن دنوں کی ادائیگی ہو چکی ہے وہ برقرار رہیں گے۔ آپ کی موجودہ قیمت صرف تب تک رہتی ہے جب تک آٹو پے چالو ہے۔</string>
+    <string name="auto_stop_first">پلان بدلنے کے لیے پہلے آٹو پے بند کریں۔</string>
+    <string name="pay_by_card">کارڈ سے %1$s ادا کریں</string>
+    <string name="pay_sum">%1$s ادا کریں</string>
+    <string name="pay_step_page">ادائیگی کا صفحہ آپ کے براؤزر میں کھلتا ہے۔ ادائیگی کر کے یہاں واپس آئیں۔</string>
+    <string name="pay_open_page_again">ادائیگی کا صفحہ دوبارہ کھولیں</string>
 </resources>

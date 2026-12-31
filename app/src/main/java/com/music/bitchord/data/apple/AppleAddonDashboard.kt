@@ -65,6 +65,8 @@ data class AddonDashboardState(
     /** When Apple said the member's own Apple Music had ended (seconds), 0 while it runs. */
     val appleEndedAt: Long = 0L,
     val slot: AddonSlot? = null,
+    /** The plan pays for itself; null when it does not. */
+    val autopay: RunningAutopay? = null,
 ) {
     /** A kept answer read at [now]: the days run on while the phone is offline. */
     fun at(now: Long): AddonDashboardState {
@@ -96,7 +98,8 @@ data class AddonUpiReservation(
     val starts: Long,
 )
 
-data class AddonPaypalOrder(val id: String, val url: String, val total: String)
+/** A payment on a page in the browser: PayPal's once, or, with [auto] naming the way, the start of an autopay. */
+data class AddonPaypalOrder(val id: String, val url: String, val total: String, val auto: String = "")
 
 enum class AddonPaypalStatus {
     /** Not paid yet, or being taken right now. */
@@ -223,6 +226,28 @@ object AppleAddonDashboard {
             call("/account/api/paypal/status?id=" + java.net.URLEncoder.encode(id, "UTF-8"), sessionToken).optString("status"),
         )
 
+    /** Opens the page where an autopay for this plan is agreed to and its first payment made. */
+    suspend fun startAutopay(sessionToken: String, tier: String, months: Int, way: String): AddonPaypalOrder {
+        val near = if (tier == "full") NearServer.name() else null
+        val json = call(
+            "/account/api/autopay/start",
+            sessionToken,
+            method = "POST",
+            // `link`: its last page has a button that leads back here.
+            body = JSONObject().put("tier", tier).put("months", months).put("way", way).put("app", true).put("link", true).putOpt("near", near),
+        )
+        return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"), auto = way)
+    }
+
+    suspend fun autopayStatus(sessionToken: String, id: String): AddonPaypalStatus =
+        AddonPaypalStatus.of(
+            call("/account/api/autopay/status?id=" + java.net.URLEncoder.encode(id, "UTF-8"), sessionToken).optString("status"),
+        )
+
+    /** Nothing more is taken; the days paid for stay. Answers what the server says about it. */
+    suspend fun stopAutopay(sessionToken: String): String =
+        call("/account/api/autopay/stop", sessionToken, method = "POST", body = JSONObject()).optString("text")
+
     suspend fun startTrial(sessionToken: String) {
         call("/account/api/trial", sessionToken, method = "POST", body = JSONObject())
     }
@@ -337,6 +362,7 @@ object AppleAddonDashboard {
             reauthRequired = json.optBoolean("reauth_required", false),
             appleEndedAt = json.optLong("apple_ended_at", 0L),
             slot = slot,
+            autopay = RunningAutopay.read(json),
         )
     }
 

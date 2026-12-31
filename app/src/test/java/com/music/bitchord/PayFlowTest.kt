@@ -69,10 +69,24 @@ class PayFlowTest {
     @Volatile private var member = "me_new"
     @Volatile private var paid = false
     @Volatile private var paypal = "open"
+    @Volatile private var autopay = false
+    @Volatile private var runs = false
     private var account = 0
     private lateinit var page: View
 
     private fun answer(name: String): String = javaClass.getResource("/plans/$name.json")!!.readText()
+
+    private fun me() = JSONObject(answer(member)).apply {
+        put("autopay", if (runs) JSONObject("""{"on":true,"tier":"full","months":3,"price":"$9.99","total":"$29.97","way":"paypal","next":1804558608}""") else JSONObject.NULL)
+    }.toString()
+
+    private fun withAutopay(body: String, allowed: Boolean = true, way: Boolean = true) = JSONObject(body).apply {
+        put("ways", org.json.JSONArray("""[{"way":"paypal","open":"x","autopay":$way},{"way":"card","open":"x","autopay":$way}]"""))
+        getJSONArray("plans").let { rows ->
+            for (i in 0 until rows.length()) rows.getJSONObject(i)
+                .put("autopay", JSONObject("""{"allowed":$allowed,"locks":"offer","words":{"title":"Autopay","text":"Your price stays the same."}}"""))
+        }
+    }.toString()
 
     private fun <T> set(owner: Any, field: String, value: T) {
         @Suppress("UNCHECKED_CAST")
@@ -85,11 +99,17 @@ class PayFlowTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 val sent = request.body.readUtf8()
-                if (path != "/upi/status" && !path.startsWith("/account/api/paypal/status")) asked += (request.method + " " + path + " " + sent).trim()
+                if (path != "/upi/status" && !path.startsWith("/account/api/paypal/status") && !path.startsWith("/account/api/autopay/status")) asked += (request.method + " " + path + " " + sent).trim()
                 if (path != "/api/plans" && request.getHeader("Authorization") != "Bearer test") return MockResponse().setResponseCode(401)
                 val body = when (path.substringBefore('?')) {
-                    "/api/plans" -> answer("offer_$offer")
-                    "/account/api/me" -> answer(member)
+                    "/api/plans" -> answer("offer_$offer").let { if (autopay) withAutopay(it) else it }
+                    "/account/api/me" -> me()
+                    "/account/api/autopay/start" -> """{"id":"9","url":"https://www.paypal.com/agree","total":"$29.97"}"""
+                    "/account/api/autopay/status" -> """{"status":"$paypal","active":false}"""
+                    "/account/api/autopay/stop" -> {
+                        runs = false
+                        """{"ok":true,"text":"Autopay is stopped."}"""
+                    }
                     "/upi/reserve" -> """{"amount":"299.07","amount_paise":29907,"expires_in":300,"upi_id":"shop@bank","upi_link":"upi://pay?pa=shop@bank&am=299.07","renewal":false,"starts":0}"""
                     "/upi/status" -> """{"active":$paid,"renewal":false}"""
                     "/upi/cancel" -> "{}"
@@ -122,7 +142,7 @@ class PayFlowTest {
     }
 
     private fun open() {
-        PlanGate.show(JSONObject(answer(member)))
+        PlanGate.show(JSONObject(me()))
         compose.setContent {
             page = LocalView.current
             MaterialTheme { AddonPlansScreen(PaddingValues(), onOpenAccount = { account++ }) }
@@ -239,5 +259,70 @@ class PayFlowTest {
         compose.onNodeWithText("Your plan").assertExists()
         tap("Change to Everything included")
         waitFor("It starts at once. The days you have left count towards it.")
+    }
+
+    @Test
+    fun `autopay is chosen on purpose, by PayPal or by card`() {
+        offer = "us"
+        autopay = true
+        open()
+        compose.onNodeWithText("Nothing renews by itself unless you choose it.").assertExists()
+        tap("Choose this plan#0")
+        waitFor("Your price stays the same.")
+        // Paying once is what is chosen at first.
+        compose.onNodeWithText("Nothing renews by itself.").assertExists()
+        compose.onNodeWithText("Pay $29.97 with PayPal").assertExists()
+        compose.onAllNodesWithText("Pay $29.97 by card").assertCountEquals(0)
+        tap("Autopay")
+        waitFor("Pay $29.97 by card")
+        tap("Pay $29.97 by card")
+        waitFor("Open the payment page again")
+        assertTrue(asked.any { it.startsWith("POST /account/api/autopay/start") && """"way":"card"""" in it && """"link":true""" in it && """"months":3""" in it })
+        assertFalse(asked.any { "/paypal/start" in it })
+        assertEquals("https://www.paypal.com/agree", org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.dataString)
+        member = "me_full"
+        runs = true
+        paypal = "paid"
+        waitFor("Thank you")
+        assertEquals("$29.97", PlanGate.access.value.autopay?.total)
+    }
+
+    @Test
+    fun `autopay needs the plan's word and a way that can do it`() {
+        val body = answer("offer_us")
+        assertTrue(AddonPlans.parse(body).plans.all { it.autopay == null })
+        assertTrue(AddonPlans.parse(withAutopay(body, allowed = false)).plans.all { it.autopay == null })
+        assertTrue(AddonPlans.parse(withAutopay(body, way = false)).plans.all { it.autopay == null })
+        val open = AddonPlans.parse(withAutopay(body))
+        assertEquals(listOf("paypal", "card"), open.plans.first().autopay!!.ways)
+        // The words about the offer's price are gone with the offer.
+        assertEquals("", open.copy(offerEnds = 100).at(100).plans.first().autopay!!.text)
+        assertEquals("Your price stays the same.", open.copy(offerEnds = 100).at(99).plans.first().autopay!!.text)
+    }
+
+    @Test
+    fun `an autopay that runs is shown, nothing is paid beside it, and it can be stopped`() {
+        offer = "us"
+        member = "me_renew"
+        runs = true
+        open()
+        waitFor("Next payment: $29.97 on March 9, 2027.")
+        compose.onNodeWithText("To change your plan, stop autopay first.").assertExists()
+        tap("Renew")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Payment").assertCountEquals(0)
+        tap("Stop autopay")
+        waitFor("Stop autopay?")
+        assertFalse(asked.any { "/autopay/stop" in it })
+        compose.onAllNodesWithText("Stop autopay")[1].performClick()
+        compose.waitUntil(8_000) { PlanGate.access.value.autopay == null }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Stop autopay?").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodes(hasText("Next payment", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the payment's last page leads back to the plans`() {
+        assertEquals(com.music.bitchord.playback.LinkRequest.Plans, com.music.bitchord.playback.MusicLink.parse(android.net.Uri.parse("appix://paid")))
+        assertEquals(null, com.music.bitchord.playback.MusicLink.parse(android.net.Uri.parse("appix://other")))
     }
 }

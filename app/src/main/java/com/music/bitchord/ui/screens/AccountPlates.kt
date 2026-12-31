@@ -87,12 +87,13 @@ internal fun PlanHero(state: AddonDashboardState, onPlans: () -> Unit) {
         if (waits) {
             PlanSaying(stringResource(R.string.plans_next_paid, state.nextName.inOrder(), longDay(state.nextStart)), look.ink, Modifier.padding(top = 4.dp))
         }
-        val renews = state.renewOpen && state.plansOpen && state.tier != FREE_TIER
+        // What pays for itself is not renewed by hand as well.
+        val renews = state.renewOpen && state.plansOpen && state.tier != FREE_TIER && state.autopay == null
         PlanButton(
             text = if (renews) state.renewText.ifBlank { stringResource(R.string.addon_renew) } else stringResource(R.string.plans_see),
             onClick = onPlans, look = look, quiet = !renews, modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
         )
-        if (state.renewNote.isNotBlank()) PlanSaying(state.renewNote, look.soft, Modifier.fillMaxWidth().padding(top = 10.dp), centred = true)
+        if (state.renewNote.isNotBlank() && state.autopay == null) PlanSaying(state.renewNote, look.soft, Modifier.fillMaxWidth().padding(top = 10.dp), centred = true)
     }
 }
 

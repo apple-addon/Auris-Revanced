@@ -32,7 +32,7 @@ internal data class HeldPayment(
                         .put("upiLink", it.upiLink).put("renewal", it.renewal).put("starts", it.starts),
                 )
             }
-            paypal?.let { put("paypal", JSONObject().put("id", it.id).put("url", it.url).put("total", it.total)) }
+            paypal?.let { put("paypal", JSONObject().put("id", it.id).put("url", it.url).put("total", it.total).put("auto", it.auto)) }
         }
         .toString()
 
@@ -53,7 +53,7 @@ internal data class HeldPayment(
                         upiLink = it.getString("upiLink"), renewal = it.getBoolean("renewal"), starts = it.getLong("starts"),
                     )
                 },
-                paypal = row.optJSONObject("paypal")?.let { AddonPaypalOrder(it.getString("id"), it.getString("url"), it.getString("total")) },
+                paypal = row.optJSONObject("paypal")?.let { AddonPaypalOrder(it.getString("id"), it.getString("url"), it.getString("total"), it.optString("auto")) },
                 endsAt = row.getLong("endsAt"),
             )
         }

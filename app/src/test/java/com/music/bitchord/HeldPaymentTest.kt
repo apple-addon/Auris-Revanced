@@ -54,4 +54,12 @@ class HeldPaymentTest {
         assertEquals("10 \u0633\u06cc\u06a9\u0646\u0688", "10 \u0633\u06cc\u06a9\u0646\u0688".keptTogether())
         assertEquals("", "".keptTogether())
     }
+
+    @Test
+    fun `an autopay that waited when the app was closed is still one afterwards`() {
+        val kept = HeldPayment("google:1", "full", "Everything included", 3, null, AddonPaypalOrder("9", "https://www.paypal.com/x", "$29.97", "card"), 5_000)
+        assertEquals(kept, HeldPayment.parse(kept.json()))
+        // Kept by the app before this one.
+        assertEquals("", HeldPayment.parse("""{"account":"a","tier":"full","name":"x","months":1,"endsAt":5,"paypal":{"id":"7","url":"u","total":"t"}}""").paypal!!.auto)
+    }
 }

@@ -377,8 +377,12 @@ fun AppleAddonDashboardScreen(
         }
     }
 
+    var stopAutopay by remember { mutableStateOf(false) }
     // ---- dialogs ----------------------------------------------------------
 
+    if (stopAutopay) StopAutopayQuestion(
+        say = { emitToast(it, "ok") }, onStopped = { runCatching { fetchAndApply(false) } }, onClose = { stopAutopay = false },
+    )
     if (rotateConfirm) {
         AlertDialog(
             onDismissRequest = { rotateConfirm = false },
@@ -474,6 +478,7 @@ fun AppleAddonDashboardScreen(
                         onSignInAgain = { openOnline(current.portalUrl) },
                     )
                     PlanHero(state = current, onPlans = { PlanPayment.leaving(onOpenPlans) })
+                    current.autopay?.let { AutopayCard(it, onStop = { stopAutopay = true }) }
                     if (!current.active) {
                         // Whoever had a plan before knows the way.
                         if (current.expiry == 0L) SetupGuideCard(current)

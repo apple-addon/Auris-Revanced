@@ -2114,4 +2114,16 @@
     <string name="apple_catalogue_storefront_failed">Länderliste konnte nicht geladen werden.</string>
     <string name="apple_catalogue_storefront_none">Kein Land gefunden</string>
     <string name="apple_song_not_in_country">Dieser Song ist im Land deines Apple-Music-Kontos nicht verfügbar</string>
+    <string name="auto_once">Einmal bezahlen</string>
+    <string name="auto_if_chosen">Nichts verlängert sich von selbst, außer du wählst es.</string>
+    <string name="auto_on">Verlängert sich von selbst</string>
+    <string name="auto_next">Nächste Zahlung: %1$s am %2$s.</string>
+    <string name="auto_stop">Autopay beenden</string>
+    <string name="auto_stop_title">Autopay beenden?</string>
+    <string name="auto_stop_text">Die bezahlten Tage bleiben. Deinen jetzigen Preis behältst du nur, solange Autopay läuft.</string>
+    <string name="auto_stop_first">Beende zuerst Autopay, um deinen Plan zu wechseln.</string>
+    <string name="pay_by_card">%1$s per Karte zahlen</string>
+    <string name="pay_sum">%1$s bezahlen</string>
+    <string name="pay_step_page">Die Zahlungsseite öffnet sich im Browser. Komm nach dem Bezahlen hierher zurück.</string>
+    <string name="pay_open_page_again">Zahlungsseite wieder öffnen</string>
 </resources>

@@ -30,12 +30,19 @@ internal enum class PlanMove {
     TOO_EARLY,
 
     /** Another plan is paid already and waits for its turn. */
-    OTHER_WAITS;
+    OTHER_WAITS,
 
-    val possible: Boolean get() = this != TOO_EARLY && this != OTHER_WAITS
+    /** This plan pays for itself: paying by hand as well would be paying twice. */
+    BY_ITSELF,
+
+    /** Another plan pays for itself, and would go on beside this one. */
+    AUTOPAY_FIRST;
+
+    val possible: Boolean get() = this != TOO_EARLY && this != OTHER_WAITS && this != BY_ITSELF && this != AUTOPAY_FIRST
 }
 
 internal fun planMove(have: PlanAccess, plan: AddonPlan, nowSeconds: Long): PlanMove = when {
+    have.autopay != null -> if (have.autopay.tier == plan.tier) PlanMove.BY_ITSELF else PlanMove.AUTOPAY_FIRST
     have.tier.isBlank() -> PlanMove.NEW
     have.tier == FREE_TIER -> PlanMove.FROM_FREE
     have.nextName.isNotBlank() && have.nextName != plan.name -> PlanMove.OTHER_WAITS
@@ -59,6 +66,8 @@ internal data class PlanOrder(
     val price: ShownPrice?,
     val pay: PlanPay,
     val move: PlanMove = PlanMove.NEW,
+    /** What can be chosen instead of paying once. */
+    val autopay: PlanAutopay? = null,
 )
 
 /** Where a payment stands. */
@@ -72,7 +81,7 @@ internal sealed interface PayStep {
     /** The time is over; the bank's word can still come. */
     data class TimeOver(val held: AddonUpiReservation, val endsAt: Long) : PayStep
 
-    /** PayPal's page is open in the browser. */
+    /** The page to pay on is open in the browser: PayPal's, or the one of an autopay. */
     data class Paypal(val order: AddonPaypalOrder, val endsAt: Long) : PayStep
 
     /** Agreed to, and PayPal looks at it itself. */
@@ -102,6 +111,8 @@ internal interface PayServer {
     suspend fun cancelUpi()
     suspend fun startPaypal(tier: String, months: Int): AddonPaypalOrder
     suspend fun paypalStatus(id: String): AddonPaypalStatus
+    suspend fun startAutopay(tier: String, months: Int, way: String): AddonPaypalOrder
+    suspend fun autopayStatus(id: String): AddonPaypalStatus
 
     /** The account as it is after the payment. */
     suspend fun account(): AddonDashboardState?
@@ -166,15 +177,15 @@ internal class PayDesk(
         open = !over
     }
 
-    /** [openPage] shows PayPal's own page. */
-    suspend fun pay(openPage: (String) -> Unit) {
+    /** [auto] is the way of an autopay, blank to pay once; [openPage] shows the page to pay on. */
+    suspend fun pay(auto: String = "", openPage: (String) -> Unit) {
         val wanted = order ?: return
         if (busy) return
         busy = true
         refused = null
         try {
-            if (wanted.pay == PlanPay.PAYPAL) {
-                val made = server.startPaypal(wanted.tier, wanted.months)
+            if (auto.isNotBlank() || wanted.pay == PlanPay.PAYPAL) {
+                val made = if (auto.isBlank()) server.startPaypal(wanted.tier, wanted.months) else server.startAutopay(wanted.tier, wanted.months, auto)
                 step = PayStep.Paypal(made, clock() + PAYPAL_WAIT_MS)
                 openPage(made.url)
             } else {
@@ -216,7 +227,7 @@ internal class PayDesk(
 
     private suspend fun askPaypal(made: AddonPaypalOrder, endsAt: Long, every: Long) {
         while (true) {
-            val next = when (quietly { server.paypalStatus(made.id) } ?: AddonPaypalStatus.WAITING) {
+            val next = when (quietly { if (made.auto.isBlank()) server.paypalStatus(made.id) else server.autopayStatus(made.id) } ?: AddonPaypalStatus.WAITING) {
                 AddonPaypalStatus.PAID -> return finish(0)
                 AddonPaypalStatus.CHECKING -> PayStep.Checking(made, endsAt)
                 AddonPaypalStatus.FAILED -> PayStep.Failed

@@ -2124,4 +2124,16 @@
     <string name="apple_catalogue_storefront_failed">לא ניתן לטעון את רשימת המדינות.</string>
     <string name="apple_catalogue_storefront_none">לא נמצאה מדינה</string>
     <string name="apple_song_not_in_country">השיר הזה אינו זמין במדינה של חשבון Apple Music שלך</string>
+    <string name="auto_once">תשלום חד-פעמי</string>
+    <string name="auto_if_chosen">שום דבר לא מתחדש לבד, אלא אם בוחרים בכך.</string>
+    <string name="auto_on">מתחדש לבד</string>
+    <string name="auto_next">התשלום הבא: %1$s ב-%2$s.</string>
+    <string name="auto_stop">עצירת התשלום האוטומטי</string>
+    <string name="auto_stop_title">לעצור את התשלום האוטומטי?</string>
+    <string name="auto_stop_text">הימים ששולמו נשארים. המחיר הנוכחי נשמר רק כל עוד התשלום האוטומטי פעיל.</string>
+    <string name="auto_stop_first">כדי להחליף מסלול, עצרו קודם את התשלום האוטומטי.</string>
+    <string name="pay_by_card">תשלום %1$s בכרטיס</string>
+    <string name="pay_sum">תשלום %1$s</string>
+    <string name="pay_step_page">דף התשלום נפתח בדפדפן. חזרו לכאן אחרי התשלום.</string>
+    <string name="pay_open_page_again">פתיחת דף התשלום שוב</string>
 </resources>

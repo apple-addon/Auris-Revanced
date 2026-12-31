@@ -2095,4 +2095,16 @@
     <string name="apple_catalogue_storefront_failed">无法加载国家/地区列表。</string>
     <string name="apple_catalogue_storefront_none">未找到国家/地区</string>
     <string name="apple_song_not_in_country">这首歌曲在你的 Apple Music 账户所在国家/地区不可用</string>
+    <string name="auto_once">只付一次</string>
+    <string name="auto_if_chosen">除非您选择，否则不会自动续费。</string>
+    <string name="auto_on">自动续费</string>
+    <string name="auto_next">下次付款：%2$s，%1$s。</string>
+    <string name="auto_stop">停止自动付款</string>
+    <string name="auto_stop_title">要停止自动付款吗？</string>
+    <string name="auto_stop_text">已付款的天数会保留。只有在自动付款开启时，才会保留您现在的价格。</string>
+    <string name="auto_stop_first">要更换方案，请先停止自动付款。</string>
+    <string name="pay_by_card">用银行卡支付 %1$s</string>
+    <string name="pay_sum">支付 %1$s</string>
+    <string name="pay_step_page">付款页面将在浏览器中打开。付款后请回到这里。</string>
+    <string name="pay_open_page_again">重新打开付款页面</string>
 </resources>

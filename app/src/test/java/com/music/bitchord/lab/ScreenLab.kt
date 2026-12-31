@@ -417,6 +417,9 @@ class ScreenLab {
         "plans_next" to { Plans("in", "me_next", waits = true) },
         "pay_review_in" to { Pay(PayStep.Review, PlanPay.UPI) },
         "pay_review_us" to { Pay(PayStep.Review, PlanPay.PAYPAL, move = PlanMove.UP, refused = "This plan is not open yet.") },
+        "pay_auto" to { Pay(PayStep.Review, PlanPay.PAYPAL, autopay = true) },
+        "pay_auto_waits" to { Pay(PayStep.Paypal(AddonPaypalOrder("9", "", "$29.97", "card"), 0), PlanPay.PAYPAL, autopay = true) },
+        "plans_autopay" to { Plans("us", "me_full", autopay = true) },
         "pay_upi" to { Pay(PayStep.Upi(AddonUpiReservation("299.07", 300, "appix@upi", "upi://pay?pa=appix@upi&pn=Appix&am=299.07&cu=INR", true, System.currentTimeMillis() / 1000 + 4 * 86400), 0), PlanPay.UPI) },
         "pay_paypal" to { Pay(PayStep.Paypal(AddonPaypalOrder("7", "", "$29.97"), 0), PlanPay.PAYPAL) },
         "pay_over" to { Pay(PayStep.TimeOver(AddonUpiReservation("299.07", 300, "", "", false, 0), 0), PlanPay.UPI) },
@@ -845,7 +848,7 @@ class ScreenLab {
     private fun answer(name: String): String = javaClass.getResource("/plans/$name.json")!!.readText()
 
     @Composable
-    private fun Plans(country: String, member: String, closed: Boolean = false, waits: Boolean = false, offer: Boolean = false) = PlanList(
+    private fun Plans(country: String, member: String, closed: Boolean = false, waits: Boolean = false, offer: Boolean = false, autopay: Boolean = false) = PlanList(
         catalogue = AddonPlans.parse(answer("offer_$country")).let { if (closed) it.copy(openPlans = emptySet()) else it }.let { list ->
             val usual = if (country == "in") listOf("₹49", "₹139", "₹119") else listOf("$5.99", "$11.99", "$9.99")
             if (!offer) list else list.copy(
@@ -855,12 +858,13 @@ class ScreenLab {
                 },
             )
         },
-        access = PlanGate.read(org.json.JSONObject(answer(member))).let { if (closed) it.copy(wish = "own:1") else it },
+        access = PlanGate.read(org.json.JSONObject(answer(member))).let { if (closed) it.copy(wish = "own:1") else it }
+            .let { if (autopay) it.copy(autopay = com.music.bitchord.data.apple.RunningAutopay("full", 3, "$26.99", 1_804_558_608)) else it },
         contentPadding = PaddingValues(top = 60.dp), busy = false, waits = waits, onWaiting = {}, onChoose = { _, _ -> }, onTell = { _, _, _ -> },
     )
 
     @Composable
-    private fun Pay(step: PayStep, pay: PlanPay, tier: String = "full", move: PlanMove = PlanMove.NEW, refused: String? = null) = PaymentPage(
+    private fun Pay(step: PayStep, pay: PlanPay, tier: String = "full", move: PlanMove = PlanMove.NEW, refused: String? = null, autopay: Boolean = false) = PaymentPage(
         order = PlanOrder(
             tier, if (tier == "full") "Everything included" else "Your Apple Music", if (tier == "full") 3 else 1,
             when {
@@ -869,6 +873,7 @@ class ScreenLab {
                 else -> ShownPrice("$9.99", "$29.97", 16)
             },
             pay, move,
+            if (autopay) com.music.bitchord.data.apple.PlanAutopay("Autopay", "It renews by itself every 3 months. The price you start with stays, also after the offer.", listOf("paypal", "card")) else null,
         ),
         step = step, contentPadding = PaddingValues(top = 60.dp), actions = PayActions(), left = 287, refused = refused,
     )

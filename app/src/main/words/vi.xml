@@ -2095,4 +2095,16 @@
     <string name="apple_catalogue_storefront_failed">Không thể tải danh sách quốc gia.</string>
     <string name="apple_catalogue_storefront_none">Không tìm thấy quốc gia</string>
     <string name="apple_song_not_in_country">Bài hát này không có ở quốc gia của tài khoản Apple Music của bạn</string>
+    <string name="auto_once">Trả một lần</string>
+    <string name="auto_if_chosen">Không có gì tự gia hạn, trừ khi bạn chọn.</string>
+    <string name="auto_on">Tự gia hạn</string>
+    <string name="auto_next">Lần trả tiếp theo: %1$s vào %2$s.</string>
+    <string name="auto_stop">Dừng tự động trả</string>
+    <string name="auto_stop_title">Dừng tự động trả?</string>
+    <string name="auto_stop_text">Những ngày đã trả vẫn còn. Giá hiện tại của bạn chỉ được giữ khi tự động trả còn bật.</string>
+    <string name="auto_stop_first">Để đổi gói, hãy dừng tự động trả trước.</string>
+    <string name="pay_by_card">Trả %1$s bằng thẻ</string>
+    <string name="pay_sum">Trả %1$s</string>
+    <string name="pay_step_page">Trang thanh toán mở trong trình duyệt. Trả xong hãy quay lại đây.</string>
+    <string name="pay_open_page_again">Mở lại trang thanh toán</string>
 </resources>

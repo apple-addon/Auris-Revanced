@@ -65,6 +65,14 @@ class PayDeskTest {
             return paper
         }
         override suspend fun paypalStatus(id: String): AddonPaypalStatus = paypal(time())
+        override suspend fun startAutopay(tier: String, months: Int, way: String): AddonPaypalOrder {
+            asked += "autopay $tier:$months $way"
+            return paper.copy(id = "9", auto = way)
+        }
+        override suspend fun autopayStatus(id: String): AddonPaypalStatus {
+            asked += "autopay status $id"
+            return paypal(time())
+        }
         override suspend fun account() = after
         override suspend fun readAgain() {
             asked += "read again"
@@ -259,5 +267,22 @@ class PayDeskTest {
         server.paidAt = currentTime + 5_000
         advanceTimeBy(25_000)
         assertTrue(desk.open && desk.step is PayStep.Paid)
+    }
+
+    @Test
+    fun `an autopay is started and asked for by its own address, also where paying once is UPI`() = desk { desk, server ->
+        desk.choose(rupees)
+        var opened = ""
+        desk.pay("razorpay") { opened = it }
+        assertEquals("https://www.paypal.com/x", opened)
+        assertEquals(listOf("autopay full:3 razorpay"), server.asked.toList())
+        assertFalse(desk.holding)
+        val watching = launch { desk.watch() }
+        advanceTimeBy(100)
+        server.paypal = { AddonPaypalStatus.PAID }
+        advanceTimeBy(5_000)
+        assertTrue(desk.step is PayStep.Paid)
+        assertTrue("autopay status 9" in server.asked)
+        watching.cancel()
     }
 }

@@ -23,7 +23,19 @@ internal data class PlanAccess(
     /** Before this moment (seconds) the running plan is not renewed or changed for a smaller one, and the server's word for it. */
     val renewAt: Long = 0L,
     val renewNote: String = "",
+    /** The plan pays for itself; null when it does not. */
+    val autopay: RunningAutopay? = null,
 )
+
+/** An autopay that runs: which plan, what is taken and when next (seconds). */
+data class RunningAutopay(val tier: String, val months: Int, val total: String, val next: Long) {
+    companion object {
+        /** [me] is the whole account answer. */
+        internal fun read(me: JSONObject): RunningAutopay? = me.optJSONObject("autopay")?.takeIf { it.optBoolean("on") }?.let {
+            RunningAutopay(it.optString("tier"), it.optInt("months", 1), it.optString("total").ifBlank { it.optString("price") }, it.optLong("next"))
+        }
+    }
+}
 
 /**
  * The plan's limits for the whole app, from the account dashboard's answer.
@@ -49,10 +61,11 @@ internal object PlanGate {
 
     fun read(me: JSONObject): PlanAccess {
         val wish = me.optString("wish")
-        val plan = me.optJSONObject("addon_plan") ?: return PlanAccess(wish = wish)
+        val autopay = RunningAutopay.read(me)
+        val plan = me.optJSONObject("addon_plan") ?: return PlanAccess(wish = wish, autopay = autopay)
         // Without a running plan there are no limits to tell, only whether the free days are open.
         val may = plan.optJSONObject("access")
-            ?: return PlanAccess(trialAvailable = plan.optBoolean("trial_available"), wish = wish)
+            ?: return PlanAccess(trialAvailable = plan.optBoolean("trial_available"), wish = wish, autopay = autopay)
         return PlanAccess(
             plan = plan.optString("name"),
             tier = plan.optString("tier"),
@@ -65,6 +78,7 @@ internal object PlanGate {
             nextStart = plan.optLong("next_start"),
             renewAt = plan.optLong("renew_at"),
             renewNote = plan.optJSONObject("renew")?.optString("note").orEmpty(),
+            autopay = autopay,
         )
     }
 

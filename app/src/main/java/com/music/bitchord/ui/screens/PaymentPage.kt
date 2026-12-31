@@ -16,6 +16,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +42,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Replay
@@ -49,6 +55,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +89,8 @@ import java.util.Locale
 
 /** What can be done on the payment page. */
 internal class PayActions(
-    val pay: () -> Unit = {},
+    /** With the way of an autopay; blank pays once. */
+    val pay: (String) -> Unit = {},
     val openUpi: () -> Unit = {},
     val copyId: () -> Unit = {},
     val copyAmount: () -> Unit = {},
@@ -134,8 +145,8 @@ internal fun PaymentPage(
                         PlanButton(stringResource(R.string.pay_new_qr), actions.again, Modifier.fillMaxWidth())
                         PlanButton(stringResource(R.string.pay_write), actions.contact, Modifier.fillMaxWidth(), quiet = true)
                     }
-                    is PayStep.Paypal -> Told(null, stringResource(R.string.plans_paypal_waiting), stringResource(R.string.plans_paypal_note), waits = true, plate = { OrderPlate(order) }) {
-                        PlanButton(stringResource(R.string.pay_open_paypal_again), actions.openPaypal, Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Rounded.OpenInNew)
+                    is PayStep.Paypal -> Told(null, stringResource(R.string.plans_paypal_waiting), stringResource(if (now.order.auto.isBlank()) R.string.plans_paypal_note else R.string.pay_step_page), waits = true, plate = { OrderPlate(order) }) {
+                        PlanButton(stringResource(if (now.order.auto.isBlank()) R.string.pay_open_paypal_again else R.string.pay_open_page_again), actions.openPaypal, Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Rounded.OpenInNew)
                         PlanButton(stringResource(R.string.plans_cancel_payment), actions.cancel, Modifier.fillMaxWidth(), quiet = true)
                     }
                     is PayStep.Checking -> Told(Icons.Rounded.HourglassEmpty, stringResource(R.string.pay_checking), stringResource(R.string.pay_checking_text), waits = true) {
@@ -165,6 +176,30 @@ internal fun moveWords(move: PlanMove): String? = when (move) {
     else -> null
 }
 
+/** One of two ways to go on, with what it means under it. */
+@Composable
+private fun Choice(title: String, text: String, on: Boolean, enabled: Boolean, onChoose: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    val shape = RoundedCornerShape(22.dp)
+    val edge by animateColorAsState(if (on) planGreen() else ink.copy(alpha = 0f), label = "edge")
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape).background(ink.copy(alpha = 0.06f)).border(2.dp, edge, shape)
+            .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = onChoose)
+            .padding(horizontal = 18.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            PlanHeading(title)
+            if (text.isNotBlank()) PlanSaying(text, modifier = Modifier.padding(top = 3.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, contentDescription = null,
+            tint = if (on) planGreen() else ink.copy(alpha = 0.35f), modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
 /** What is bought, in the plan's colours: its name, how long, and all of what it costs. */
 @Composable
 private fun OrderPlate(order: PlanOrder) {
@@ -183,22 +218,46 @@ private fun OrderPlate(order: PlanOrder) {
 @Composable
 private fun Review(order: PlanOrder, busy: Boolean, refused: String?, actions: PayActions) {
     val paypal = order.pay == PlanPay.PAYPAL
+    // Paying once is what is chosen until they choose otherwise: nothing goes on taking money by accident.
+    var byItself by rememberSaveable(order.tier, order.months) { mutableStateOf(false) }
+    val auto = order.autopay?.takeIf { byItself }
     OrderPlate(order)
+    order.autopay?.let { offered ->
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Choice(stringResource(R.string.auto_once), stringResource(R.string.plans_nothing_renews), auto == null, !busy) { byItself = false }
+            Choice(offered.title.inOrder(), offered.text.inOrder(), auto != null, !busy) { byItself = true }
+        }
+    }
     PlanCardPlain {
         PlanHeading(stringResource(R.string.plans_how_you_pay))
         Spacer(Modifier.height(8.dp))
-        val points = if (paypal) listOf(R.string.pay_step_paypal, R.string.plans_nothing_renews)
-        else listOf(R.string.pay_step_qr, R.string.pay_step_paise, R.string.plans_nothing_renews)
+        val points = when {
+            auto != null -> listOf(R.string.pay_step_page)
+            paypal -> listOf(R.string.pay_step_paypal)
+            else -> listOf(R.string.pay_step_qr, R.string.pay_step_paise)
+        } + if (order.autopay == null) listOf(R.string.plans_nothing_renews) else emptyList() // else the choice above says it
         points.forEach { PlanPoint(Icons.Rounded.Check, stringResource(it), MaterialTheme.colorScheme.onBackground, planGreen()) }
     }
     refused?.takeIf { it.isNotBlank() }?.let {
         PlanSaying(it, MaterialTheme.colorScheme.error, Modifier.fillMaxWidth().padding(horizontal = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, centred = true)
     }
     val total = order.price?.total.orEmpty().inOrder()
-    PlanButton(
+    if (auto == null) PlanButton(
         text = stringResource(if (paypal) R.string.plans_pay_paypal else R.string.pay_by_upi, total),
-        onClick = actions.pay, busy = busy, modifier = Modifier.fillMaxWidth(),
-    )
+        onClick = { actions.pay("") }, busy = busy, modifier = Modifier.fillMaxWidth(),
+    ) else auto.ways.forEachIndexed { index, way ->
+        PlanButton(
+            text = stringResource(
+                when (way) {
+                    "paypal" -> R.string.plans_pay_paypal
+                    "card" -> R.string.pay_by_card
+                    else -> R.string.pay_sum
+                },
+                total,
+            ),
+            onClick = { actions.pay(way) }, busy = busy && index == 0, enabled = !busy, quiet = index > 0, modifier = Modifier.fillMaxWidth(),
+        )
+    }
     PlanButton(stringResource(R.string.pay_back_to_plans), actions.back, Modifier.fillMaxWidth(), quiet = true, enabled = !busy)
 }
 

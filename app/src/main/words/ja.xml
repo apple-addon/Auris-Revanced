@@ -2095,4 +2095,16 @@
     <string name="apple_catalogue_storefront_failed">国のリストを読み込めませんでした。</string>
     <string name="apple_catalogue_storefront_none">国が見つかりません</string>
     <string name="apple_song_not_in_country">この曲は、Apple Music アカウントの国では利用できません</string>
+    <string name="auto_once">1回だけ支払う</string>
+    <string name="auto_if_chosen">選ばない限り、自動更新はありません。</string>
+    <string name="auto_on">自動で更新されます</string>
+    <string name="auto_next">次回のお支払い：%2$sに%1$s</string>
+    <string name="auto_stop">自動支払いを停止</string>
+    <string name="auto_stop_title">自動支払いを停止しますか？</string>
+    <string name="auto_stop_text">支払い済みの日数はそのまま残ります。現在の価格は、自動支払いが有効な間だけ続きます。</string>
+    <string name="auto_stop_first">プランを変更するには、先に自動支払いを停止してください。</string>
+    <string name="pay_by_card">カードで%1$sを支払う</string>
+    <string name="pay_sum">%1$sを支払う</string>
+    <string name="pay_step_page">支払いページがブラウザで開きます。支払いが済んだらここに戻ってください。</string>
+    <string name="pay_open_page_again">支払いページをもう一度開く</string>
 </resources>

@@ -2095,4 +2095,16 @@
     <string name="apple_catalogue_storefront_failed">Daftar negara tidak dapat dimuat.</string>
     <string name="apple_catalogue_storefront_none">Negara tidak ditemukan</string>
     <string name="apple_song_not_in_country">Lagu ini tidak tersedia di negara akun Apple Music kamu</string>
+    <string name="auto_once">Bayar sekali</string>
+    <string name="auto_if_chosen">Tidak ada yang diperpanjang sendiri, kecuali Anda memilihnya.</string>
+    <string name="auto_on">Diperpanjang sendiri</string>
+    <string name="auto_next">Pembayaran berikutnya: %1$s pada %2$s.</string>
+    <string name="auto_stop">Hentikan bayar otomatis</string>
+    <string name="auto_stop_title">Hentikan bayar otomatis?</string>
+    <string name="auto_stop_text">Hari yang sudah dibayar tetap ada. Harga Anda sekarang hanya berlaku selama bayar otomatis aktif.</string>
+    <string name="auto_stop_first">Untuk mengganti paket, hentikan bayar otomatis dulu.</string>
+    <string name="pay_by_card">Bayar %1$s dengan kartu</string>
+    <string name="pay_sum">Bayar %1$s</string>
+    <string name="pay_step_page">Halaman pembayaran terbuka di browser. Kembali ke sini setelah membayar.</string>
+    <string name="pay_open_page_again">Buka lagi halaman pembayaran</string>
 </resources>

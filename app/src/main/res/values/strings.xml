@@ -2214,4 +2214,16 @@
         <item quantity="one">Music on %1$d day in a row.</item>
         <item quantity="other">Your longest run: music on %1$d days in a row.</item>
     </plurals>
+    <string name="auto_once">Pay once</string>
+    <string name="auto_if_chosen">Nothing renews by itself unless you choose it.</string>
+    <string name="auto_on">It renews by itself</string>
+    <string name="auto_next">Next payment: %1$s on %2$s.</string>
+    <string name="auto_stop">Stop autopay</string>
+    <string name="auto_stop_title">Stop autopay?</string>
+    <string name="auto_stop_text">The days you have paid for stay. The price you have now is kept only while autopay runs.</string>
+    <string name="auto_stop_first">To change your plan, stop autopay first.</string>
+    <string name="pay_by_card">Pay %1$s by card</string>
+    <string name="pay_sum">Pay %1$s</string>
+    <string name="pay_step_page">The payment page opens in your browser. Come back here when you have paid.</string>
+    <string name="pay_open_page_again">Open the payment page again</string>
 </resources>

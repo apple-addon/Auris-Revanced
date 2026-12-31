@@ -2097,4 +2097,16 @@
     <string name="apple_catalogue_storefront_failed">Ülke listesi yüklenemedi.</string>
     <string name="apple_catalogue_storefront_none">Ülke bulunamadı</string>
     <string name="apple_song_not_in_country">Bu şarkı Apple Music hesabınızın ülkesinde kullanılamıyor</string>
+    <string name="auto_once">Bir kez öde</string>
+    <string name="auto_if_chosen">Siz seçmedikçe hiçbir şey kendiliğinden yenilenmez.</string>
+    <string name="auto_on">Kendiliğinden yenilenir</string>
+    <string name="auto_next">Sonraki ödeme: %1$s, %2$s.</string>
+    <string name="auto_stop">Otomatik ödemeyi durdur</string>
+    <string name="auto_stop_title">Otomatik ödeme durdurulsun mu?</string>
+    <string name="auto_stop_text">Ödediğiniz günler kalır. Şimdiki fiyatınız yalnızca otomatik ödeme açıkken geçerlidir.</string>
+    <string name="auto_stop_first">Planınızı değiştirmek için önce otomatik ödemeyi durdurun.</string>
+    <string name="pay_by_card">Kartla %1$s öde</string>
+    <string name="pay_sum">%1$s öde</string>
+    <string name="pay_step_page">Ödeme sayfası tarayıcınızda açılır. Ödeyince buraya dönün.</string>
+    <string name="pay_open_page_again">Ödeme sayfasını yeniden aç</string>
 </resources>

@@ -2145,4 +2145,16 @@
     <string name="apple_catalogue_storefront_failed">Не удалось загрузить список стран.</string>
     <string name="apple_catalogue_storefront_none">Страна не найдена</string>
     <string name="apple_song_not_in_country">Эта песня недоступна в стране вашего аккаунта Apple Music</string>
+    <string name="auto_once">Оплатить один раз</string>
+    <string name="auto_if_chosen">Ничто не продлевается само, если вы это не выберете.</string>
+    <string name="auto_on">Продлевается само</string>
+    <string name="auto_next">Следующий платёж: %1$s, %2$s.</string>
+    <string name="auto_stop">Остановить автоплатёж</string>
+    <string name="auto_stop_title">Остановить автоплатёж?</string>
+    <string name="auto_stop_text">Оплаченные дни останутся. Ваша нынешняя цена действует, только пока включён автоплатёж.</string>
+    <string name="auto_stop_first">Чтобы сменить план, сначала остановите автоплатёж.</string>
+    <string name="pay_by_card">Оплатить %1$s картой</string>
+    <string name="pay_sum">Оплатить %1$s</string>
+    <string name="pay_step_page">Страница оплаты откроется в браузере. После оплаты вернитесь сюда.</string>
+    <string name="pay_open_page_again">Снова открыть страницу оплаты</string>
 </resources>
