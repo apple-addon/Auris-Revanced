@@ -1222,7 +1222,7 @@ internal fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null && enabled) Modifier.clickable(onClick = com.music.bitchord.ui.components.keyboardAway(onClick)) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
             // Tighter where the description line is hidden: a lone title in

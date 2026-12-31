@@ -56,6 +56,19 @@ class AddSourceLinkTest {
         compose.onAllNodesWithText("Add source").assertCountEquals(0)
     }
 
+    @Test
+    fun `the old window going away leaves the button of the new one`() {
+        val old = AddSourceLink.Target(MISSING, "Add source") {}
+        val new = AddSourceLink.Target(MISSING, "Add source") {}
+        AddSourceLink.target = old
+        AddSourceLink.target = new
+        AddSourceLink.remove(old)
+        compose.setContent { MessageState(MISSING, actionLabel = "Retry", onAction = {}) }
+        compose.onAllNodesWithText("Add source").assertCountEquals(1)
+        compose.runOnIdle { AddSourceLink.remove(new) }
+        compose.onAllNodesWithText("Add source").assertCountEquals(0)
+    }
+
     private companion object {
         const val MISSING = "Install an Apple Music manifest on the Sources screen."
     }

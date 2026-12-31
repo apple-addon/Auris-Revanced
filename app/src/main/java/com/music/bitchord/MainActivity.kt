@@ -812,7 +812,7 @@ private fun BitChordApp(
     val addonLink = stringResource(R.string.provider_apple_addon_needed_link)
     val refreshLabel = stringResource(R.string.refresh)
     androidx.compose.runtime.DisposableEffect(missingAppleManifest, addSourceLabel) {
-        com.music.bitchord.ui.components.AddSourceLink.target =
+        val target =
             com.music.bitchord.ui.components.AddSourceLink.Target(
                 message = missingAppleManifest,
                 label = addSourceLabel,
@@ -828,7 +828,8 @@ private fun BitChordApp(
                 nav.settingsSubScreen = "sources"
                 nav.showSources = true
             }
-        onDispose { com.music.bitchord.ui.components.AddSourceLink.target = null }
+        com.music.bitchord.ui.components.AddSourceLink.target = target
+        onDispose { com.music.bitchord.ui.components.AddSourceLink.remove(target) }
     }
     // A page that could not be read asks again at once when the line is back.
     com.music.bitchord.ui.components.TriesAgain.lineBack = AppSettings.networkRecovered

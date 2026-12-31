@@ -1265,6 +1265,15 @@ object AddSourceLink {
         val open: () -> Unit,
     )
     var target by mutableStateOf<Target?>(null)
+
+    /**
+     * Takes [mine] away, and nothing a newer window has put in its place: opened
+     * again after Back, the new window is there before the old one is gone, and
+     * the page was left with its bare text and "Retry".
+     */
+    fun remove(mine: Target) {
+        if (target === mine) target = null
+    }
 }
 
 @Composable

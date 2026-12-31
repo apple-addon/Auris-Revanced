@@ -1480,10 +1480,7 @@ object AudioCache {
         // The first queue entry with something to warm, of either kind. A
         // source-backed one is only warmable when the caller handed its own
         // playback URI along — see [Upcoming.uri].
-        val nextUpcoming = upcoming.firstOrNull {
-            it.mediaId !in Downloads.saved.value &&
-                (SourceRegistry.parseTrackKey(it.mediaId) == null || it.uri != null)
-        }
+        val nextUpcoming = headOf(upcoming)
         // With substitution possible, only the *bytes* half drops out. Read-
         // ahead builds its own spec below from an id alone and carries none of
         // the title and artist a substitution is matched on — so it resolves
@@ -1782,6 +1779,19 @@ object AudioCache {
                 fetch(key, uri, 0, QUEUE_OPENING_BYTES, pinKey = true)
             }
         }
+    }
+
+    /** The song [prefetchQueue] reads ahead: the first that is not saved on the phone and can be read. */
+    internal fun headOf(upcoming: List<Upcoming>, isSaved: (String) -> Boolean = { it in Downloads.saved.value }): Upcoming? =
+        upcoming.firstOrNull { !isSaved(it.mediaId) && (SourceRegistry.parseTrackKey(it.mediaId) == null || it.uri != null) }
+
+    /**
+     * The songs that get their opening, of the [queue] after the one playing: all but the one [prefetchQueue]
+     * reads. The second one was left out by both, and two quick skips waited on the network.
+     */
+    internal fun openingsOf(queue: List<Upcoming>, isSaved: (String) -> Boolean = { it in Downloads.saved.value }): List<Upcoming> {
+        val head = headOf(queue.take(QUEUE_DEPTH), isSaved)
+        return queue.take(QUEUE_DEPTH + QUEUE_OPENINGS).filter { it.mediaId != head?.mediaId }
     }
 
     data class Upcoming(

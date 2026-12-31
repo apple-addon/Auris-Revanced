@@ -497,7 +497,7 @@ private fun AudioSettingsSearchResults(
                     AudioSettingNavRow(
                         title = entry.title,
                         subtitle = entry.subtitle,
-                        onClick = {
+                        onClick = com.music.bitchord.ui.components.keyboardAway {
                             entry.route?.let(onOpenRoute)
                                 ?: entry.page?.let(onOpenPage)
                         },

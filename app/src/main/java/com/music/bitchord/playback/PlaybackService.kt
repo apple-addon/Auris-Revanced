@@ -8604,7 +8604,7 @@ class PlaybackService : MediaLibraryService() {
         AudioCache.noteSongs(near.map { it.toSong() })
         AudioCache.prefetchQueue(near.map(::upcomingOf))
         AudioCache.prefetchOpenings(
-            items.drop(AudioCache.QUEUE_DEPTH).take(AudioCache.QUEUE_OPENINGS).map(::upcomingOf),
+            AudioCache.openingsOf(items.map(::upcomingOf)),
         )
     }
 

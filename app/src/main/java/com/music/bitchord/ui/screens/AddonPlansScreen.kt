@@ -238,12 +238,16 @@ fun AddonPlansScreen(
     }
     DisposableEffect(desk.holding, desk.open) {
         PlanPayment.guard = if (desk.holding) ({ go -> if (!cancelling) afterCancel = go }) else null
-        PlanPayment.step = if (desk.open) ({ leavePayment(); true }) else null
+        val step: (() -> Boolean)? = if (desk.open) ({ leavePayment(); true }) else null
+        PlanPayment.step = step
         PlanPayment.shown = desk.open
         onDispose {
-            PlanPayment.guard = null
-            PlanPayment.step = null
-            PlanPayment.shown = false
+            // Not what the page of a newer window has put in its place.
+            if (PlanPayment.step === step) {
+                PlanPayment.guard = null
+                PlanPayment.step = null
+                PlanPayment.shown = false
+            }
         }
     }
     afterCancel?.let { next ->
