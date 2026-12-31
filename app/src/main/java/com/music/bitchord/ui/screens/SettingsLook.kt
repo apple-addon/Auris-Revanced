@@ -151,7 +151,7 @@ internal fun SectionTile(
             scale(if (mirrored) -1f else 1f, 1f) { picture(tint) }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, top = 48.dp, bottom = 11.dp)) {
-            Text(
+            com.music.bitchord.ui.components.WholeWord(
                 title, color = MaterialTheme.colorScheme.onBackground, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )

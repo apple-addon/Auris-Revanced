@@ -821,7 +821,7 @@ private fun InAParty(
         header = stringResource(R.string.listen_together_code),
         footer = stringResource(R.string.listen_together_code_footer),
     ) {
-        Text(
+        com.music.bitchord.ui.components.WholeWord(
             text = state.code.orEmpty(),
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,

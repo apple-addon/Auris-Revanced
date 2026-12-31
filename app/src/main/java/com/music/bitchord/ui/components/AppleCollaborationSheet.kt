@@ -103,9 +103,9 @@ fun AppleCollaborationSheet(
                         state.error ?: uiText("Apple Music did not answer."),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Under each other where long words leave no room beside each other.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onCheckAgain) { Text(uiText("Check again")) }
-                        Spacer(Modifier.width(8.dp))
                         TextButton(onClick = onDismiss) { Text(uiText("Close")) }
                     }
                 }

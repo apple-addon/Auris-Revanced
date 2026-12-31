@@ -1713,7 +1713,7 @@ private fun LocalTab(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
+            com.music.bitchord.ui.components.WholeWord(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
             )

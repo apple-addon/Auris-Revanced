@@ -249,7 +249,7 @@ private fun IndexRow(icon: ImageVector, tint: androidx.compose.ui.graphics.Color
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(ICON_SIZE))
         Spacer(Modifier.width(ICON_GAP))
-        Text(
+        com.music.bitchord.ui.components.WholeWord(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,

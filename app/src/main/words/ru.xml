@@ -63,7 +63,7 @@
     <string name="settings_search_empty">Нет настроек по запросу «%1$s»</string>
     <string name="settings_category_audio">Аудио</string>
     <string name="settings_category_general">Общие</string>
-    <string name="settings_category_audiophiles">Для аудиофилов</string>
+    <string name="settings_category_audiophiles">Аудиофилам</string>
     <string name="settings_category_playback">Воспроизведение</string>
     <string name="settings_category_downloads">Загрузки</string>
     <string name="settings_category_now_playing">Сейчас играет</string>

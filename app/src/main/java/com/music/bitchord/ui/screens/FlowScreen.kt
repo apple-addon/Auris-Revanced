@@ -456,14 +456,15 @@ private fun FlowHero(
                             scaleY = scale
                         },
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
+                    if (!tightPage()) {
+                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    com.music.bitchord.ui.components.WholeWord(
                         stringResource(R.string.play),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        softWrap = false,
                     )
                 }
                 FlowGlassCircle(

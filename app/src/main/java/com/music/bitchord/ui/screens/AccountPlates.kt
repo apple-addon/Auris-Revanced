@@ -157,8 +157,8 @@ private fun WayIn(mark: Int, name: String, value: String, onAdd: (() -> Unit)?) 
 ) {
     Icon(painterResource(mark), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
     Spacer(Modifier.width(13.dp))
-    Text(name, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
-    Text(
+    com.music.bitchord.ui.components.WholeWord(name, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
+    com.music.bitchord.ui.components.WholeWord(
         text = value, color = if (onAdd == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, fontSize = 15.sp,
         fontWeight = if (onAdd == null) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
         textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(start = 14.dp),

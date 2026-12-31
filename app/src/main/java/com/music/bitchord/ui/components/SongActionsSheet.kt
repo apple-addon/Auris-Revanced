@@ -909,7 +909,7 @@ private fun RowScope.ActionTile(icon: ImageVector, label: String, ink: Color, on
             .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
         Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
-        Text(
+        com.music.bitchord.ui.components.WholeWord(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = ink,

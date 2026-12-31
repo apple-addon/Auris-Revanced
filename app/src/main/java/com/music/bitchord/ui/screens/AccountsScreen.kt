@@ -341,7 +341,7 @@ private fun AccountLine(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        com.music.bitchord.ui.components.WholeWord(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

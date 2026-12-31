@@ -265,7 +265,7 @@ internal fun ShareAction(
                     modifier = Modifier.size(19.dp),
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(
+                com.music.bitchord.ui.components.WholeWord(
                     text = if (isSaved) (savedLabel ?: label) else label,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.W700,
