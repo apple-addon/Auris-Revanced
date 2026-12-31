@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">ซ่อนเมนู</string>
     <string name="plans_best_value">คุ้มที่สุด</string>
     <string name="plans_a_month">ต่อเดือน</string>
+    <string name="plans_offer_until">ข้อเสนอถึง %1$s</string>
+    <string name="plans_usually">ปกติ %1$s</string>
     <string name="plans_pay_once">จ่าย %1$s ครั้งเดียว</string>
     <string name="plans_pay_once_less">จ่าย %1$s ครั้งเดียว ถูกลง %2$d%%</string>
     <string name="plans_one_at_a_time">จ่ายทีละหนึ่งเดือน</string>

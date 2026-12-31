@@ -70,11 +70,17 @@ import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.words.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -195,7 +201,16 @@ fun AddonPlansScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val loaded by AddonPlans.catalogue.collectAsStateWithLifecycle()
-    val catalogue = loaded ?: remember { AddonPlans.saved(context) }
+    val listed = loaded ?: remember { AddonPlans.saved(context) }
+    // The offer ends while the page is open too, and without internet.
+    val now by produceState(System.currentTimeMillis() / 1_000, listed.offerEnds) {
+        val end = listed.offerEnds ?: return@produceState
+        do {
+            value = System.currentTimeMillis() / 1_000
+            delay(((end - value) * 1_000).coerceIn(1_000, 60_000))
+        } while (value < end)
+    }
+    val catalogue = remember(listed, listed.at(now) == listed) { listed.at(now) }
     val access by PlanGate.access.collectAsStateWithLifecycle()
     var working by remember { mutableStateOf(false) }
 
@@ -425,7 +440,7 @@ internal fun PlanList(
         val months = chosen.takeIf { it in plan.prices } ?: plan.periods.last()
         PlanCard(
             plan = plan, own = plan.features - shared.toSet(), months = months, onMonths = { chosen = it }, access = access,
-            onSale = catalogue.onSale(plan, months), freeDays = catalogue.trialDays, busy = busy,
+            onSale = catalogue.onSale(plan, months), freeDays = catalogue.trialDays, offerEnds = catalogue.offerEnds, busy = busy,
             onChoose = { onChoose(plan, months) }, onTell = { onTell(plan, months, it) }, modifier = place,
         )
     }
@@ -475,6 +490,8 @@ private fun PlanCard(
     access: PlanAccess,
     onSale: Boolean,
     freeDays: Int,
+    /** The offer's last second; null with none. */
+    offerEnds: Long?,
     busy: Boolean,
     onChoose: () -> Unit,
     /** With whether it was asked for already. */
@@ -502,6 +519,7 @@ private fun PlanCard(
                 if (months > 0) PlanSaying(stringResource(R.string.plans_a_month), look.ink, Modifier.padding(start = 8.dp).alignByBaseline())
             }
         }
+        if (offerEnds != null && price.usual.isNotBlank() && price.usual != price.price) OfferLine(price.usual, offerEnds, look, Modifier.padding(top = 2.dp))
         if (plan.periods.size > 1) {
             Spacer(Modifier.height(14.dp))
             Periods(plan, months, look, onMonths)
@@ -535,6 +553,23 @@ private fun PlanCard(
             own.forEach { PlanPoint(Icons.Rounded.Check, it.inOrder(), look.ink) }
         }
     }
+}
+
+/** The price without the offer, crossed out, and how long the offer lasts. */
+@Composable
+private fun OfferLine(usual: String, ends: Long, look: PlanLook, modifier: Modifier = Modifier) {
+    val until = stringResource(R.string.plans_offer_until, longDay(ends))
+    // A crossed-out price is read out like any other: said in words.
+    val spoken = stringResource(R.string.plans_usually, usual.inOrder()) + ". " + until
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(color = look.soft, textDecoration = TextDecoration.LineThrough)) { append(usual.inOrder()) }
+            append("   ")
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(until) }
+        },
+        color = look.ink, fontSize = 15.sp, lineHeight = 20.sp,
+        modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
 }
 
 /** One month or three, each with what it costs a month and what is paid: nobody finds out about the sum at the end. */

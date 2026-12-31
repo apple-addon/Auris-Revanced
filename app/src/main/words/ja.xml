@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">メニューを隠す</string>
     <string name="plans_best_value">一番お得</string>
     <string name="plans_a_month">1か月</string>
+    <string name="plans_offer_until">%1$sまでの特別価格</string>
+    <string name="plans_usually">通常 %1$s</string>
     <string name="plans_pay_once">お支払いは%1$sを1回だけ。</string>
     <string name="plans_pay_once_less">お支払いは%1$sを1回だけ。%2$d%%お得です。</string>
     <string name="plans_one_at_a_time">1か月ごとのお支払いです。</string>

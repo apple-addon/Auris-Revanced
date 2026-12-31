@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">Sembunyikan menu</string>
     <string name="plans_best_value">Paling hemat</string>
     <string name="plans_a_month">per bulan</string>
+    <string name="plans_offer_until">Promo sampai %1$s</string>
+    <string name="plans_usually">Biasanya %1$s</string>
     <string name="plans_pay_once">Anda membayar %1$s sekali.</string>
     <string name="plans_pay_once_less">Anda membayar %1$s sekali. Itu %2$d%% lebih murah.</string>
     <string name="plans_one_at_a_time">Anda membayar per bulan.</string>

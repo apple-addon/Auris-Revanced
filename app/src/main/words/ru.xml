@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">Скрыть меню</string>
     <string name="plans_best_value">Выгоднее всего</string>
     <string name="plans_a_month">в месяц</string>
+    <string name="plans_offer_until">Предложение до %1$s</string>
+    <string name="plans_usually">Обычно %1$s</string>
     <string name="plans_pay_once">Вы платите %1$s один раз.</string>
     <string name="plans_pay_once_less">Вы платите %1$s один раз. Это на %2$d%% меньше.</string>
     <string name="plans_one_at_a_time">Вы платите за один месяц.</string>

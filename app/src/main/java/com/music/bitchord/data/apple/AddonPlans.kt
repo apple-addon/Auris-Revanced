@@ -23,7 +23,14 @@ internal data class ShownPrice(
     val total: String,
     /** Against paying month by month; 0 says nothing. */
     val percentLess: Int = 0,
-)
+    /** While there is an offer: the price without it, crossed out beside [price]. Empty with none. */
+    val usual: String = "",
+    val usualTotal: String = "",
+    val usualPercentLess: Int = 0,
+) {
+    /** What it costs once the offer is over. */
+    fun afterOffer(): ShownPrice = if (usual.isBlank()) this else ShownPrice(usual, usualTotal.ifBlank { usual }, usualPercentLess)
+}
 
 /** One plan, with its price by the number of months it is sold for. */
 internal data class AddonPlan(
@@ -52,7 +59,13 @@ internal data class PlanCatalogue(
     val note: String = "",
     /** How long the free plan lasts. */
     val trialDays: Int = 3,
+    /** The offer's last second; null with no offer. */
+    val offerEnds: Long? = null,
 ) {
+    /** The list as it is at [seconds]: past its end the offer is gone, also on a phone without internet. */
+    fun at(seconds: Long): PlanCatalogue = if (offerEnds == null || seconds < offerEnds) this
+    else copy(offerEnds = null, plans = plans.map { plan -> plan.copy(prices = plan.prices.mapValues { it.value.afterOffer() }) })
+
     /** The free days, which are sold for 0 months, need no way to pay. */
     fun onSale(plan: AddonPlan, months: Int): Boolean =
         (pay != PlanPay.NONE || months == 0) && "${plan.tier}:$months" in openPlans
@@ -131,6 +144,7 @@ internal object AddonPlans {
             },
             note = json.optString("note"),
             trialDays = json.optInt("trial_days", 3),
+            offerEnds = json.optLong("offer_ends").takeIf { it > 0 },
         )
     }
 
@@ -142,6 +156,9 @@ internal object AddonPlans {
                 price = price.getString("price"),
                 total = price.getString("total"),
                 percentLess = price.optInt("percent_less"),
+                usual = price.optString("usual"),
+                usualTotal = price.optString("usual_total"),
+                usualPercentLess = price.optInt("usual_percent_less"),
             )
         }
     }
@@ -152,7 +169,7 @@ internal object AddonPlans {
     /** Said wherever the addon is sold (the owner, 2026-12-26); the server says it in the same words. */
     private const val ANY_PLAYER = "Works in any player that supports addons; Appix, our own app, is built around it"
 
-    /** Nothing is on sale here: only the server can say so. Its own words and prices of 2026-12-28. */
+    /** Nothing is on sale here: only the server can say so. Its own words, and the usual prices of 2026-12-31: an offer is never built in. */
     val BUILT_IN = PlanCatalogue(
         plans = listOf(
             AddonPlan(
@@ -169,7 +186,7 @@ internal object AddonPlans {
                     "Apple Radio, music videos, films and shows",
                     "Apple TV+ included if you are on the Apple Music Student Plan",
                 ),
-                prices = mapOf(1 to ShownPrice("₹39", "₹39")),
+                prices = mapOf(1 to ShownPrice("₹49", "₹49")),
             ),
             AddonPlan(
                 tier = "full",
@@ -185,7 +202,7 @@ internal object AddonPlans {
                     "Apple Radio, music videos, films and shows",
                     "Your own library, likes and playlists",
                 ),
-                prices = mapOf(1 to ShownPrice("₹119", "₹119"), 3 to ShownPrice("₹99", "₹299", 16)),
+                prices = mapOf(1 to ShownPrice("₹139", "₹139"), 3 to ShownPrice("₹119", "₹357", 14)),
             ),
         ),
     )

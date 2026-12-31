@@ -61,6 +61,28 @@ class AddonPlansTest {
         assertTrue(read.onSale(read.plans.single(), 0))
     }
 
+    /** As agreed with the server on 2026-12-31: [ShownPrice.usual] is crossed out until the offer's last second. */
+    @Test
+    fun anOfferEndsByItself() {
+        val read = AddonPlans.parse(
+            """{"plans":[{"tier":"full","name":"Everything included","shown":{
+              "1":{"price":"₹119","total":"₹119","percent_less":0,"usual":"₹139","usual_total":"₹139","offer_percent":14,"usual_percent_less":0},
+              "3":{"price":"₹99","total":"₹299","percent_less":16,"usual":"₹119","usual_total":"₹357","offer_percent":16,"usual_percent_less":14}},
+              "autopay":{"allowed":true,"locks":"offer","words":{"title":"","text":""}}}],
+              "open_plans":["full:1"],"pay":"upi","ways":[{"way":"razorpay","open":"https://alac.in/account"}],"offer_ends":1799000999}""",
+        )
+        assertEquals(PlanPay.UPI, read.pay)
+        assertEquals(read, read.at(1_799_000_998))
+        assertEquals("₹119" to "₹139", read.plans.single().prices.getValue(1).let { it.price to it.usual })
+        val after = read.at(1_799_000_999)
+        assertEquals(mapOf(1 to ShownPrice("₹139", "₹139"), 3 to ShownPrice("₹119", "₹357", 14)), after.plans.single().prices)
+        assertEquals(null, after.offerEnds)
+        assertTrue(after.onSale(after.plans.single(), 1))
+        // A list without an offer stays as it is, for ever.
+        assertEquals(builtIn, builtIn.at(Long.MAX_VALUE))
+        assertTrue(builtIn.plans.flatMap { it.prices.values }.all { it.usual.isEmpty() })
+    }
+
     @Test
     fun theCopyInTheAppSellsNothing() {
         assertEquals(listOf("own", "full"), builtIn.plans.map { it.tier })

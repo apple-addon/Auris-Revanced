@@ -2132,6 +2132,8 @@
     <string name="side_menu_hide">Hide menu</string>
     <string name="plans_best_value">Best value</string>
     <string name="plans_a_month">a month</string>
+    <string name="plans_offer_until">Offer until %1$s</string>
+    <string name="plans_usually">Usually %1$s</string>
     <string name="plans_pay_once">You pay %1$s once.</string>
     <string name="plans_pay_once_less">You pay %1$s once. That is %2$d%% less.</string>
     <string name="plans_one_at_a_time">You pay for one month at a time.</string>

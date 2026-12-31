@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">隐藏菜单</string>
     <string name="plans_best_value">最划算</string>
     <string name="plans_a_month">每月</string>
+    <string name="plans_offer_until">优惠截至%1$s</string>
+    <string name="plans_usually">原价 %1$s</string>
     <string name="plans_pay_once">一次支付 %1$s。</string>
     <string name="plans_pay_once_less">一次支付 %1$s，便宜 %2$d%%。</string>
     <string name="plans_one_at_a_time">每次支付一个月。</string>

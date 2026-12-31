@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">Menüyü gizle</string>
     <string name="plans_best_value">En uygun fiyat</string>
     <string name="plans_a_month">aylık</string>
+    <string name="plans_offer_until">İndirim %1$s tarihine kadar geçerli</string>
+    <string name="plans_usually">Normalde %1$s</string>
     <string name="plans_pay_once">%1$s bir kez ödersiniz.</string>
     <string name="plans_pay_once_less">%1$s bir kez ödersiniz. Bu %%%2$d daha az.</string>
     <string name="plans_one_at_a_time">Her seferinde bir ay için ödersiniz.</string>

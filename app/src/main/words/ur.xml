@@ -2038,6 +2038,8 @@
     <string name="side_menu_hide">مینو چھپائیں</string>
     <string name="plans_best_value">سب سے کفایتی</string>
     <string name="plans_a_month">فی مہینہ</string>
+    <string name="plans_offer_until">پیشکش %1$s تک</string>
+    <string name="plans_usually">عام طور پر %1$s</string>
     <string name="plans_pay_once">آپ ایک بار %1$s دیتے ہیں۔</string>
     <string name="plans_pay_once_less">آپ ایک بار %1$s دیتے ہیں۔ یہ %2$d%% کم ہے۔</string>
     <string name="plans_one_at_a_time">آپ ایک وقت میں ایک مہینے کی ادائیگی کرتے ہیں۔</string>

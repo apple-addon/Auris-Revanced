@@ -2273,6 +2273,8 @@
     <string name="side_menu_hide">मेन्यू छिपाएँ</string>
     <string name="plans_best_value">सबसे किफ़ायती</string>
     <string name="plans_a_month">हर महीने</string>
+    <string name="plans_offer_until">ऑफ़र %1$s तक</string>
+    <string name="plans_usually">आम तौर पर %1$s</string>
     <string name="plans_pay_once">आप एक बार %1$s देते हैं।</string>
     <string name="plans_pay_once_less">आप एक बार %1$s देते हैं। यह %2$d%% कम है।</string>
     <string name="plans_one_at_a_time">आप एक बार में एक महीने का भुगतान करते हैं।</string>

@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">הסתרת התפריט</string>
     <string name="plans_best_value">המחיר המשתלם ביותר</string>
     <string name="plans_a_month">לחודש</string>
+    <string name="plans_offer_until">מבצע עד %1$s</string>
+    <string name="plans_usually">בדרך כלל %1$s</string>
     <string name="plans_pay_once">אתם משלמים %1$s פעם אחת.</string>
     <string name="plans_pay_once_less">אתם משלמים %1$s פעם אחת. זה %2$d%% פחות.</string>
     <string name="plans_one_at_a_time">אתם משלמים על חודש אחד בכל פעם.</string>

@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">Ẩn menu</string>
     <string name="plans_best_value">Lợi nhất</string>
     <string name="plans_a_month">mỗi tháng</string>
+    <string name="plans_offer_until">Ưu đãi đến hết %1$s</string>
+    <string name="plans_usually">Giá thường %1$s</string>
     <string name="plans_pay_once">Bạn trả %1$s một lần.</string>
     <string name="plans_pay_once_less">Bạn trả %1$s một lần. Rẻ hơn %2$d%%.</string>
     <string name="plans_one_at_a_time">Bạn trả từng tháng một.</string>

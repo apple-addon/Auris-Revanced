@@ -409,6 +409,8 @@ class ScreenLab {
         "plans_in" to { Plans("in", "me_new") },
         "plans_us" to { Plans("us", "me_new") },
         "plans_pk" to { Plans("pk", "me_new") },
+        "plans_offer_in" to { Plans("in", "me_new", offer = true) },
+        "plans_offer_us" to { Plans("us", "me_new", offer = true) },
         "plans_closed" to { Plans("in", "me_new", closed = true) },
         "plans_own" to { Plans("in", "me_own") },
         "plans_renew" to { Plans("us", "me_renew") },
@@ -843,8 +845,16 @@ class ScreenLab {
     private fun answer(name: String): String = javaClass.getResource("/plans/$name.json")!!.readText()
 
     @Composable
-    private fun Plans(country: String, member: String, closed: Boolean = false, waits: Boolean = false) = PlanList(
-        catalogue = AddonPlans.parse(answer("offer_$country")).let { if (closed) it.copy(openPlans = emptySet()) else it },
+    private fun Plans(country: String, member: String, closed: Boolean = false, waits: Boolean = false, offer: Boolean = false) = PlanList(
+        catalogue = AddonPlans.parse(answer("offer_$country")).let { if (closed) it.copy(openPlans = emptySet()) else it }.let { list ->
+            val usual = if (country == "in") listOf("₹49", "₹139", "₹119") else listOf("$5.99", "$11.99", "$9.99")
+            if (!offer) list else list.copy(
+                offerEnds = 1_799_000_999,
+                plans = list.plans.map { plan ->
+                    plan.copy(prices = plan.prices.mapValues { (months, price) -> price.copy(usual = usual[if (plan.tier == "own") 0 else if (months == 1) 1 else 2]) })
+                },
+            )
+        },
         access = PlanGate.read(org.json.JSONObject(answer(member))).let { if (closed) it.copy(wish = "own:1") else it },
         contentPadding = PaddingValues(top = 60.dp), busy = false, waits = waits, onWaiting = {}, onChoose = { _, _ -> }, onTell = { _, _, _ -> },
     )

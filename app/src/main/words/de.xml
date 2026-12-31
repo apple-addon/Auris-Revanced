@@ -1925,6 +1925,8 @@
     <string name="side_menu_hide">Menü ausblenden</string>
     <string name="plans_best_value">Bester Preis</string>
     <string name="plans_a_month">im Monat</string>
+    <string name="plans_offer_until">Angebot bis %1$s</string>
+    <string name="plans_usually">Sonst %1$s</string>
     <string name="plans_pay_once">Du zahlst einmal %1$s.</string>
     <string name="plans_pay_once_less">Du zahlst einmal %1$s. Das sind %2$d%% weniger.</string>
     <string name="plans_one_at_a_time">Du zahlst immer für einen Monat.</string>
