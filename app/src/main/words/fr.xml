@@ -1659,7 +1659,7 @@
     <string name="plans_see">Voir les formules</string>
     <string name="plans_pay_paypal">Payer %1$s avec PayPal</string>
     <string name="plans_paypal_waiting">En attente de votre paiement</string>
-    <string name="plans_paypal_note">PayPal s’ouvre dans votre navigateur. Revenez ici après le paiement.</string>
+    <string name="plans_paypal_note">PayPal s’ouvre par-dessus l’app et se ferme tout seul après le paiement.</string>
     <string name="apple_no_answer">Apple Music n’a pas répondu. Réessayez dans un instant.</string>
     <string name="history_today">Aujourd’hui</string>
     <string name="history_yesterday">Hier</string>
@@ -2131,6 +2131,7 @@
     <string name="auto_stop_first">Pour changer de formule, arrêtez d’abord le paiement automatique.</string>
     <string name="pay_by_card">Payer %1$s par carte</string>
     <string name="pay_sum">Payer %1$s</string>
-    <string name="pay_step_page">La page de paiement s’ouvre dans votre navigateur. Revenez ici après le paiement.</string>
+    <string name="pay_step_page">La page de paiement s’ouvre par-dessus l’app et se ferme toute seule après le paiement.</string>
     <string name="pay_open_page_again">Rouvrir la page de paiement</string>
+    <string name="auto_failed">Le dernier paiement n’a pas abouti. Vérifiez votre carte ou votre compte PayPal.</string>
 </resources>

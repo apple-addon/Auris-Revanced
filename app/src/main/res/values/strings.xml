@@ -1862,7 +1862,7 @@
     <string name="plans_see">See the plans</string>
     <string name="plans_pay_paypal">Pay %1$s with PayPal</string>
     <string name="plans_paypal_waiting">Waiting for your payment</string>
-    <string name="plans_paypal_note">PayPal opens in your browser. Come back here when you have paid.</string>
+    <string name="plans_paypal_note">PayPal opens over the app and closes by itself when you have paid.</string>
     <string name="apple_no_answer">Apple Music did not answer. Try again in a moment.</string>
     <string name="history_today">Today</string>
     <string name="history_yesterday">Yesterday</string>
@@ -2224,6 +2224,7 @@
     <string name="auto_stop_first">To change your plan, stop autopay first.</string>
     <string name="pay_by_card">Pay %1$s by card</string>
     <string name="pay_sum">Pay %1$s</string>
-    <string name="pay_step_page">The payment page opens in your browser. Come back here when you have paid.</string>
+    <string name="pay_step_page">The payment page opens over the app and closes by itself when you have paid.</string>
     <string name="pay_open_page_again">Open the payment page again</string>
+    <string name="auto_failed">The last payment did not go through. Please check your card or PayPal account.</string>
 </resources>

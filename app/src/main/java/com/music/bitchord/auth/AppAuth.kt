@@ -7,6 +7,7 @@ import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.ui.appText
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
@@ -196,13 +197,26 @@ object AppAuth {
             putExtra("android.support.customtabs.extra.EXTRA_ENABLE_INSTANT_APPS", true)
             putExtra("androidx.browser.customtabs.extra.SHARE_STATE", 0)
         }
-        val chrome = Intent(tabIntent()).setPackage("com.android.chrome")
+        val by = tabBrowser(context)
         try {
-            context.startActivity(chrome)
+            context.startActivity(if (by == null) tabIntent() else tabIntent().setPackage(by))
         } catch (_: Exception) {
             context.startActivity(tabIntent())
         }
     }
+
+    /**
+     * The browser that can lay a page over the app instead of taking people away to itself: their own if it can, else
+     * Chrome, else any that can. Null when none can, and then the page opens as an ordinary link.
+     */
+    internal fun tabBrowser(context: Context): String? {
+        val packages = context.packageManager
+        val able = packages.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService"), 0).mapNotNull { it.serviceInfo?.packageName }
+        val own = packages.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://alac.in")).addCategory(Intent.CATEGORY_BROWSABLE), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        return own?.takeIf { it in able } ?: CHROME.takeIf { it in able } ?: able.firstOrNull()
+    }
+
+    private const val CHROME = "com.android.chrome"
 
     /** Exchanges a one-time deep-link code and closes the gate on success. */
     suspend fun completeLogin(context: Context, callback: AuthCallback) {

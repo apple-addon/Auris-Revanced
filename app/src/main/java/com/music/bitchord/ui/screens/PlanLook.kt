@@ -137,8 +137,9 @@ internal fun PlanFigure(text: String, colour: Color, size: Int, modifier: Modifi
     Text(
         text = text,
         color = colour,
-        maxLines = 1,
-        softWrap = false,
+        // A word of thanks may take two lines, a price never.
+        maxLines = if (text.any(Char::isDigit)) 1 else 2,
+        softWrap = text.none(Char::isDigit),
         style = TextStyle(
             fontFamily = MaterialTheme.typography.headlineLarge.fontFamily,
             fontSize = shown.sp,
@@ -151,6 +152,10 @@ internal fun PlanFigure(text: String, colour: Color, size: Int, modifier: Modifi
         modifier = modifier,
     )
 }
+
+/** A narrow phone with large letters: long words need the whole line. */
+@Composable
+internal fun tightPage(): Boolean = with(androidx.compose.ui.platform.LocalConfiguration.current) { screenWidthDp / fontScale < 290f }
 
 /** The round button of these pages: full in the plan's ink, or quiet beside it. Without a look it has the app's colours. */
 @Composable
@@ -194,13 +199,16 @@ internal fun PlanButton(
     }
 }
 
-/** Two buttons beside each other, as high as the one with the longer words. */
+/** Two buttons beside each other, as high as the one with the longer words; where a word would not fit, one under the other. */
 @Composable
-internal fun PlanButtonPair(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) = Row(
-    modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp),
-) {
-    first(Modifier.weight(1f).fillMaxHeight())
-    second(Modifier.weight(1f).fillMaxHeight())
+internal fun PlanButtonPair(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (tightPage()) Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        first(Modifier.fillMaxWidth())
+        second(Modifier.fillMaxWidth())
+    } else Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        first(Modifier.weight(1f).fillMaxHeight())
+        second(Modifier.weight(1f).fillMaxHeight())
+    }
 }
 
 /** One line of a list with its mark in front. */

@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 /** What buying a plan does to the days somebody already has; the server's own rules (plans.schedule). */
 internal enum class PlanMove {
@@ -68,6 +69,8 @@ internal data class PlanOrder(
     val move: PlanMove = PlanMove.NEW,
     /** What can be chosen instead of paying once. */
     val autopay: PlanAutopay? = null,
+    /** Rupees can be paid on a page too, by card or UPI. */
+    val card: Boolean = false,
 )
 
 /** Where a payment stands. */
@@ -109,10 +112,8 @@ internal interface PayServer {
     suspend fun reserveUpi(tier: String, months: Int): AddonUpiReservation
     suspend fun upiPaid(held: AddonUpiReservation): Boolean
     suspend fun cancelUpi()
-    suspend fun startPaypal(tier: String, months: Int): AddonPaypalOrder
-    suspend fun paypalStatus(id: String): AddonPaypalStatus
-    suspend fun startAutopay(tier: String, months: Int, way: String): AddonPaypalOrder
-    suspend fun autopayStatus(id: String): AddonPaypalStatus
+    suspend fun startPage(door: String, tier: String, months: Int, way: String): AddonPaypalOrder
+    suspend fun pageStatus(order: AddonPaypalOrder): AddonPaypalStatus
 
     /** The account as it is after the payment. */
     suspend fun account(): AddonDashboardState?
@@ -177,15 +178,18 @@ internal class PayDesk(
         open = !over
     }
 
-    /** [auto] is the way of an autopay, blank to pay once; [openPage] shows the page to pay on. */
-    suspend fun pay(auto: String = "", openPage: (String) -> Unit) {
+    /** The page can be seen. Behind the tab it is still asked for a while, so that the tab can be closed for them. */
+    var seen by mutableStateOf(true)
+
+    /** [door] is one of [PayDoor], blank for the QR code of UPI; [openPage] shows the page to pay on. */
+    suspend fun pay(door: String = if (order?.pay == PlanPay.PAYPAL) PayDoor.PAYPAL else "", way: String = "", openPage: (String) -> Unit) {
         val wanted = order ?: return
         if (busy) return
         busy = true
         refused = null
         try {
-            if (auto.isNotBlank() || wanted.pay == PlanPay.PAYPAL) {
-                val made = if (auto.isBlank()) server.startPaypal(wanted.tier, wanted.months) else server.startAutopay(wanted.tier, wanted.months, auto)
+            if (door.isNotBlank()) {
+                val made = server.startPage(door, wanted.tier, wanted.months, way)
                 step = PayStep.Paypal(made, clock() + PAYPAL_WAIT_MS)
                 openPage(made.url)
             } else {
@@ -227,7 +231,7 @@ internal class PayDesk(
 
     private suspend fun askPaypal(made: AddonPaypalOrder, endsAt: Long, every: Long) {
         while (true) {
-            val next = when (quietly { if (made.auto.isBlank()) server.paypalStatus(made.id) else server.autopayStatus(made.id) } ?: AddonPaypalStatus.WAITING) {
+            val next = when (quietly { server.pageStatus(made) } ?: AddonPaypalStatus.WAITING) {
                 AddonPaypalStatus.PAID -> return finish(0)
                 AddonPaypalStatus.CHECKING -> PayStep.Checking(made, endsAt)
                 AddonPaypalStatus.FAILED -> PayStep.Failed
@@ -240,6 +244,8 @@ internal class PayDesk(
                 return
             }
             delay(every)
+            // Gone for long: asked again at once when they are back.
+            if (!seen && clock() > endsAt - PAYPAL_WAIT_MS + BEHIND_MS) snapshotFlow { seen }.first { it }
         }
     }
 
@@ -321,6 +327,9 @@ internal class PayDesk(
         private const val UPI_ASK_MS = 3_000L
         private const val LATE_ASK_MS = 10_000L
         private const val PAYPAL_ASK_MS = 2_000L
+
+        /** Paying rarely takes longer than this; after it nothing is asked while nobody looks. */
+        private const val BEHIND_MS = 20 * 60 * 1_000L
 
         /** The server watches an order for three hours. */
         const val PAYPAL_WAIT_MS = 3 * 60 * 60 * 1_000L

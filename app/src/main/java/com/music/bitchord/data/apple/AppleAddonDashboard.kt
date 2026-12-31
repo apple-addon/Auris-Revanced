@@ -98,8 +98,19 @@ data class AddonUpiReservation(
     val starts: Long,
 )
 
-/** A payment on a page in the browser: PayPal's once, or, with [auto] naming the way, the start of an autopay. */
-data class AddonPaypalOrder(val id: String, val url: String, val total: String, val auto: String = "")
+/** A payment on a page over the app; [door] is the server's own name for it, one of [PayDoor]. */
+data class AddonPaypalOrder(val id: String, val url: String, val total: String, val door: String = PayDoor.PAYPAL)
+
+/** The server's pages to pay on, each with a start and a status of its own. */
+internal object PayDoor {
+    const val PAYPAL = "paypal"
+
+    /** Rupees, once, by card or any UPI app. */
+    const val RAZORPAY = "razorpay"
+
+    /** The first of the payments that renew a plan by themselves. */
+    const val AUTOPAY = "autopay"
+}
 
 enum class AddonPaypalStatus {
     /** Not paid yet, or being taken right now. */
@@ -207,41 +218,24 @@ object AppleAddonDashboard {
         call("/upi/cancel", sessionToken, method = "POST", body = JSONObject())
     }
 
-    /** Opens a PayPal order for this plan; [AddonPaypalOrder.url] is the page to pay on. */
-    suspend fun startPaypal(sessionToken: String, tier: String, months: Int): AddonPaypalOrder {
+    /** Opens a payment for this plan behind [door]; [AddonPaypalOrder.url] is the page to pay on. [way] is for an autopay: PayPal or a card. */
+    suspend fun startPage(sessionToken: String, door: String, tier: String, months: Int, way: String = ""): AddonPaypalOrder {
         val near = if (tier == "full") NearServer.name() else null
         val json = call(
-            "/account/api/paypal/start",
+            "/account/api/$door/start",
             sessionToken,
             method = "POST",
-            // Without a value the name is left out.
-            body = JSONObject().put("tier", tier).put("months", months).put("app", true).putOpt("near", near),
+            // `link`: its last page leads back here by itself. Without a value a name is left out.
+            body = JSONObject().put("tier", tier).put("months", months).put("app", true).put("link", true)
+                .putOpt("way", way.ifBlank { null }).putOpt("near", near),
         )
-        return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"))
+        return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"), door = door)
     }
 
-    /** Where the PayPal order stands. */
-    suspend fun paypalStatus(sessionToken: String, id: String): AddonPaypalStatus =
+    /** Where that payment stands. */
+    suspend fun pageStatus(sessionToken: String, order: AddonPaypalOrder): AddonPaypalStatus =
         AddonPaypalStatus.of(
-            call("/account/api/paypal/status?id=" + java.net.URLEncoder.encode(id, "UTF-8"), sessionToken).optString("status"),
-        )
-
-    /** Opens the page where an autopay for this plan is agreed to and its first payment made. */
-    suspend fun startAutopay(sessionToken: String, tier: String, months: Int, way: String): AddonPaypalOrder {
-        val near = if (tier == "full") NearServer.name() else null
-        val json = call(
-            "/account/api/autopay/start",
-            sessionToken,
-            method = "POST",
-            // `link`: its last page has a button that leads back here.
-            body = JSONObject().put("tier", tier).put("months", months).put("way", way).put("app", true).put("link", true).putOpt("near", near),
-        )
-        return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"), auto = way)
-    }
-
-    suspend fun autopayStatus(sessionToken: String, id: String): AddonPaypalStatus =
-        AddonPaypalStatus.of(
-            call("/account/api/autopay/status?id=" + java.net.URLEncoder.encode(id, "UTF-8"), sessionToken).optString("status"),
+            call("/account/api/${order.door}/status?id=" + java.net.URLEncoder.encode(order.id, "UTF-8"), sessionToken).optString("status"),
         )
 
     /** Nothing more is taken; the days paid for stay. Answers what the server says about it. */

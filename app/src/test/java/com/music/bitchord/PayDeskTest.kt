@@ -45,6 +45,7 @@ class PayDeskTest {
         var paypal: (Long) -> AddonPaypalStatus = { AddonPaypalStatus.WAITING }
         var after: AddonDashboardState? = AddonDashboardState(active = true, expiry = 1_806_200_000, appleLinked = true)
         val asked = mutableListOf<String>()
+        val looked = mutableListOf<String>()
 
         override suspend fun reserveUpi(tier: String, months: Int): AddonUpiReservation {
             asked += "reserve $tier:$months"
@@ -60,17 +61,12 @@ class PayDeskTest {
             asked += "cancel"
             cancelRefused?.let { throw it }
         }
-        override suspend fun startPaypal(tier: String, months: Int): AddonPaypalOrder {
-            asked += "paypal $tier:$months"
-            return paper
+        override suspend fun startPage(door: String, tier: String, months: Int, way: String): AddonPaypalOrder {
+            asked += "$door $tier:$months $way".trim()
+            return paper.copy(door = door)
         }
-        override suspend fun paypalStatus(id: String): AddonPaypalStatus = paypal(time())
-        override suspend fun startAutopay(tier: String, months: Int, way: String): AddonPaypalOrder {
-            asked += "autopay $tier:$months $way"
-            return paper.copy(id = "9", auto = way)
-        }
-        override suspend fun autopayStatus(id: String): AddonPaypalStatus {
-            asked += "autopay status $id"
+        override suspend fun pageStatus(order: AddonPaypalOrder): AddonPaypalStatus {
+            looked += order.door
             return paypal(time())
         }
         override suspend fun account() = after
@@ -273,16 +269,37 @@ class PayDeskTest {
     fun `an autopay is started and asked for by its own address, also where paying once is UPI`() = desk { desk, server ->
         desk.choose(rupees)
         var opened = ""
-        desk.pay("razorpay") { opened = it }
+        desk.pay("autopay", "card") { opened = it }
         assertEquals("https://www.paypal.com/x", opened)
-        assertEquals(listOf("autopay full:3 razorpay"), server.asked.toList())
+        assertEquals(listOf("autopay full:3 card"), server.asked.toList())
         assertFalse(desk.holding)
         val watching = launch { desk.watch() }
         advanceTimeBy(100)
         server.paypal = { AddonPaypalStatus.PAID }
         advanceTimeBy(5_000)
         assertTrue(desk.step is PayStep.Paid)
-        assertTrue("autopay status 9" in server.asked)
+        assertEquals(setOf("autopay"), server.looked.toSet())
+        watching.cancel()
+    }
+
+    @Test
+    fun `behind the tab it is asked for twenty minutes, then again when they are back`() = desk { desk, server ->
+        desk.choose(dollars)
+        desk.pay {}
+        desk.seen = false
+        val watching = launch { desk.watch() }
+        advanceTimeBy(10 * 60_000)
+        val soon = server.looked.size
+        assertTrue(soon > 100)
+        advanceTimeBy(20 * 60_000)
+        val then = server.looked.size
+        advanceTimeBy(60 * 60_000)
+        assertEquals(then, server.looked.size)
+        server.paypal = { AddonPaypalStatus.PAID }
+        desk.seen = true
+        Snapshot.sendApplyNotifications()
+        advanceTimeBy(1_000)
+        assertTrue(desk.step is PayStep.Paid)
         watching.cancel()
     }
 }

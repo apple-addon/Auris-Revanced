@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AutopayCard(autopay: RunningAutopay, onStop: () -> Unit, modifier: Modifier = Modifier) = PlanCardPlain(modifier) {
     PlanHeading(stringResource(R.string.auto_on))
-    if (autopay.next > 0 && autopay.total.isNotBlank()) {
+    if (autopay.failed) PlanSaying(stringResource(R.string.auto_failed), MaterialTheme.colorScheme.error, Modifier.padding(top = 4.dp))
+    else if (autopay.next > 0 && autopay.total.isNotBlank()) {
         PlanSaying(stringResource(R.string.auto_next, autopay.total.inOrder(), longDay(autopay.next)), modifier = Modifier.padding(top = 4.dp))
     }
     PlanButton(stringResource(R.string.auto_stop), onStop, Modifier.fillMaxWidth().padding(top = 14.dp), quiet = true)

@@ -57,9 +57,9 @@ class HeldPaymentTest {
 
     @Test
     fun `an autopay that waited when the app was closed is still one afterwards`() {
-        val kept = HeldPayment("google:1", "full", "Everything included", 3, null, AddonPaypalOrder("9", "https://www.paypal.com/x", "$29.97", "card"), 5_000)
+        val kept = HeldPayment("google:1", "full", "Everything included", 3, null, AddonPaypalOrder("9", "https://www.paypal.com/x", "$29.97", "autopay"), 5_000)
         assertEquals(kept, HeldPayment.parse(kept.json()))
         // Kept by the app before this one.
-        assertEquals("", HeldPayment.parse("""{"account":"a","tier":"full","name":"x","months":1,"endsAt":5,"paypal":{"id":"7","url":"u","total":"t"}}""").paypal!!.auto)
+        assertEquals("paypal", HeldPayment.parse("""{"account":"a","tier":"full","name":"x","months":1,"endsAt":5,"paypal":{"id":"7","url":"u","total":"t"}}""").paypal!!.door)
     }
 }

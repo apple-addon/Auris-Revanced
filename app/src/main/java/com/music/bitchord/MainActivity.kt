@@ -2598,7 +2598,7 @@ private fun BitChordApp(
             // both a live session and one recovered after process death.
             LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
             // Needs no player, and the search field: served further down.
-            is LinkRequest.Tab, LinkRequest.Downloads, LinkRequest.Plans -> return@LaunchedEffect
+            is LinkRequest.Tab, LinkRequest.Downloads, LinkRequest.Plans, LinkRequest.Paid -> return@LaunchedEffect
         }
         MusicLink.handled()
     }
@@ -2910,7 +2910,8 @@ private fun BitChordApp(
     LaunchedEffect(linkRequest) {
         when (linkRequest) {
             LinkRequest.Downloads -> sheets.showDownloadManager = true
-            LinkRequest.Plans -> {
+            LinkRequest.Plans, LinkRequest.Paid -> {
+                if (linkRequest == LinkRequest.Paid) com.music.bitchord.ui.screens.PlanPayment.cameBack = true
                 showPageUnderPlayer()
                 closeOverTabs(nav, sheets)
                 nav.showAccounts = true

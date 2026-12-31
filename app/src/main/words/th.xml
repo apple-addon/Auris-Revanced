@@ -1659,7 +1659,7 @@
     <string name="plans_see">ดูแพ็กเกจ</string>
     <string name="plans_pay_paypal">จ่าย %1$s ด้วย PayPal</string>
     <string name="plans_paypal_waiting">กำลังรอการชำระเงิน</string>
-    <string name="plans_paypal_note">PayPal จะเปิดในเบราว์เซอร์ จ่ายแล้วกลับมาที่นี่</string>
+    <string name="plans_paypal_note">PayPal จะเปิดซ้อนบนแอป และปิดเองเมื่อจ่ายแล้ว</string>
     <string name="apple_no_answer">Apple Music ไม่ตอบ ลองอีกครั้งในอีกสักครู่</string>
     <string name="history_today">วันนี้</string>
     <string name="history_yesterday">เมื่อวาน</string>
@@ -2102,9 +2102,10 @@
     <string name="auto_stop">หยุดจ่ายอัตโนมัติ</string>
     <string name="auto_stop_title">หยุดจ่ายอัตโนมัติไหม</string>
     <string name="auto_stop_text">วันที่จ่ายแล้วยังอยู่ ราคาปัจจุบันของคุณคงไว้เฉพาะตอนที่จ่ายอัตโนมัติเปิดอยู่</string>
-    <string name="auto_stop_first">หากต้องการเปลี่ยนแผน ให้หยุดจ่ายอัตโนมัติก่อน</string>
+    <string name="auto_stop_first">หากต้องการเปลี่ยนแพ็กเกจ ให้หยุดจ่ายอัตโนมัติก่อน</string>
     <string name="pay_by_card">จ่าย %1$s ด้วยบัตร</string>
     <string name="pay_sum">จ่าย %1$s</string>
-    <string name="pay_step_page">หน้าชำระเงินจะเปิดในเบราว์เซอร์ จ่ายแล้วกลับมาที่นี่</string>
+    <string name="pay_step_page">หน้าชำระเงินจะเปิดซ้อนบนแอป และปิดเองเมื่อจ่ายแล้ว</string>
     <string name="pay_open_page_again">เปิดหน้าชำระเงินอีกครั้ง</string>
+    <string name="auto_failed">การชำระเงินครั้งล่าสุดไม่สำเร็จ โปรดตรวจสอบบัตรหรือบัญชี PayPal ของคุณ</string>
 </resources>

@@ -71,6 +71,7 @@ class PayFlowTest {
     @Volatile private var paypal = "open"
     @Volatile private var autopay = false
     @Volatile private var runs = false
+    @Volatile private var cards = false
     private var account = 0
     private lateinit var page: View
 
@@ -99,12 +100,14 @@ class PayFlowTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 val sent = request.body.readUtf8()
-                if (path != "/upi/status" && !path.startsWith("/account/api/paypal/status") && !path.startsWith("/account/api/autopay/status")) asked += (request.method + " " + path + " " + sent).trim()
+                if (path != "/upi/status" && !path.startsWith("/account/api/paypal/status") && !path.startsWith("/account/api/autopay/status") && !path.startsWith("/account/api/razorpay/status")) asked += (request.method + " " + path + " " + sent).trim()
                 if (path != "/api/plans" && request.getHeader("Authorization") != "Bearer test") return MockResponse().setResponseCode(401)
                 val body = when (path.substringBefore('?')) {
-                    "/api/plans" -> answer("offer_$offer").let { if (autopay) withAutopay(it) else it }
+                    "/api/plans" -> answer("offer_$offer").let { if (autopay) withAutopay(it) else it }.let { if (cards) JSONObject(it).put("cards", org.json.JSONArray(listOf("full:3"))).toString() else it }
                     "/account/api/me" -> me()
                     "/account/api/autopay/start" -> """{"id":"9","url":"https://www.paypal.com/agree","total":"$29.97"}"""
+                    "/account/api/razorpay/start" -> """{"id":"3","url":"https://pages.razorpay.com/x","total":"₹299"}"""
+                    "/account/api/razorpay/status" -> """{"status":"$paypal","active":false}"""
                     "/account/api/autopay/status" -> """{"status":"$paypal","active":false}"""
                     "/account/api/autopay/stop" -> {
                         runs = false
@@ -216,7 +219,7 @@ class PayFlowTest {
         waitFor("Pay $3.99 with PayPal")
         tap("Pay $3.99 with PayPal")
         waitFor("Open PayPal again")
-        assertTrue("""POST /account/api/paypal/start {"tier":"own","months":1,"app":true}""" in asked)
+        assertTrue("""POST /account/api/paypal/start {"tier":"own","months":1,"app":true,"link":true}""" in asked)
         assertEquals("https://www.paypal.com/x", org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.dataString)
         paypal = "pending"
         waitFor("PayPal is checking your payment")
@@ -322,7 +325,40 @@ class PayFlowTest {
 
     @Test
     fun `the payment's last page leads back to the plans`() {
-        assertEquals(com.music.bitchord.playback.LinkRequest.Plans, com.music.bitchord.playback.MusicLink.parse(android.net.Uri.parse("appix://paid")))
+        assertEquals(com.music.bitchord.playback.LinkRequest.Paid, com.music.bitchord.playback.MusicLink.parse(android.net.Uri.parse("appix://paid")))
         assertEquals(null, com.music.bitchord.playback.MusicLink.parse(android.net.Uri.parse("appix://other")))
+    }
+
+    @Test
+    fun `in India a card or any UPI app can pay on a page over the app, the QR code stays`() {
+        autopay = false
+        cards = true
+        open()
+        tap("Choose this plan#0")
+        waitFor("Pay ₹299 by UPI")
+        compose.onNodeWithText("Pay ₹299").performScrollTo().performClick()
+        waitFor("Open the payment page again")
+        assertTrue(asked.any { it.startsWith("POST /account/api/razorpay/start") && """"link":true""" in it })
+    }
+
+    @Test
+    fun `the page to pay on opens over the app in their own browser when it can`() {
+        val app = RuntimeEnvironment.getApplication()
+        val packages = org.robolectric.Shadows.shadowOf(app.packageManager)
+        fun browser(name: String, tabs: Boolean) {
+            val page = android.content.pm.ResolveInfo().apply {
+                activityInfo = android.content.pm.ActivityInfo().apply { packageName = name; this.name = "Main"; applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = name } }
+            }
+            packages.addResolveInfoForIntent(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://alac.in")).addCategory(android.content.Intent.CATEGORY_BROWSABLE), page)
+            if (tabs) packages.addResolveInfoForIntent(
+                android.content.Intent("android.support.customtabs.action.CustomTabsService"),
+                android.content.pm.ResolveInfo().apply { serviceInfo = android.content.pm.ServiceInfo().apply { packageName = name; this.name = "Tabs"; applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = name } } },
+            )
+        }
+        assertEquals(null, AppAuth.tabBrowser(app))
+        browser("their.browser", tabs = false)
+        assertEquals(null, AppAuth.tabBrowser(app))
+        browser("com.android.chrome", tabs = true)
+        assertEquals("com.android.chrome", AppAuth.tabBrowser(app))
     }
 }

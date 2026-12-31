@@ -28,11 +28,11 @@ internal data class PlanAccess(
 )
 
 /** An autopay that runs: which plan, what is taken and when next (seconds). */
-data class RunningAutopay(val tier: String, val months: Int, val total: String, val next: Long) {
+data class RunningAutopay(val tier: String, val months: Int, val total: String, val next: Long, /** The last payment could not be taken. */ val failed: Boolean = false) {
     companion object {
         /** [me] is the whole account answer. */
         internal fun read(me: JSONObject): RunningAutopay? = me.optJSONObject("autopay")?.takeIf { it.optBoolean("on") }?.let {
-            RunningAutopay(it.optString("tier"), it.optInt("months", 1), it.optString("total").ifBlank { it.optString("price") }, it.optLong("next"))
+            RunningAutopay(it.optString("tier"), it.optInt("months", 1), it.optString("total").ifBlank { it.optString("price") }, it.optLong("next"), it.optBoolean("failed"))
         }
     }
 }

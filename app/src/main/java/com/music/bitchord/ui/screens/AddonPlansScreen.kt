@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,6 +115,7 @@ import com.music.bitchord.data.apple.planMove
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.words.word
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -125,6 +127,9 @@ internal object PlanPayment {
     internal var step: (() -> Boolean)? = null
 
     val held: Boolean get() = guard != null
+
+    /** The last page of a payment led back here. */
+    var cameBack by mutableStateOf(false)
 
     /** A payment has the page: its title says so. */
     var shown by mutableStateOf(false)
@@ -167,10 +172,8 @@ private class SitePayServer(private val context: Context) : PayServer {
 
     override suspend fun upiPaid(held: AddonUpiReservation) = AppleAddonDashboard.upiPaid(token(), held)
     override suspend fun cancelUpi() = AppleAddonDashboard.cancelUpi(token())
-    override suspend fun startPaypal(tier: String, months: Int) = AppleAddonDashboard.startPaypal(token(), tier, months)
-    override suspend fun paypalStatus(id: String) = AppleAddonDashboard.paypalStatus(token(), id)
-    override suspend fun startAutopay(tier: String, months: Int, way: String) = AppleAddonDashboard.startAutopay(token(), tier, months, way)
-    override suspend fun autopayStatus(id: String) = AppleAddonDashboard.autopayStatus(token(), id)
+    override suspend fun startPage(door: String, tier: String, months: Int, way: String) = AppleAddonDashboard.startPage(token(), door, tier, months, way)
+    override suspend fun pageStatus(order: AddonPaypalOrder) = AppleAddonDashboard.pageStatus(token(), order)
 
     override suspend fun account(): AddonDashboardState? {
         AppAuth.refresh(context, quiet = true)
@@ -183,8 +186,8 @@ private class SitePayServer(private val context: Context) : PayServer {
     }
 }
 
-private fun orderOf(plan: AddonPlan, months: Int, pay: PlanPay, have: PlanAccess) =
-    PlanOrder(plan.tier, plan.name, months, plan.prices[months], pay, planMove(have, plan, System.currentTimeMillis() / 1_000), plan.autopay)
+private fun orderOf(plan: AddonPlan, months: Int, from: PlanCatalogue, have: PlanAccess) =
+    PlanOrder(plan.tier, plan.name, months, plan.prices[months], from.pay, planMove(have, plan, System.currentTimeMillis() / 1_000), plan.autopay, "${plan.tier}:$months" in from.cards)
 
 /**
  * The plans as the server lists them for this person: rupees in India, dollars abroad, what can be bought now and how
@@ -225,9 +228,9 @@ fun AddonPlansScreen(
                 val plan = catalogue.plans.firstOrNull { it.tier == held.tier }
                 desk.restore(
                     PlanOrder(
-                        held.tier, held.name, held.months, plan?.prices?.get(held.months), if (held.paypal?.auto == "") PlanPay.PAYPAL else if (held.paypal != null) catalogue.pay else PlanPay.UPI,
+                        held.tier, held.name, held.months, plan?.prices?.get(held.months), if (held.upi != null) PlanPay.UPI else if (catalogue.pay == PlanPay.NONE) PlanPay.PAYPAL else catalogue.pay,
                         plan?.let { planMove(access, it, System.currentTimeMillis() / 1_000) } ?: PlanMove.NEW,
-                        plan?.autopay,
+                        plan?.autopay, "${held.tier}:${held.months}" in catalogue.cards,
                     ),
                     held, endsAt = SystemClock.elapsedRealtime() + (held.endsAt - System.currentTimeMillis()),
                 )
@@ -239,7 +242,31 @@ fun AddonPlansScreen(
         HeldPayment.keep(context, if (account == null) null else heldNow(account, desk.order, desk.step))
     }
     // Asked while the page can be seen, and so at once when they come back from the bank's app or from PayPal.
-    LaunchedEffect(desk) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { desk.watch() } }
+    // Behind the tab with a page to pay on it goes on, so that the tab closes when the answer is here.
+    val onPage = desk.step is PayStep.Paypal
+    LaunchedEffect(desk, onPage) { lifecycle.repeatOnLifecycle(if (onPage) Lifecycle.State.CREATED else Lifecycle.State.STARTED) { desk.watch() } }
+    LaunchedEffect(desk) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            desk.seen = true
+            try {
+                awaitCancellation()
+            } finally {
+                desk.seen = false
+            }
+        }
+    }
+    LaunchedEffect(desk) {
+        snapshotFlow { desk.step }.collect { step ->
+            val answered = step is PayStep.Paid || step == PayStep.Failed || step == PayStep.Closed || step == PayStep.Refunded
+            if (answered && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) context.toFront()
+        }
+    }
+    // Back from the last page of a payment, wherever they had left this one: its answer is what they came for.
+    LaunchedEffect(PlanPayment.cameBack) {
+        if (!PlanPayment.cameBack) return@LaunchedEffect
+        PlanPayment.cameBack = false
+        if (desk.waiting) desk.show()
+    }
 
     // On every visit, and again when the internet comes back.
     LaunchedEffect(Unit) {
@@ -358,7 +385,7 @@ fun AddonPlansScreen(
                 order = paying, step = desk.step, contentPadding = contentPadding, busy = desk.busy, refused = desk.refused,
                 left = left, upiApp = remember { hasUpiApp(context) },
                 actions = PayActions(
-                    pay = { way -> scope.launch { desk.pay(way, ::openPage) } },
+                    pay = { door, way -> scope.launch { desk.pay(door, way, ::openPage) } },
                     openUpi = {
                         upi?.let { now ->
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(now.held.upiLink))) }
@@ -382,12 +409,18 @@ fun AddonPlansScreen(
             PlanList(
                 catalogue = catalogue, access = access, contentPadding = contentPadding, busy = working,
                 waits = desk.waiting, onWaiting = desk::show,
-                onChoose = { plan, months -> if (months == 0) startFree() else desk.choose(orderOf(plan, months, catalogue.pay, access)) },
+                onChoose = { plan, months -> if (months == 0) startFree() else desk.choose(orderOf(plan, months, catalogue, access)) },
                 onTell = { plan, months, wished -> tell(plan, months, wished) },
                 onStopAutopay = { stopAsked = true },
             )
         }
     }
+}
+
+/** Lays the app over the tab that was opened from it; Android lets it only while that tab is what they look at. */
+private fun Context.toFront() {
+    val activity = generateSequence(this) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull() ?: return
+    runCatching { activity.startActivity(Intent(activity, activity.javaClass).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
 }
 
 private fun heldNow(account: String, order: PlanOrder?, step: PayStep): HeldPayment? {
@@ -514,15 +547,21 @@ private fun PlanCard(
     val price = plan.prices.getValue(months)
     val move = planMove(access, plan, System.currentTimeMillis() / 1_000)
     PlanPlate(look, modifier) {
+        // Beside a long word there is no room for it on a narrow phone with large letters: it stands over the name.
+        val tight = tightPage()
+        val badge: @Composable (Modifier) -> Unit = {
+            Text(
+                text = stringResource(R.string.plans_yours), color = look.light, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = it.clip(CircleShape).background(look.ink).padding(horizontal = 11.dp, vertical = 5.dp),
+            )
+        }
+        if (mine && tight) badge(Modifier.padding(bottom = 10.dp))
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 PlanHeading(plan.name.inOrder(), look.ink)
                 PlanSaying(plan.headline.inOrder(), look.soft, Modifier.padding(top = 2.dp))
             }
-            if (mine) Text(
-                text = stringResource(R.string.plans_yours), color = look.light, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                modifier = Modifier.padding(start = 10.dp).clip(CircleShape).background(look.ink).padding(horizontal = 11.dp, vertical = 5.dp),
-            )
+            if (mine && !tight) badge(Modifier.padding(start = 10.dp))
         }
         Crossfade(targetState = price, animationSpec = tween(180), label = "price", modifier = Modifier.padding(top = 14.dp)) { shown ->
             Row {
@@ -613,7 +652,8 @@ private fun Periods(plan: AddonPlan, selected: Int, look: PlanLook, onSelect: (I
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.plans_best_value), color = look.light, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(CircleShape).background(look.ink).padding(horizontal = 9.dp, vertical = 3.dp),
+                    // Two lines in some languages: a circle would cut their corners.
+                    modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(look.ink).padding(horizontal = 9.dp, vertical = 3.dp),
                 )
             }
         }

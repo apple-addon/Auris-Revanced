@@ -42,6 +42,9 @@ sealed interface LinkRequest {
 
     /** The plans, from the reminder that one ends. */
     data object Plans : LinkRequest
+
+    /** The last page of a payment, which leads back to the plans. */
+    data object Paid : LinkRequest
 }
 
 /**
@@ -139,7 +142,7 @@ object MusicLink {
             }
         }
         // The last page of a payment leads back here. It proves nothing: the plans page asks the server itself.
-        if (uri.scheme == "appix") return LinkRequest.Plans.takeIf { host == "paid" }
+        if (uri.scheme == "appix") return LinkRequest.Paid.takeIf { host == "paid" }
         val segments = uri.pathSegments.orEmpty()
         if (host == "youtu.be") {
             return segments.firstOrNull()?.let(::track)

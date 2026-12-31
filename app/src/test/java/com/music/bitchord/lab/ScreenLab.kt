@@ -185,7 +185,7 @@ class ScreenLab {
         Look("tabhi", "hi-rIN-w753dp-%s-night-213dpi"),
         Look("tabur", "ur-rPK-ldrtl-w753dp-%s-notnight-213dpi", font = 1.15f),
         *listOf("de-rDE", "es-rES", "fr-rFR", "it-rIT", "pl-rPL", "pt-rBR", "ru-rRU", "tr-rTR", "in-rID", "vi-rVN", "ja-rJP", "zh-rCN", "th-rTH", "iw-rIL-ldrtl")
-            .map { Look(it.take(2), "$it-w360dp-%s-night-320dpi") }.toTypedArray(),
+            .flatMap { listOf(Look(it.take(2), "$it-w360dp-%s-night-320dpi"), Look(it.take(2) + "big", "$it-w320dp-%s-night-320dpi", font = 1.3f), Look(it.take(2) + "tab", "$it-w753dp-%s-night-213dpi")) }.toTypedArray(),
         Look("tablarge", "en-rUS-w1204dp-%s-land-night-213dpi", font = 1.5f),
     )
 
@@ -418,7 +418,9 @@ class ScreenLab {
         "pay_review_in" to { Pay(PayStep.Review, PlanPay.UPI) },
         "pay_review_us" to { Pay(PayStep.Review, PlanPay.PAYPAL, move = PlanMove.UP, refused = "This plan is not open yet.") },
         "pay_auto" to { Pay(PayStep.Review, PlanPay.PAYPAL, autopay = true) },
-        "pay_auto_waits" to { Pay(PayStep.Paypal(AddonPaypalOrder("9", "", "$29.97", "card"), 0), PlanPay.PAYPAL, autopay = true) },
+        "pay_auto_on" to { Pay(PayStep.Review, PlanPay.PAYPAL, autopay = true) },
+        "dash_autopay" to { Dashboard(org.json.JSONObject(answer("me_full")).put("autopay", org.json.JSONObject("""{"on":true,"tier":"full","months":3,"total":"$26.99","way":"card","next":1804558608}""")).toString()) },
+        "pay_auto_waits" to { Pay(PayStep.Paypal(AddonPaypalOrder("9", "", "$29.97", "autopay"), 0), PlanPay.PAYPAL, autopay = true) },
         "plans_autopay" to { Plans("us", "me_full", autopay = true) },
         "pay_upi" to { Pay(PayStep.Upi(AddonUpiReservation("299.07", 300, "appix@upi", "upi://pay?pa=appix@upi&pn=Appix&am=299.07&cu=INR", true, System.currentTimeMillis() / 1000 + 4 * 86400), 0), PlanPay.UPI) },
         "pay_paypal" to { Pay(PayStep.Paypal(AddonPaypalOrder("7", "", "$29.97"), 0), PlanPay.PAYPAL) },
@@ -1191,6 +1193,7 @@ class ScreenLab {
 
         /** What is pressed on a page before it is drawn. */
         val TAPS = mapOf(
+            "pay_auto_on" to listOf("Autopay", "\u2066Autopay\u2069"),
             "player_lyrics" to everywhere("open_lyrics"),
             "player_lyrics_land" to everywhere("open_lyrics"),
             "player_queue" to everywhere("up_next"),
@@ -1205,7 +1208,7 @@ class ScreenLab {
 
         /** Pages that come up with a movement of their own. */
         val SLOW = setOf("signin", "pay_upi", "pay_paid", "pay_connect")
-        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dash_full", "dash_renew", "dash_next", "dash_trial", "dash_unlinked", "dash_again", "dash_apple", "dash_stopped", "dash_new", "dash_ended", "plans_in", "plans_us", "plans_pk", "plans_closed", "plans_own", "plans_renew", "plans_next", "pay_review_in", "pay_review_us", "pay_upi", "pay_paypal", "accounts_full", "accounts_own", "accounts_new", "artist", "genre", "discord",
+        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dash_autopay", "dash_full", "dash_renew", "dash_next", "dash_trial", "dash_unlinked", "dash_again", "dash_apple", "dash_stopped", "dash_new", "dash_ended", "plans_in", "plans_us", "plans_pk", "plans_closed", "plans_own", "plans_renew", "plans_next", "pay_review_in", "pay_review_us", "pay_upi", "pay_paypal", "accounts_full", "accounts_own", "accounts_new", "artist", "genre", "discord",
             "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_advanced")
     }
 }

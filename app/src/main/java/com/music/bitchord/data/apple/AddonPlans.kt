@@ -72,6 +72,8 @@ internal data class PlanCatalogue(
     val trialDays: Int = 3,
     /** The offer's last second; null with no offer. */
     val offerEnds: Long? = null,
+    /** What can be paid once on the page for rupees (card or UPI), as "tier:months"; the QR code stays beside it. */
+    val cards: Set<String> = emptySet(),
 ) {
     /** The list as it is at [seconds]: past its end the offer is gone, also on a phone without internet. */
     fun at(seconds: Long): PlanCatalogue = if (offerEnds == null || seconds < offerEnds) this
@@ -164,6 +166,7 @@ internal object AddonPlans {
             note = json.optString("note"),
             trialDays = json.optInt("trial_days", 3),
             offerEnds = json.optLong("offer_ends").takeIf { it > 0 },
+            cards = json.optJSONArray("cards").texts().toSet(),
         )
     }
 

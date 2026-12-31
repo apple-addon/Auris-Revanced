@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
+import com.music.bitchord.data.apple.PayDoor
 import com.music.bitchord.data.apple.PayStep
 import com.music.bitchord.data.apple.PlanMove
 import com.music.bitchord.data.apple.PlanOrder
@@ -89,8 +90,8 @@ import java.util.Locale
 
 /** What can be done on the payment page. */
 internal class PayActions(
-    /** With the way of an autopay; blank pays once. */
-    val pay: (String) -> Unit = {},
+    /** Which page to pay on ([PayDoor], blank for the QR code of UPI) and, for an autopay, by what. */
+    val pay: (String, String) -> Unit = { _, _ -> },
     val openUpi: () -> Unit = {},
     val copyId: () -> Unit = {},
     val copyAmount: () -> Unit = {},
@@ -145,8 +146,8 @@ internal fun PaymentPage(
                         PlanButton(stringResource(R.string.pay_new_qr), actions.again, Modifier.fillMaxWidth())
                         PlanButton(stringResource(R.string.pay_write), actions.contact, Modifier.fillMaxWidth(), quiet = true)
                     }
-                    is PayStep.Paypal -> Told(null, stringResource(R.string.plans_paypal_waiting), stringResource(if (now.order.auto.isBlank()) R.string.plans_paypal_note else R.string.pay_step_page), waits = true, plate = { OrderPlate(order) }) {
-                        PlanButton(stringResource(if (now.order.auto.isBlank()) R.string.pay_open_paypal_again else R.string.pay_open_page_again), actions.openPaypal, Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Rounded.OpenInNew)
+                    is PayStep.Paypal -> Told(null, stringResource(R.string.plans_paypal_waiting), stringResource(if (now.order.door == PayDoor.PAYPAL) R.string.plans_paypal_note else R.string.pay_step_page), waits = true, plate = { OrderPlate(order) }) {
+                        PlanButton(stringResource(if (now.order.door == PayDoor.PAYPAL) R.string.pay_open_paypal_again else R.string.pay_open_page_again), actions.openPaypal, Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Rounded.OpenInNew)
                         PlanButton(stringResource(R.string.plans_cancel_payment), actions.cancel, Modifier.fillMaxWidth(), quiet = true)
                     }
                     is PayStep.Checking -> Told(Icons.Rounded.HourglassEmpty, stringResource(R.string.pay_checking), stringResource(R.string.pay_checking_text), waits = true) {
@@ -232,7 +233,7 @@ private fun Review(order: PlanOrder, busy: Boolean, refused: String?, actions: P
         PlanHeading(stringResource(R.string.plans_how_you_pay))
         Spacer(Modifier.height(8.dp))
         val points = when {
-            auto != null -> listOf(R.string.pay_step_page)
+            auto != null || order.card && !paypal -> listOf(R.string.pay_step_page)
             paypal -> listOf(R.string.pay_step_paypal)
             else -> listOf(R.string.pay_step_qr, R.string.pay_step_paise)
         } + if (order.autopay == null) listOf(R.string.plans_nothing_renews) else emptyList() // else the choice above says it
@@ -242,10 +243,14 @@ private fun Review(order: PlanOrder, busy: Boolean, refused: String?, actions: P
         PlanSaying(it, MaterialTheme.colorScheme.error, Modifier.fillMaxWidth().padding(horizontal = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, centred = true)
     }
     val total = order.price?.total.orEmpty().inOrder()
-    if (auto == null) PlanButton(
-        text = stringResource(if (paypal) R.string.plans_pay_paypal else R.string.pay_by_upi, total),
-        onClick = { actions.pay("") }, busy = busy, modifier = Modifier.fillMaxWidth(),
-    ) else auto.ways.forEachIndexed { index, way ->
+    if (auto == null) {
+        val card = order.card && !paypal
+        if (card) PlanButton(stringResource(R.string.pay_sum, total), { actions.pay(PayDoor.RAZORPAY, "") }, Modifier.fillMaxWidth(), busy = busy)
+        PlanButton(
+            text = stringResource(if (paypal) R.string.plans_pay_paypal else R.string.pay_by_upi, total),
+            onClick = { actions.pay(if (paypal) PayDoor.PAYPAL else "", "") }, busy = busy && !card, enabled = !busy, quiet = card, modifier = Modifier.fillMaxWidth(),
+        )
+    } else auto.ways.forEachIndexed { index, way ->
         PlanButton(
             text = stringResource(
                 when (way) {
@@ -255,7 +260,7 @@ private fun Review(order: PlanOrder, busy: Boolean, refused: String?, actions: P
                 },
                 total,
             ),
-            onClick = { actions.pay(way) }, busy = busy && index == 0, enabled = !busy, quiet = index > 0, modifier = Modifier.fillMaxWidth(),
+            onClick = { actions.pay(PayDoor.AUTOPAY, way) }, busy = busy && index == 0, enabled = !busy, quiet = index > 0, modifier = Modifier.fillMaxWidth(),
         )
     }
     PlanButton(stringResource(R.string.pay_back_to_plans), actions.back, Modifier.fillMaxWidth(), quiet = true, enabled = !busy)
